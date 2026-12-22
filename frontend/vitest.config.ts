@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-import { svgrPlugin } from "./svgr.config";
+import { svgrPlugin } from "./svgr.config.ts";
 
 export default defineConfig({
   plugins: [react(), svgrPlugin()],

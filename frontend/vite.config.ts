@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
-import { svgrPlugin } from "./svgr.config";
+import { svgrPlugin } from "./svgr.config.ts";
 
 export default defineConfig(({ command, mode }) => {
   // O .env fica na raiz do repositório. Só o config o lê: nada vai para o bundle.
