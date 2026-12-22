@@ -190,6 +190,14 @@ describe("Switch", () => {
     expect(control.getAttribute("aria-checked")).toBe("false");
   });
 
+  it("liga ao clicar no rótulo", async () => {
+    render(<Controlled />);
+
+    await userEvent.click(screen.getByText("Lembretes"));
+
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+  });
+
   it.each([
     ["desabilitado", { disabled: true }],
     ["carregando", { loading: true }],

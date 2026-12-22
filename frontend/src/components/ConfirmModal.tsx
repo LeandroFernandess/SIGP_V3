@@ -29,19 +29,24 @@ function Confirmation({
   const formId = useId();
   const [typed, setTyped] = useState("");
   const allowed = confirmationText === undefined || typed.trim() === confirmationText;
+  // Com a ação em andamento, Esc, véu e botões não podem fingir um cancelamento.
+  const cancel = () => {
+    if (!loading) onCancel();
+  };
 
   return (
     <Modal
       open
       title={title}
       description={description}
-      onClose={onCancel}
+      onClose={cancel}
       footer={
         <>
           {/* Sem campo para digitar, o foco começa na opção segura. */}
           <Button
             variant="secondary"
-            onClick={onCancel}
+            onClick={cancel}
+            disabled={loading}
             data-autofocus={confirmationText === undefined ? "" : undefined}
           >
             Cancelar

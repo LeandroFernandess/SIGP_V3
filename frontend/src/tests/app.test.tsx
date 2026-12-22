@@ -147,6 +147,28 @@ describe("layout com dados fictícios", () => {
   });
 });
 
+describe("título do documento (WCAG 2.4.2)", () => {
+  it.each([
+    ["/entrar", "Entrar — SIGP"],
+    ["/privacidade", "Política de privacidade — SIGP"],
+    ["/nao-existe", "Página não encontrada — SIGP"],
+  ])("%s → %s", (path, title) => {
+    renderAt(path);
+
+    expect(document.title).toBe(title);
+  });
+
+  it("acompanha a navegação interna", async () => {
+    renderAt("/entrar");
+    await openDemo();
+    expect(document.title).toBe("Início — SIGP");
+
+    const nav = screen.getByRole("navigation", { name: "Principal", hidden: true });
+    await userEvent.click(within(nav).getByRole("link", { name: "Senhas", hidden: true }));
+    expect(document.title).toBe("Senhas — SIGP");
+  });
+});
+
 describe("sessão encerrada", () => {
   it("401 da API leva ao login e guarda a rota atual em next", async () => {
     sessionStorage.setItem("sigp-demo-session", "1");

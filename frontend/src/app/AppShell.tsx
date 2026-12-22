@@ -30,6 +30,8 @@ export function AppShell({ items, footerItems, user, onSignOut, tabBar }: AppShe
   const [collapsed, setCollapsed] = useState(false);
   // A gaveta vale só para a localização em que foi aberta: navegar a fecha.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
+  // Esquece a abertura ao sair da localização: voltar no histórico não a reabre.
+  if (openedAt !== null && openedAt !== key) setOpenedAt(null);
   const drawerOpen = !desktop && openedAt === key;
   const drawer = useRef<HTMLElement>(null);
   const close = useCallback(() => {

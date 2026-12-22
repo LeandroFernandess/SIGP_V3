@@ -23,6 +23,8 @@ describe("safeNextPath", () => {
     "/\\exemplo.com",
     "/\t/exemplo.com",
     "/.//exemplo.com",
+    "//[",
+    "///",
     "javascript:alert(1)",
     "/entrar?next=%2Fentrar",
   ])("recusa %j", (next) => {

@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell, DESKTOP_QUERY } from "../app/AppShell";
@@ -13,6 +13,21 @@ function viewport(desktop: boolean) {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
+}
+
+function History() {
+  const navigate = useNavigate();
+  return (
+    <p>
+      guias
+      <button type="button" onClick={() => void navigate(-1)}>
+        voltar
+      </button>
+      <button type="button" onClick={() => void navigate(1)}>
+        avançar
+      </button>
+    </p>
+  );
 }
 
 function renderShell() {
@@ -30,7 +45,7 @@ function renderShell() {
                 footerItems={[]}
                 user={{ name: "Ana", code: "SIGP07" }}
                 onSignOut={vi.fn()}
-                tabBar={<p>guias</p>}
+                tabBar={<History />}
               />
             }
           >
@@ -66,6 +81,21 @@ describe("AppShell abaixo de 1024 px", () => {
     expect(drawer.getAttribute("data-open")).toBe("false");
     expect(document.activeElement).toBe(menuButton());
     expect(screen.getByRole("main").parentElement?.hasAttribute("inert")).toBe(false);
+  });
+
+  it("não reabre sozinha ao voltar e avançar no histórico", async () => {
+    renderShell();
+    await userEvent.click(menuButton());
+    await userEvent.click(screen.getByRole("link", { name: "Tarefas" }));
+    await userEvent.click(menuButton());
+
+    // Os botões de histórico ficam atrás da gaveta (inert): clique direto.
+    fireEvent.click(screen.getByText("voltar"));
+    expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByText("avançar"));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Tarefas" })).toBeDefined();
+    expect(menuButton().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("fecha ao escolher um destino ou clicar fora", async () => {

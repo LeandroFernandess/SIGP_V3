@@ -142,6 +142,17 @@ describe("ConfirmModal", () => {
     expect(screen.getByRole("button", { name: "Excluir" })).toHaveProperty("disabled", true);
   });
 
+  it("carregando, não pode ser fechado no meio da ação", async () => {
+    const onCancel = vi.fn();
+    render(<ConfirmModal {...props} loading onConfirm={vi.fn()} onCancel={onCancel} />);
+
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveProperty("disabled", true);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
   it("fechado, não desenha nada", () => {
     render(<ConfirmModal {...props} open={false} onConfirm={vi.fn()} onCancel={vi.fn()} />);
 

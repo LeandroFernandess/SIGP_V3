@@ -153,6 +153,18 @@ describe("TabBar", () => {
     expect(screen.queryByTestId("close-home")).toBeNull();
   });
 
+  it("fechando pelo teclado, o foco passa para a guia vizinha", async () => {
+    renderTabs("todos");
+
+    screen.getByRole("tab", { name: "Tarefas" }).focus();
+    await userEvent.keyboard("{Delete}");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Senhas" }));
+
+    // Na última, volta para a anterior.
+    await userEvent.keyboard("{Delete}");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Tarefas" }));
+  });
+
   it("no celular, troca e fecha pela lista suspensa", async () => {
     const { onClose, onNew } = renderTabs();
     const select = screen.getByRole("combobox", { name: "Guia atual" });

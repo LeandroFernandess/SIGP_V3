@@ -101,6 +101,30 @@ test("o tema troca na hora e continua depois de recarregar", async ({ page }) =>
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
+test("o modal de exclusão prende o foco e fecha com Esc e clicando fora", async ({ page }) => {
+  await openLayout(page, "/tarefas");
+  const trigger = page.getByRole("button", { name: "Excluir Renovar CNH" });
+  const dialog = page.getByRole("dialog", { name: "Excluir tarefa" });
+
+  await trigger.click();
+  await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  await expectAccessible(page);
+  for (const key of ["Tab", "Tab", "Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  // Fora da caixa, inclusive ao lado dela.
+  await trigger.click();
+  const box = await dialog.boundingBox();
+  if (!box) throw new Error("diálogo sem caixa");
+  await page.mouse.click(box.x / 2, box.y + box.height / 2);
+  await expect(dialog).toBeHidden();
+});
+
 test("lista vira cartões no celular e o aviso aparece ao concluir", async ({ page }) => {
   await openLayout(page, "/tarefas");
   const table = page.getByRole("table", { name: "Tarefas" });

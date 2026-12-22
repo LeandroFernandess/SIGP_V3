@@ -39,6 +39,9 @@ export function TabBar({ tabs, activeId, onSelect, onClose, onNew }: TabBarProps
     const current = tabs[index];
     if (event.key === "Delete" && current && current.closable !== false) {
       event.preventDefault();
+      // A guia focada vai sumir: o foco passa antes para a vizinha.
+      const neighbor = tabs[index + 1] ?? tabs[index - 1];
+      if (neighbor) buttons.current.get(neighbor.id)?.focus();
       onClose(current.id);
       return;
     }

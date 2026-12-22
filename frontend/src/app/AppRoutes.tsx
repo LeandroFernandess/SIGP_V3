@@ -1,6 +1,6 @@
 import { Route, Routes, useLocation } from "react-router";
 
-import { DEMO_SECTIONS, DEMO_USER } from "../features/demo/data";
+import { DEMO_SECTIONS } from "../features/demo/data";
 import { RequireSession } from "../features/auth/RequireSession";
 import { ComingSoonPage } from "../pages/ComingSoonPage";
 import { HomePage } from "../pages/HomePage";
@@ -34,11 +34,8 @@ export function AppRoutes() {
         ))}
         <Route element={<RequireSession />}>
           <Route element={<PrivateLayout />}>
-            <Route path="/" element={<HomePage user={DEMO_USER} sections={DEMO_SECTIONS} />} />
-            <Route
-              path="/boas-vindas/secoes"
-              element={<HomePage user={DEMO_USER} sections={[]} />}
-            />
+            <Route path="/" element={<HomePage sections={DEMO_SECTIONS} />} />
+            <Route path="/boas-vindas/secoes" element={<HomePage sections={[]} />} />
             {DEMO_SECTIONS.map((section) => (
               <Route
                 key={section.key}
@@ -53,7 +50,7 @@ export function AppRoutes() {
                 }
               />
             ))}
-            <Route path="/configuracoes/*" element={<SettingsPage user={DEMO_USER} />} />
+            <Route path="/configuracoes/*" element={<SettingsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

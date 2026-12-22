@@ -24,13 +24,17 @@ export function Switch({
   className,
 }: SwitchProps) {
   const labelId = useId();
+  const controlId = useId();
 
   return (
     <div className={cx("flex min-h-11 items-center justify-between gap-3", className)}>
-      <span id={labelId}>{label}</span>
+      <label id={labelId} htmlFor={controlId} className="flex min-h-11 flex-1 items-center">
+        {label}
+      </label>
       <span className="flex items-center gap-2">
         {loading && <Spinner size={16} label="Salvando" />}
         <button
+          id={controlId}
           type="button"
           role="switch"
           aria-checked={checked}

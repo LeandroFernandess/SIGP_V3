@@ -72,7 +72,8 @@ function OpenModal(props: ModalContentProps) {
         className="fade-enter absolute inset-0 bg-scrim"
         onClick={props.onClose}
       />
-      <div className="relative flex max-h-full w-full justify-center">
+      {/* Só a caixa recebe o ponteiro: ao lado dela o clique chega ao véu. */}
+      <div className="pointer-events-none relative flex max-h-full w-full justify-center *:pointer-events-auto">
         <ModalPanel {...props} ref={ref} />
       </div>
     </div>

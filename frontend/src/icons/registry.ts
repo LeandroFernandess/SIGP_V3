@@ -32,6 +32,7 @@ import {
   Sparkles,
   Stethoscope,
   Sun,
+  Trash2,
   TriangleAlert,
   Wallet,
   X,
@@ -66,6 +67,7 @@ export const ICONS = {
   sparkles: Sparkles,
   stethoscope: Stethoscope,
   sun: Sun,
+  trash: Trash2,
   wallet: Wallet,
 } as const;
 

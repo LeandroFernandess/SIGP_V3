@@ -50,7 +50,12 @@ export default defineConfig(
       "no-restricted-imports": [
         "error",
         {
-          paths: [{ name: "lucide-react", message: "Use o componente Icon (src/icons)." }],
+          patterns: [
+            {
+              group: ["lucide-react", "lucide-react/*"],
+              message: "Use o componente Icon (src/icons).",
+            },
+          ],
         },
       ],
     },

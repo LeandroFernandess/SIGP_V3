@@ -1,10 +1,13 @@
 import { Card } from "../components/Card";
-import type { NavUser } from "../components/navigation";
 import { Switch } from "../components/Switch";
+import { useCurrentUser } from "../features/auth/useCurrentUser";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { setTheme, useTheme } from "../lib/theme";
 
 /** Configurações. Por ora só o tema; as subpáginas do RF05 vêm depois. */
-export function SettingsPage({ user }: { user: NavUser }) {
+export function SettingsPage() {
+  const user = useCurrentUser();
+  useDocumentTitle("Configurações");
   const theme = useTheme();
 
   return (

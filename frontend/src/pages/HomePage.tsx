@@ -1,12 +1,15 @@
 import { SECTION_ICONS } from "../app/sectionIcons";
 import { Card } from "../components/Card";
 import { EmptyState } from "../components/EmptyState";
-import type { NavUser } from "../components/navigation";
+import { useCurrentUser } from "../features/auth/useCurrentUser";
 import type { DemoSection } from "../features/demo/data";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Icon } from "../icons/Icon";
 
 /** Início: saudação e um cartão por seção ativa (RF06, com dados fictícios). */
-export function HomePage({ user, sections }: { user: NavUser; sections: readonly DemoSection[] }) {
+export function HomePage({ sections }: { sections: readonly DemoSection[] }) {
+  const user = useCurrentUser();
+  useDocumentTitle("Início");
   return (
     <>
       <h1 className="text-2xl font-semibold">Olá, {user.name}!</h1>

@@ -16,7 +16,8 @@ export function loginPath(from: string): string {
  * @returns o caminho, ou `/` quando ele não é seguro
  */
 export function safeNextPath(next: string | null): string {
-  if (!next?.startsWith("/")) return "/";
+  // `//host` é outro site; alguns desses valores nem são URL e fariam o `URL` lançar.
+  if (!next?.startsWith("/") || /^\/[/\\]/.test(next)) return "/";
   const url = new URL(next, window.location.origin);
   const path = `${url.pathname}${url.search}${url.hash}`;
   const outside = url.origin !== window.location.origin || path.startsWith("//");

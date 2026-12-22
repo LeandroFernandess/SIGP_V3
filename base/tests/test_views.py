@@ -6,7 +6,9 @@ from pathlib import Path
 
 from django.test import TestCase, override_settings
 
+from accounts.models import User
 from base.tests.utils import TEST_PASSWORD, make_user
+from base.views import THEMES
 
 
 class HealthTests(TestCase):
@@ -104,6 +106,9 @@ class SpaThemeTests(TestCase):
         self.client.cookies["sigp_theme"] = "light"
 
         self.assertEqual(self.theme_of("/tarefas"), "dark")
+
+    def test_accepted_themes_match_the_user_model(self) -> None:
+        self.assertEqual(list(THEMES), User.Theme.values)
 
     def test_index_that_already_has_a_theme_is_replaced(self) -> None:
         self.index.write_text('<html data-theme="light" lang="pt-BR">', encoding="utf-8")

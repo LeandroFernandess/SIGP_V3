@@ -1,8 +1,10 @@
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 
 /** Falha geral. Não mostra detalhes técnicos (RNF10). */
 export function FailurePage() {
+  useDocumentTitle("Algo deu errado");
   return (
     <div role="alert">
       <EmptyState

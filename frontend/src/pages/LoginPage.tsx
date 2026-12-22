@@ -3,10 +3,12 @@ import { useNavigate, useSearchParams } from "react-router";
 import { Button } from "../components/Button";
 import { safeNextPath } from "../features/auth/redirects";
 import { useSession } from "../features/auth/sessionContext";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { PublicLayout } from "./PublicLayout";
 
 /** Tela `/entrar`. O formulário de login chega na Sprint 2. */
 export function LoginPage() {
+  useDocumentTitle("Entrar");
   const { startDemo } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
