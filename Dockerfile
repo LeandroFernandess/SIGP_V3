@@ -32,6 +32,9 @@ RUN useradd --system --uid 10001 --home-dir /app app
 COPY . .
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 RUN mkdir -p /app/media /app/staticfiles && chown app /app/media /app/staticfiles
+# Informada por GET /api/v1/auth/session/ (ex.: o SHA do commit).
+ARG BUILD_VERSION=dev
+ENV BUILD_VERSION=$BUILD_VERSION
 USER app
 EXPOSE 8000
 ENTRYPOINT ["sh", "/app/entrypoint.sh"]

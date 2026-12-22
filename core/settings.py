@@ -79,6 +79,9 @@ _database_url = database_url()
 if not _database_url.startswith(("postgres://", "postgresql://")):
     raise ImproperlyConfigured("Defina DATABASE_URL apontando para um PostgreSQL.")
 DATABASES = {"default": environ.Env.db_url_config(_database_url)}
+# O E2E sobe um `testserver` com banco próprio, para não disputar o dos testes unitários.
+if _test_database := env_value("TEST_DATABASE_NAME"):
+    DATABASES["default"]["TEST"] = {"NAME": _test_database}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

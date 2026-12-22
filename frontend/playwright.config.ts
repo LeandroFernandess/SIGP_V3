@@ -7,6 +7,19 @@ const externalBaseUrl = process.env.E2E_BASE_URL;
 const fromHere = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const python = process.env.E2E_PYTHON ?? fromHere("../.venv/bin/python");
 
+// O `testserver` cria um banco descartável: as contas dos testes não entram no banco de
+// desenvolvimento, onde cada cadastro consumiria um código SIGP. Ele exige uma fixture,
+// daí a vazia. Os e-mails vão para
+// .mail/, de onde o teste lê o link de recuperação.
+const djangoEnv = {
+  ...(process.env as Record<string, string>),
+  DEBUG: "True",
+  TEST_DATABASE_NAME: "test_sigp_e2e",
+  EMAIL_BACKEND: "django.core.mail.backends.filebased.EmailBackend",
+  EMAIL_FILE_PATH: process.env.E2E_MAIL_DIR ?? fromHere("../.mail"),
+  FRONTEND_BASE_URL: "http://127.0.0.1:5173",
+};
+
 const viewport = (width: number, height: number) => ({
   ...devices["Desktop Chrome"],
   viewport: { width, height },
@@ -34,8 +47,9 @@ export default defineConfig({
     : [
         {
           // O build vem antes: a `spa_shell` serve o frontend/dist.
-          command: `npm run build && ${python} ${fromHere("../manage.py")} runserver 127.0.0.1:8000 --noreload`,
+          command: `npm run build && ${python} ${fromHere("../manage.py")} testserver ${fromHere("e2e/empty-fixture.json")} --addrport 127.0.0.1:8000 --noinput`,
           url: "http://127.0.0.1:8000/health/",
+          env: djangoEnv,
           reuseExistingServer: false,
         },
         {

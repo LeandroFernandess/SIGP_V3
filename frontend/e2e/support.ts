@@ -1,0 +1,77 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { expect, type Page } from "@playwright/test";
+
+/** Senha das contas descartáveis dos testes. */
+export const PASSWORD = "Senha-forte-de-E2E-2026"; // gitleaks:allow - senha fictícia de teste
+
+/** Onde o Django de desenvolvimento grava os e-mails (backend em arquivo). */
+export const MAIL_DIR =
+  process.env.E2E_MAIL_DIR ?? fileURLToPath(new URL("../../.mail", import.meta.url));
+
+/** E-mail único e curto (um cabeçalho longo seria quebrado em duas linhas). */
+export function uniqueEmail(): string {
+  return `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+}
+
+export interface Account {
+  code: string;
+  email: string;
+}
+
+/** Cria uma conta pela API; o contexto do navegador fica logado nela. */
+export async function createAccount(page: Page): Promise<Account> {
+  await page.request.get("/api/v1/auth/session/");
+  const cookies = await page.context().cookies();
+  const email = uniqueEmail();
+  const response = await page.request.post("/api/v1/auth/signup/", {
+    headers: { "X-CSRFToken": cookies.find((item) => item.name === "csrftoken")?.value ?? "" },
+    data: {
+      full_name: "Pessoa de Teste",
+      email,
+      password: PASSWORD,
+      password_confirm: PASSWORD,
+      accept_privacy: true,
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  const body = (await response.json()) as { user: { code: string } };
+  return { code: body.user.code, email };
+}
+
+export async function fillLogin(page: Page, code: string, password = PASSWORD): Promise<void> {
+  await page.getByLabel(/^Usuário/).fill(code);
+  await page.getByLabel(/^Senha/).fill(password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+}
+
+export async function fillSignup(page: Page, email: string): Promise<void> {
+  await page.getByLabel(/^Nome completo/).fill("Pessoa de Teste");
+  await page.getByLabel(/^E-mail/).fill(email);
+  await page.getByLabel(/^Senha/).fill(PASSWORD);
+  await page.getByLabel(/^Confirme a senha/).fill(PASSWORD);
+}
+
+function decodeQuotedPrintable(text: string): string {
+  return text
+    .replace(/=\r?\n/g, "")
+    .replace(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+function findResetLink(email: string): string | undefined {
+  const files = readdirSync(MAIL_DIR).filter((name) => name.endsWith(".log"));
+  for (const file of files) {
+    for (const message of readFileSync(`${MAIL_DIR}/${file}`, "utf8").split(/^-{79}$/m)) {
+      if (!message.includes(`To: ${email}\n`)) continue;
+      return /https?:\/\/\S+\/redefinir-senha\/\S+/.exec(decodeQuotedPrintable(message))?.[0];
+    }
+  }
+  return undefined;
+}
+
+/** Espera o e-mail de recuperação e devolve o link dele. */
+export async function resetLinkFor(email: string): Promise<URL> {
+  await expect.poll(() => findResetLink(email), { message: `e-mail para ${email}` }).toBeTruthy();
+  return new URL(findResetLink(email) ?? "");
+}

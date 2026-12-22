@@ -10,6 +10,10 @@ services:
       # Dentro da rede do Compose o banco é o serviço "db" (o .env aponta para o host).
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       MEDIA_ROOT: /app/media
+      # E-mails de desenvolvimento vão para ./.mail (lidos também pelo E2E). O Django
+      # recusa este backend com DEBUG=False.
+      EMAIL_BACKEND: django.core.mail.backends.filebased.EmailBackend
+      EMAIL_FILE_PATH: /app/.mail
     volumes:
       - .:/app
       - media_data:/app/media
