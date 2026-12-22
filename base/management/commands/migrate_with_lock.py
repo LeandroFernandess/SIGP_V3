@@ -12,7 +12,7 @@ MIGRATION_LOCK_KEY = 0x53494750
 class Command(BaseCommand):
     """Só uma réplica migra por vez; as outras esperam o lock."""
 
-    help = "Executa migrate segurando pg_advisory_lock."
+    help = "Executa migrate e createcachetable segurando pg_advisory_lock."
 
     def handle(self, *args: Any, **options: Any) -> None:
         """Pega o lock, migra e libera."""
@@ -20,5 +20,7 @@ class Command(BaseCommand):
             cursor.execute("SELECT pg_advisory_lock(%s)", [MIGRATION_LOCK_KEY])
             try:
                 call_command("migrate", interactive=False, stdout=self.stdout)
+                # Idempotente: não faz nada se a tabela do DatabaseCache já existe.
+                call_command("createcachetable", stdout=self.stdout)
             finally:
                 cursor.execute("SELECT pg_advisory_unlock(%s)", [MIGRATION_LOCK_KEY])

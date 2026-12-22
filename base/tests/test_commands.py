@@ -47,13 +47,14 @@ class MigrateWithLockTests(TestCase):
             return int(cursor.fetchone()[0])
 
     def test_migrate_runs_while_holding_the_advisory_lock(self) -> None:
-        held: list[int] = []
+        held: list[tuple[str, int]] = []
 
-        def fake_migrate(*args: Any, **kwargs: Any) -> None:
-            held.append(self.advisory_locks())
+        def fake_command(name: str, *args: Any, **kwargs: Any) -> None:
+            held.append((name, self.advisory_locks()))
 
-        with mock.patch(f"{MIGRATE_MODULE}.call_command", side_effect=fake_migrate):
+        with mock.patch(f"{MIGRATE_MODULE}.call_command", side_effect=fake_command):
             call_command("migrate_with_lock", stdout=StringIO())
 
-        self.assertEqual(held, [1])
+        # A tabela do DatabaseCache (limite de tentativas) sai do mesmo lock.
+        self.assertEqual(held, [("migrate", 1), ("createcachetable", 1)])
         self.assertEqual(self.advisory_locks(), 0)

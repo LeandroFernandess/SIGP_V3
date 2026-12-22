@@ -82,8 +82,20 @@ DATABASES = {"default": environ.Env.db_url_config(_database_url)}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Cache no banco: os contadores do limite de tentativas valem entre réplicas (RF01.4).
+# A tabela é criada pelo migrate_with_lock (createcachetable).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "sigp_cache",
+        # Com o padrão (300), uma enxurrada de chaves apagaria bloqueios ativos.
+        "OPTIONS": {"MAX_ENTRIES": 100_000},
+    }
+}
+
 # Autenticação
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = ["accounts.backends.CodeBackend"]
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
