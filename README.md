@@ -3,8 +3,9 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 0 (fundação). Há o usuário com código SIGP, a infraestrutura
-compartilhada e a tela `/entrar` provisória. O login chega na Sprint 2.
+**Estado:** Sprint 1 (design system e layout). Há o usuário com código SIGP, a infraestrutura
+compartilhada, o design system, o layout interno e a tela `/entrar` provisória. O login chega na
+Sprint 2.
 
 ## Pré-requisitos
 
@@ -94,6 +95,12 @@ python manage.py runserver 127.0.0.1:8000 # terminal 1
 npm run dev --prefix frontend             # terminal 2: http://localhost:5173
 ```
 
+### Ver o layout interno
+
+Ainda não há login. Em **desenvolvimento** (`http://localhost:5173`), o botão "Explorar o layout
+com dados fictícios" da tela `/entrar` abre o layout interno. O build de produção não tem o botão,
+e as rotas privadas voltam para `/entrar?next=`.
+
 ## Superusuário `SIGP01`
 
 O `createsuperuser` precisa ser a **primeira criação de usuário** em cada banco novo (dev e
@@ -120,8 +127,13 @@ npm run test:coverage --prefix frontend
 npm run test:e2e --prefix frontend                     # Playwright + axe em 375, 768 e 1280 px
 ```
 
-O E2E sobe o Django e o Vite em `127.0.0.1:8000` e `:5173` (as portas precisam estar livres).
-Para testar uma stack já no ar, informe `E2E_BASE_URL=http://127.0.0.1:5173`.
+O E2E faz o build da SPA e sobe o Django e o Vite em `127.0.0.1:8000` e `:5173` (as portas
+precisam estar livres). As telas internas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a
+página servida pelo Django (tema e CSP).
+
+Para testar uma stack já no ar, informe `E2E_BASE_URL=http://127.0.0.1:5173` (e, se o Django não
+estiver em `:8000`, `E2E_DJANGO_URL`). Nesse caso, rode `npm run build --prefix frontend` **antes**
+de `docker compose up`, para o Django servir a SPA.
 Rode os testes do backend com `DEBUG=True` (o padrão do `.env` local).
 
 ## Qualidade
@@ -135,6 +147,7 @@ npm run lint --prefix frontend
 npm run format:check --prefix frontend
 npm run typecheck --prefix frontend
 npm run build --prefix frontend
+npm run design:check --prefix frontend                 # design-system.html atualizado
 python scripts/check_svg_only.py                       # só SVG na interface (RNF13)
 pre-commit run --all-files
 ```
@@ -148,6 +161,54 @@ versão corrigida.
 python manage.py spectacular --file schema.yml --validate --fail-on-warn
 npm run api:types --prefix frontend
 ```
+
+## Design system
+
+A referência visual é [`design_system/design-system.html`](design_system/design-system.html):
+tokens, ícones, ilustrações e componentes nos dois temas. Ela é gerada a partir do código; depois
+de mudar token, componente ou SVG, rode `npm run design:build --prefix frontend` e versione o
+arquivo.
+
+### Tokens
+
+`frontend/src/styles/tokens.css` é a **única** fonte de cores (PRD §12.2). Os blocos `light` e
+`dark` definem `--color-*`, e o Tailwind gera os utilitários (`bg-bg`, `text-muted`,
+`border-border-strong`, `bg-primary`…). A paleta, as sombras e os raios padrão do Tailwind foram
+removidos. Raios, sombras, fontes, curvas e durações vêm do EngendrarSystem; use as durações como
+`duration-(--duration-hover)`.
+
+Cor literal fora de `tokens.css` falha no ESLint e no Vitest. Outros testes calculam o contraste
+dos pares e comparam os valores com as tabelas da PRD. O ajuste de cor é feito na PRD e no
+`tokens.css`, juntos.
+
+As cores de estado (`danger`, `success`, `warning`) vão sempre com ícone e texto, sobre `bg` ou
+`surface`: o alerta não atinge 4,5:1 sobre `surface-soft`.
+
+### Componentes
+
+Ficam em `frontend/src/components/`, um por arquivo, com TSDoc: `Button`, `IconButton`, `Input`,
+`Textarea`, `Select`, `Checkbox`, `Switch`, `Card`, `List` (tabela que vira cartões abaixo de
+768 px), `Badge`, `Modal`, `ConfirmModal`, `Toast` (`ToastProvider` e `useToast`), `EmptyState`,
+`Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar` e `Spinner`. O layout interno é o
+`app/AppShell.tsx`: sidebar fixa a partir de 1024 px e gaveta abaixo disso.
+
+Camada modal nova usa o hook `hooks/useDialog.ts` (foco preso, Esc e devolução do foco). Cada tela
+define o título com `hooks/useDocumentTitle.ts`.
+
+### SVGs
+
+- **Ícones:** `<Icon name="bell" />` (`src/icons/`), em 16, 20 ou 24 px, com `label` quando o ícone
+  tiver significado. Para um ícone novo, importe-o do Lucide em `src/icons/registry.ts`; o ESLint
+  barra `lucide-react` fora dessa pasta. Se o Lucide não tiver, desenhe-o ali (grade de 24 px, traço
+  de 2 px, cantos arredondados). O ícone de cada seção está em `app/sectionIcons.ts`.
+- **Logo e ilustrações:** arquivos em `src/illustrations/svg/`, com `viewBox`, sem `width`/`height`
+  e só com `currentColor` ou `var(--color-*)`. São importados com `?react` e otimizados pelo SVGO
+  no build (`svgr.config.ts`). Use-os por `<Illustration name="todos" />` e `<Logo />`.
+
+### Tema
+
+A escolha fica no cookie `sigp_theme`, e o Django já entrega `<html data-theme="…">`: o do usuário
+logado (`User.theme`) ou, sem sessão, o do cookie. Gravar o tema no usuário chega na Sprint 5.
 
 ## Comandos do projeto
 
@@ -163,8 +224,17 @@ npm run api:types --prefix frontend
 core/      projeto Django (settings único, rotas)
 base/      models base, isolamento por dono, erros da API, health, página da SPA
 accounts/  usuário, código SIGP, createsuperuser
-frontend/  SPA (Vite), cliente da API em src/lib/api
-scripts/   checagens do projeto
+frontend/  SPA (Vite)
+  src/app/            rotas, layout interno e provedores
+  src/components/     componentes do design system
+  src/icons/          Icon e registro de ícones
+  src/illustrations/  logo e ilustrações em SVG
+  src/features/       sessão e dados fictícios
+  src/pages/          telas
+  src/styles/         tokens.css e estilos base
+  src/lib/            cliente da API, tema, contraste
+design_system/  referência visual gerada
+scripts/        checagens do projeto
 ```
 
 Toda app de domínio usa `OwnedModel` e `OwnedViewSet` (`base/`), que filtram por dono.
