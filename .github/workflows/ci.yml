@@ -94,6 +94,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:coverage
       - run: npm run build
+      - run: npm run design:check
       - run: npm audit --omit=dev
 
   contract:
@@ -154,6 +155,8 @@ jobs:
           ENV
       # Antes do Compose: senão o Docker cria frontend/node_modules como root.
       - run: npm ci --prefix frontend
+      # Também antes: o container "app" serve o frontend/dist pela spa_shell.
+      - run: npm run build --prefix frontend
       - run: docker compose up -d --build
       - name: Esperar a stack
         run: >-

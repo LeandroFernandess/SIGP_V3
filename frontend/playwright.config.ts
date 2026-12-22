@@ -33,7 +33,8 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: `${python} ${fromHere("../manage.py")} runserver 127.0.0.1:8000 --noreload`,
+          // O build vem antes: a `spa_shell` serve o frontend/dist.
+          command: `npm run build && ${python} ${fromHere("../manage.py")} runserver 127.0.0.1:8000 --noreload`,
           url: "http://127.0.0.1:8000/health/",
           reuseExistingServer: false,
         },
