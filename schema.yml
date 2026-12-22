@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info:
+  title: SIGP API
+  version: 1.0.0
+  description: API do Sistema Inteligente de Gestão Pessoal.
+paths: {}
+components:
+  schemas:
+    ApiError:
+      type: object
+      description: Formato único de erro da API (PRD §11.2).
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+      required:
+      - code
+      - detail
+      - fields
