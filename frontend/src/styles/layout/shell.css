@@ -1,0 +1,27 @@
+/* Gaveta da sidebar abaixo de 1024 px (PRD §12.5). */
+@layer components {
+  .drawer {
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform var(--duration-nav-close) var(--ease-out),
+      visibility 0s linear var(--duration-nav-close);
+  }
+
+  .drawer[data-open="true"] {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform var(--duration-state) var(--ease-out),
+      visibility 0s;
+  }
+
+  .drawer-backdrop {
+    animation: fade-in var(--duration-nav-fade) var(--ease-out);
+  }
+
+  /* Com uma camada modal aberta, a página atrás não rola. */
+  body:has([data-scroll-lock]) {
+    overflow: hidden;
+  }
+}

@@ -1,1 +1,8 @@
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./base/base.css";
+@import "./components/motion.css";
+@import "./layout/shell.css";
+
+/* Ajustes pontuais do tema escuro (PRD §12.3). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

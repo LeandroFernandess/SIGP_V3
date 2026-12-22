@@ -1,0 +1,109 @@
+/* =============================================================================
+   Tokens do design system (PRD §12.2). Única fonte de cores do projeto:
+   nenhum outro arquivo de src/ declara cor literal.
+
+   Base: EngendrarSystem (tipografia, raios, sombras e movimento) com a paleta
+   padrão do LF nas cores.
+   ========================================================================== */
+
+/* --- Tema claro ----------------------------------------------------------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #fdf7da; /* 32 Marfim luminoso */
+  --color-surface: #fdf7da; /* no claro, surface = bg */
+  --color-surface-soft: #f4ddbd; /* 31 Creme dourado */
+  --color-border: #c8b9a6; /* 28 Bege claro (decorativo) */
+  --color-border-strong: #877d74; /* 20 Cinza taupe */
+  --color-fg: #110e0c; /* 01 Preto espresso */
+  --color-fg-soft: #4c4643; /* 11 Cinza profundo */
+  --color-muted: #69625c; /* 15 Cinza fumaça */
+  --color-primary: #77573d; /* 14 Marrom madeira */
+  --color-primary-hover: #66462d; /* 12 Caramelo escuro */
+  --color-on-primary: #fdf7da; /* 32 Marfim luminoso */
+
+  /* Estados, fora da paleta (§12.2): sempre com ícone e texto. */
+  --color-danger: #a63d33;
+  --color-success: #2e6b3f;
+  --color-warning: #8a5a00;
+}
+
+/* --- Tema escuro ---------------------------------------------------------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #110e0c; /* 01 Preto espresso */
+  --color-surface: #1f1b1a; /* 04 Carvão aquecido */
+  --color-surface-soft: #181412; /* 02 Preto carbonizado */
+  --color-border: #312d2a; /* 07 Cinza carvão (decorativo) */
+  --color-border-strong: #69625c; /* 15 Cinza fumaça */
+  --color-fg: #fdf7da; /* 32 Marfim luminoso */
+  --color-fg-soft: #c8b9a6; /* 28 Bege claro */
+  --color-muted: #958b81; /* 23 Cinza quente */
+  --color-primary: #d6be9f; /* 29 Areia dourada */
+  --color-primary-hover: #f4ddbd; /* 31 Creme dourado */
+  --color-on-primary: #110e0c; /* 01 Preto espresso */
+
+  --color-danger: #f08a7e;
+  --color-success: #7cc694;
+  --color-warning: #e0b45c;
+}
+
+/* Só as cores acima existem: a paleta, as sombras e os raios padrão do
+   Tailwind são removidos. */
+@theme {
+  --color-*: initial;
+  --shadow-*: initial;
+  --radius-*: initial;
+}
+
+/* Cores: os utilitários apontam para as variáveis dos blocos de tema. */
+@theme reference inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-soft: var(--color-surface-soft);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-fg: var(--color-fg);
+  --color-fg-soft: var(--color-fg-soft);
+  --color-muted: var(--color-muted);
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-on-primary: var(--color-on-primary);
+  --color-danger: var(--color-danger);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-scrim: var(--color-scrim);
+}
+
+/* Herdado do EngendrarSystem. `static` mantém tudo disponível como variável. */
+@theme static {
+  --font-sans: "Helvetica Neue", Arial, sans-serif;
+  --font-display: "SuperClarendon", "Rockwell", "Rockwell Nova", "Roboto Slab", Georgia, serif;
+  --font-mono: "Martian Mono", "Courier New", monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+
+  /* Sombras em Preto espresso (#110E0C) com transparência. */
+  --shadow-sm: 0 10px 24px rgb(17 14 12 / 0.08);
+  --shadow-md: 0 14px 32px rgb(17 14 12 / 0.18);
+  --shadow-lg: 0 20px 48px rgb(17 14 12 / 0.12);
+
+  --ease-standard: ease; /* hover e troca de cor */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* entradas, pressão, saídas */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* movimento na tela */
+
+  --duration-press: 160ms;
+  --duration-state: 200ms;
+  --duration-hover: 250ms;
+  --duration-modal-in: 320ms;
+  --duration-nav-fade: 150ms; /* fundo da gaveta */
+  --duration-nav-close: 220ms; /* gaveta fechando */
+}
+
+:root {
+  /* Véu atrás de modais e gaveta: Preto espresso com transparência. */
+  --color-scrim: rgb(17 14 12 / 0.56);
+}
