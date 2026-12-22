@@ -2282,15 +2282,87 @@ Na revisão de segurança não houve achado explorável: o cookie de tema não �
 **Requisitos:** RF01 (local), RF02 (cadastro), RF17 (aceite no cadastro).
 **Bloqueios:** nenhum (D-03, D-12 e D-20 decididas). O envio real em produção depende da D-18; em desenvolvimento usa o console.
 
-- [ ] `CodeBackend` (login pelo código SIGP, sem diferenciar maiúsculas) resistente a timing attack
-- [ ] Endpoints `/api/v1/auth/`: `session/` (usuário, CSRF, `consent_required`, versão do build), `signup/`, `login/`, `logout/`, `password/reset/`, `password/reset/confirm/`, `reauth/`
-- [ ] Limite de tentativas no `DatabaseCache`
-- [ ] Sessão de 14 dias renovada a cada uso (D-12)
-- [ ] Telas `/entrar`, `/cadastro` (com tela do código gerado), `/recuperar-senha`, `/redefinir-senha/:uid/:token` e `/privacidade` (texto provisório `[A VALIDAR jurídico]`)
-- [ ] **Testes:** CA-01.1 a CA-01.6 (inclusive CA-01.4b), CA-01.9, CA-01.10, CA-01.11, CA-01.17, CA-17.1; E2E das jornadas J1 e J9
-- [ ] README: fluxo de cadastro e como ver o e-mail de recuperação no console
+- [x] `CodeBackend` (login pelo código SIGP, sem diferenciar maiúsculas) resistente a timing attack — `accounts/backends.py`, registrado em `AUTHENTICATION_BACKENDS`; `test_backends.py` confere que toda falha custa um hash (verificado por mutação) e que o e-mail não entra.
+- [x] Endpoints `/api/v1/auth/`: `session/` (usuário, CSRF, `consent_required`, versão do build), `signup/`, `login/`, `logout/`, `password/reset/`, `password/reset/confirm/`, `reauth/` — os 7 em `accounts/views.py`, com `schema.yml` e tipos regenerados sem drift.
+- [x] Limite de tentativas no `DatabaseCache` — `accounts/attempts.py`, no login, na reautenticação e na recuperação; `test_attempts.py` e testes de API (429 mesmo com a senha certa).
+- [x] Sessão de 14 dias renovada a cada uso (D-12) — `SessionLifetimeTests`: configuração, renovação a cada uso e troca do ID no login.
+- [x] Telas `/entrar`, `/cadastro` (com tela do código gerado), `/recuperar-senha`, `/redefinir-senha/:uid/:token` e `/privacidade` (texto provisório `[A VALIDAR jurídico]`) — `auth-pages.test.tsx`, E2E com axe em 375, 768 e 1280 px.
+- [x] **Testes:** CA-01.1 a CA-01.6 (inclusive CA-01.4b), CA-01.9, CA-01.10, CA-01.11, CA-01.17, CA-17.1; E2E das jornadas J1 e J9 — 151 testes no Django (cobertura 96%), 288 no Vitest (97,82% das instruções e 91,85% dos ramos em `src/lib` e `src/features`) e 45 no Playwright + axe (15 por largura), no host e contra uma stack Compose descartável.
+- [x] README: fluxo de cadastro e como ver o e-mail de recuperação no console — seções "Cadastro, login e recuperação de senha" e "Onde aparece o e-mail de recuperação".
 
-**Entrega:** a pessoa cria conta, recebe o código, entra, sai e recupera a senha.
+**Entrega:** a pessoa cria conta, recebe o código, entra, sai e recupera a senha. **Verificada localmente em 2026-12-22** (host e stack do Compose). O CI do GitHub **não** rodou: não houve push.
+
+**Decisões da execução (Sprint 2):** executada em 2026-12-22 na mesma VPS Linux das Sprints 0 e 1.
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | `pip check` sem conflitos. Nenhuma dependência nova. |
+| Node.js / npm | 26.12.1 / 11.20.0 | Mantidos (mesmo desvio da Sprint 0). O `package-lock.json` não mudou. |
+| PostgreSQL | 18 do sistema, em `127.0.0.1:5432` | Testes em `test_sigp`; E2E do host em `test_sigp_e2e`, apagado ao fim. O banco `sigp` não recebeu escrita nesta execução e `ai_usage` não foi tocado. |
+| Docker + Compose | 29.10.2 / v5.8.1 | Usados com `sg docker`. Projeto descartável `sigp_e2e` e imagem de teste removidos; a stack principal ficou no ar. |
+| Chromium (Playwright 1.66.0) | instalado | Nenhuma. |
+| pre-commit / gitleaks | 4.7.0 / v8.30.1 | `run --all-files` sem falhas. |
+
+*Correções da revisão independente da Sprint 0 (feitas antes da sprint, cada uma com teste)*
+
+- Senha vazia ou nula em `create_user_with_code` vira senha inutilizável; senha informada passa pelos validadores nativos antes do `nextval`. `createsuperuser --noinput` com `DJANGO_SUPERUSER_PASSWORD` vazia termina com erro e não cria a conta.
+- O teste das rotas da API percorre todos os métodos de todas as views e compara as públicas com uma lista explícita: `session/`, `signup/`, `login/`, `password/reset/` e `password/reset/confirm/`. A política é uma página da SPA, sem endpoint.
+- E-mail repetido, inclusive por corrida (`IntegrityError`), vira erro no campo `email`.
+
+*Adaptações*
+
+- **E2E do host:** o Django sobe com `testserver` (fixture vazia e `TEST_DATABASE_NAME=test_sigp_e2e`), para as contas dos testes não entrarem no banco de desenvolvimento nem consumirem códigos.
+- **E-mail em desenvolvimento:** no host, o backend de console do `.env`; no Compose e no E2E, o backend em arquivo, em `./.mail/` (não versionado). Não há endpoint de outbox. Com `DEBUG=False`, o Django se recusa a subir com o backend em arquivo (testado).
+- **Variáveis novas:** `NUM_PROXIES`, `BUILD_VERSION`, `EMAIL_FILE_PATH` e `TEST_DATABASE_NAME`.
+- **CI:** o job da imagem passa `--build-arg BUILD_VERSION=${{ github.sha }}`. Os demais jobs não mudaram.
+- **E2E que dependia dos dados fictícios:** os de modal de exclusão, lista em cartões e toast saíram com a tela de demonstração. Os componentes continuam cobertos no Vitest; os fluxos voltam com as seções (Sprint 6).
+
+*Verificações*
+
+- Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check`, testes com cobertura, `check --deploy` com `DEBUG=False`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato.
+- Frontend: ESLint, `prettier --check`, `tsc`, Vitest, build (JavaScript inicial de 108,50 kB comprimido; meta M7 de 200 kB), `design:check` e `npm audit --omit=dev` (zero).
+- `check_svg_only` e E2E no host e no Compose (45/45).
+- Imagem de produção com `DEBUG=False`: `session/` com a versão do build, cookie `csrftoken` `Secure`, login sem CSRF 403, 429 depois de 5 falhas mesmo variando o `X-Forwarded-For` e `/api/v1/schema/` 404. Esse teste foi feito antes das correções da revisão, que não mexem nesses pontos.
+
+*Ambiguidades resolvidas*
+
+- **`session/` sem login:** responde 200 com `user: null`, e não 401, para a SPA saber que está deslogada e para receber o cookie CSRF. A resposta traz `user` (`code`, `full_name`, `email`, `onboarding_completed`), `consent_required` e `build_version`. O tema fica para a Sprint 5.
+- **Versão do build:** variável `BUILD_VERSION`, `dev` por padrão; a imagem a recebe como build-arg.
+- **CSRF nos endpoints públicos:** o DRF só o exige de quem tem sessão, então eles usam `csrf_protect`. A recusa sai no formato da §11.2 (`CSRF_FAILURE_VIEW`).
+- **Contagem do limite:** a tentativa é reservada antes de ser processada, sob `pg_advisory_xact_lock`, para uma rajada paralela não passar. O sucesso zera o contador do código e devolve só aquela tentativa ao endereço ("5 falhas seguidas", CA-01.6). Na recuperação, todo pedido conta, num contador separado. A reautenticação divide o contador do login, senão uma sessão aberta permitiria adivinhar a senha.
+- **Endereço do cliente:** com `NUM_PROXIES=0`, vale o `REMOTE_ADDR` e o `X-Forwarded-For` é ignorado.
+- **Tabela do cache:** criada pelo `migrate_with_lock` (`createcachetable`), que o `entrypoint.sh` já chama; o executor de testes do Django a cria sozinho. `MAX_ENTRIES` de 100.000, para uma enxurrada de chaves não apagar bloqueios.
+- **E-mail de recuperação:** traz o código SIGP e não traz o nome, que é texto livre digitado no cadastro.
+- **`reauth/`:** grava `reauth_at` (segundos) na sessão; quem consome vem depois. O caminho pelo Google é da Sprint 3.
+- **Onboarding:** `/boas-vindas/secoes` é uma tela provisória com um botão para o Início, até a Sprint 4. A sidebar mostra só Início e Configurações; as rotas das seções seguem como marcadores.
+- **CA-01.17:** testado com várias telas em duas abas do navegador. As guias internas são da Sprint 4B.
+- **Sessão mudada em outra aba:** se a conta mudar, a SPA descarta o cache do usuário anterior (§15.5).
+
+*Dependências*
+
+- Nenhuma.
+
+*Revisão da sprint*
+
+`lf-code-review`, `lf-security-review` e `lf-design`, pelo próprio agente, **sem revisor independente**. A fonte do Framework LF não está nesta máquina. Corrigido, com teste falhando antes: o nome do cadastro na saudação do e-mail (permitia pôr um link de phishing num e-mail do SIGP para o endereço de outra pessoa); o cache do usuário anterior mantido quando a conta mudava em outra aba; o `?next=` perdido depois de sair e voltar a entrar em outra aba; e o foco perdido na tela do código e na de "Senha redefinida". Corrigido a partir das capturas: um vão acima do primeiro campo dos formulários. Capturas em 375, 768 (tema escuro) e 1280 px, com a API simulada, sem rolagem horizontal e sem violações do axe.
+
+*Riscos e pendências*
+
+- **Do autor, no modo B:** o banco local `sigp` ainda não tem a tabela de cache. Rode `python manage.py migrate_with_lock` (ou `createcachetable`); sem ela, login e recuperação respondem 500. A stack do Compose já a cria.
+- **Do autor:** push, primeira execução do CI com esta sprint e validação visual.
+- **Antes da Sprint 13, `NUM_PROXIES`:** atrás do Traefik ou da Cloudflare, sem ajustá-lo todos dividem um endereço, e 5 falhas de qualquer pessoa bloqueiam o login de todas.
+- **Admin sem limite de tentativas:** usa as mesmas credenciais, e portanto contorna o limite. Já previsto para as Sprints 10B e 11F; não expor antes disso.
+- **Bloqueio do `SIGP01` por terceiros:** o código é previsível, e 5 senhas erradas bloqueiam a conta por 15 minutos. É o que a RF01.4 pede; o segundo fator e um limite diferente seriam mudança de escopo.
+- **Cadastro:** informa que o e-mail já existe (CA-01.2), não confirma a posse do e-mail e não tem limite de taxa. Dá para enumerar e-mails, ocupar o e-mail de outra pessoa (que o retoma pela recuperação de senha) e gastar códigos. O PRD não pede esses controles.
+- **Tamanho da requisição:** o DRF lê o JSON sem `DATA_UPLOAD_MAX_MEMORY_SIZE` (visto no código, não exercitado). Limitar no Traefik, como a §15 prevê.
+- **E-mail em produção (D-18):** o envio é síncrono, então o tempo de resposta pode revelar se a conta existe; o backend de console, padrão, escreveria links de redefinição no log se a produção não configurar o SMTP. O Django 6.1 marca as variáveis `EMAIL_*` como obsoletas em favor de `MAILERS`.
+- **Aceite da política:** `consent_required` já é informado (o `SIGP01` não tem aceite gravado), mas a tela de novo aceite e o 403 (CA-17.2) são da Sprint 11.
+- **Tema:** com o login real, a troca feita na SPA não grava `User.theme`; ao recarregar uma página servida pelo Django volta o valor salvo (Sprint 5).
+- **Política de privacidade:** texto provisório; revisão jurídica e canal de contato `[A VALIDAR]`. Os valores do limite de tentativas e da sessão seguem `[A VALIDAR]`.
+- A imagem de produção registra `Permission denied: '/app/.gunicorn'` ao subir (não impede o funcionamento; a imagem é da Sprint 0).
+- Verificação em navegador emulado (Chromium). Não houve teste em aparelho real, Safari/iOS, Firefox nem leitor de tela.
 
 ---
 
