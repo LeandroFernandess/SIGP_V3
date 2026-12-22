@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.test import APIClient
 from rest_framework.views import APIView
+from rest_framework.viewsets import ViewSet
 
 from base.views import api_not_found
 
@@ -30,28 +31,43 @@ def concrete_url(route: str) -> str:
     return "/" + url.replace("$", "").replace("\\Z", "").replace("\\.", ".")
 
 
-def unprotected_routes(patterns: list[Any]) -> list[str]:
-    """Rotas sob ``api/`` que não negam acesso anônimo como deveriam."""
+# Únicas rotas da API que atendem sem sessão (PRD §15.1). Rota pública nova
+# precisa entrar aqui de propósito.
+PUBLIC_API_ROUTES: frozenset[str] = frozenset()
+
+
+def implemented_methods(view: Any, view_class: type[APIView]) -> list[str]:
+    """Métodos HTTP que a rota atende: as actions do ViewSet ou os da view."""
+    actions = getattr(view, "actions", None)
+    if actions:
+        return list(actions)
+    return [name for name in view_class.http_method_names if hasattr(view_class, name)]
+
+
+def unprotected_routes(patterns: list[Any], public: frozenset[str] = frozenset()) -> list[str]:
+    """Rotas sob ``api/`` que não negam acesso anônimo como deveriam.
+
+    Toda rota fora de ``public`` precisa responder 401 em **cada** método, e não
+    pode declarar ``AllowAny``.
+    """
     problems = []
     client = APIClient()
     for route, view in walk(patterns):
-        if not route.startswith("api/") or view is api_not_found:
+        if not route.startswith("api/") or view is api_not_found or route in public:
             continue
         view_class = getattr(view, "cls", getattr(view, "view_class", None))
         if view_class is None or not issubclass(view_class, APIView):
             problems.append(f"{route}: não é uma view do DRF")
             continue
         initkwargs = getattr(view, "initkwargs", {})
-        permissions = initkwargs.get("permission_classes", view_class.permission_classes)
-        if AllowAny in permissions:
+        if AllowAny in initkwargs.get("permission_classes", view_class.permission_classes):
+            problems.append(f"{route}: AllowAny fora da lista de rotas públicas")
             continue
         url = concrete_url(route)
-        allowed = [m for m in view_class.http_method_names if hasattr(view_class, m)]
-        method = getattr(view, "actions", None) or dict.fromkeys(allowed)
-        first = next(name for name in method if name not in {"options", "head"})
-        status = client.generic(first.upper(), url).status_code
-        if status != 401:
-            problems.append(f"{route}: {status}")
+        for method in implemented_methods(view, view_class):
+            status = client.generic(method.upper(), url).status_code
+            if status != 401:
+                problems.append(f"{route} {method.upper()}: {status}")
     return problems
 
 
@@ -74,17 +90,68 @@ class NoPermissionView(APIView):
         return Response({})
 
 
+class SecondMethodLeaksView(APIView):
+    """O primeiro método é protegido; o segundo, não."""
+
+    def get_permissions(self) -> Any:
+        return [] if self.request.method == "POST" else super().get_permissions()
+
+    def get(self, request: Any) -> Response:
+        return Response({})
+
+    def post(self, request: Any) -> Response:
+        return Response({})
+
+
+class LeakingViewSet(ViewSet):
+    """A lista é protegida; a criação, não."""
+
+    def get_permissions(self) -> Any:
+        return [AllowAny()] if self.action == "create" else super().get_permissions()
+
+    def list(self, request: Any) -> Response:
+        return Response({})
+
+    def create(self, request: Any) -> Response:
+        return Response({})
+
+
 urlpatterns: list[Any] = [
     path("api/open/", OpenView.as_view()),
     path("api/default/<int:pk>/", DefaultView.as_view()),
     path("api/leak/", NoPermissionView.as_view()),
+    path("api/second/", SecondMethodLeaksView.as_view()),
+    path("api/items/", LeakingViewSet.as_view({"get": "list", "post": "create"})),
 ]
 
 
 class ProtectedRoutesTests(TestCase):
     def test_every_project_api_route_requires_a_session(self) -> None:
-        self.assertEqual(unprotected_routes(get_resolver().url_patterns), [])
+        patterns = get_resolver().url_patterns
+        self.assertEqual(unprotected_routes(patterns, PUBLIC_API_ROUTES), [])
 
-    @override_settings(ROOT_URLCONF=__name__)
-    def test_scanner_reports_a_route_that_leaks(self) -> None:
-        self.assertEqual(unprotected_routes(urlpatterns), ["api/leak/: 200"])
+    def test_the_public_list_has_no_stale_entry(self) -> None:
+        routes = {route for route, _ in walk(get_resolver().url_patterns)}
+        self.assertEqual(PUBLIC_API_ROUTES - routes, set())
+
+
+@override_settings(ROOT_URLCONF=__name__)
+class ScannerTests(TestCase):
+    """O próprio scanner precisa acusar os vazamentos."""
+
+    def test_reports_every_leaking_method_and_every_unlisted_public_route(self) -> None:
+        self.assertEqual(
+            unprotected_routes(urlpatterns),
+            [
+                "api/open/: AllowAny fora da lista de rotas públicas",
+                "api/leak/ GET: 200",
+                "api/leak/ OPTIONS: 200",
+                "api/second/ POST: 200",
+                "api/items/ POST: 200",
+            ],
+        )
+
+    def test_a_listed_public_route_is_accepted(self) -> None:
+        problems = unprotected_routes(urlpatterns, frozenset({"api/open/"}))
+        self.assertNotIn("api/open/: AllowAny fora da lista de rotas públicas", problems)
+        self.assertEqual(len(problems), 4)

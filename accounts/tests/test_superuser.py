@@ -61,6 +61,39 @@ class CreateSuperuserTests(TestCase):
         self.assertIn("curta", errors.getvalue())
         self.assertTrue(User.objects.get().check_password(PASSWORD))
 
+    def noinput(self, password: str) -> None:
+        with mock.patch.dict(os.environ, {"DJANGO_SUPERUSER_PASSWORD": password}):
+            call_command(
+                "createsuperuser",
+                "--noinput",
+                "--email=autor@example.com",
+                "--full-name=Autor",
+                stdout=StringIO(),
+            )
+
+    def test_noinput_with_an_empty_password_fails_and_creates_nothing(self) -> None:
+        with self.assertRaisesMessage(CommandError, "DJANGO_SUPERUSER_PASSWORD está vazia"):
+            self.noinput("")
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(make_user("a@example.com").code, "SIGP01")
+
+    def test_noinput_with_a_weak_password_fails_and_creates_nothing(self) -> None:
+        with self.assertRaisesMessage(CommandError, "curta"):
+            self.noinput("123")
+        self.assertFalse(User.objects.exists())
+
+    def test_noinput_without_the_variable_creates_an_account_without_password(self) -> None:
+        with mock.patch.dict(os.environ):
+            os.environ.pop("DJANGO_SUPERUSER_PASSWORD", None)
+            call_command(
+                "createsuperuser",
+                "--noinput",
+                "--email=autor@example.com",
+                "--full-name=Autor",
+                stdout=StringIO(),
+            )
+        self.assertFalse(User.objects.get().has_usable_password())
+
     def test_noinput_without_email_fails_without_consuming_a_code(self) -> None:
         with self.assertRaises(CommandError):
             call_command("createsuperuser", "--noinput", "--full-name=Autor", stdout=StringIO())

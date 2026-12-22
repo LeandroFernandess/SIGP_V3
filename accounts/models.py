@@ -11,6 +11,9 @@ from django.db.models.functions import Lower
 from accounts.managers import UserManager
 from base.models import BaseModel
 
+EMAIL_CONSTRAINT = "accounts_user_email_ci_unique"
+EMAIL_TAKEN_MESSAGE = "Já existe uma conta com este e-mail."
+
 
 class User(AbstractUser, BaseModel):
     """Titular da conta. O login local usa o código SIGP (D-03)."""
@@ -51,8 +54,8 @@ class User(AbstractUser, BaseModel):
         constraints = [
             models.UniqueConstraint(
                 Lower("email"),
-                name="accounts_user_email_ci_unique",
-                violation_error_message="Já existe uma conta com este e-mail.",
+                name=EMAIL_CONSTRAINT,
+                violation_error_message=EMAIL_TAKEN_MESSAGE,
             ),
             models.UniqueConstraint(Lower("code"), name="accounts_user_code_ci_unique"),
             models.CheckConstraint(

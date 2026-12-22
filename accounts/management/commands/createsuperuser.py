@@ -48,6 +48,12 @@ class Command(BaseCommand):
                 raise CommandError("Operação cancelada.") from error
         elif not (email and full_name):
             raise CommandError("Com --noinput, informe --email e --full-name.")
+        elif password == "":
+            # Variável definida e vazia é quase sempre um segredo que não chegou.
+            raise CommandError(
+                "DJANGO_SUPERUSER_PASSWORD está vazia. Informe uma senha ou remova a "
+                "variável para criar a conta sem senha."
+            )
 
         try:
             user = User.objects.db_manager(options["database"]).create_superuser(
