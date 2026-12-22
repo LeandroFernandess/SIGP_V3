@@ -1,0 +1,57 @@
+# Desenvolvimento (PRD §14.3). Todas as portas ficam só em 127.0.0.1.
+services:
+  app:
+    build:
+      context: .
+      target: backend-dev
+    command: python manage.py runserver 0.0.0.0:8000
+    env_file: .env
+    environment:
+      # Dentro da rede do Compose o banco é o serviço "db" (o .env aponta para o host).
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      MEDIA_ROOT: /app/media
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    image: node:26-slim
+    working_dir: /app/frontend
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_PROXY_TARGET: http://app:8000
+      ADMIN_URL: ${ADMIN_URL:-admin/}
+    volumes:
+      - ./frontend:/app/frontend
+      - frontend_node_modules:/app/frontend/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - app
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql
+    ports:
+      # 5433 no host: a 5432 já é do PostgreSQL do sistema.
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pg_data:
+  media_data:
+  frontend_node_modules:
