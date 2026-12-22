@@ -99,6 +99,7 @@
   --duration-state: 200ms;
   --duration-hover: 250ms;
   --duration-modal-in: 320ms;
+  --duration-modal-out: 200ms; /* reservado: o modal ainda fecha sem animação */
   --duration-nav-fade: 150ms; /* fundo da gaveta */
   --duration-nav-close: 220ms; /* gaveta fechando */
 }
