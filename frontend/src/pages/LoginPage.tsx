@@ -1,10 +1,33 @@
+import { useNavigate, useSearchParams } from "react-router";
+
+import { Button } from "../components/Button";
+import { safeNextPath } from "../features/auth/redirects";
+import { useSession } from "../features/auth/sessionContext";
+import { PublicLayout } from "./PublicLayout";
+
 /** Tela `/entrar`. O formulário de login chega na Sprint 2. */
 export function LoginPage() {
+  const { startDemo } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
+    <PublicLayout>
       <h1 className="text-3xl font-semibold">Entrar</h1>
       <p>SIGP — Sistema Inteligente de Gestão Pessoal</p>
-      <p>O acesso com usuário e senha estará disponível em breve.</p>
-    </main>
+      <p className="text-fg-soft">O acesso com usuário e senha estará disponível em breve.</p>
+      {/* A condição em `DEV` tira o botão do bundle de produção. */}
+      {import.meta.env.DEV && startDemo && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            startDemo();
+            void navigate(safeNextPath(params.get("next")));
+          }}
+        >
+          Explorar o layout com dados fictícios
+        </Button>
+      )}
+    </PublicLayout>
   );
 }

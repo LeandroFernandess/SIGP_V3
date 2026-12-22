@@ -1,20 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter } from "react-router";
 
-import { LoginPage } from "../pages/LoginPage";
+import { ToastProvider } from "../components/Toast";
+import { SessionProvider } from "../features/auth/SessionProvider";
+import { AppRoutes } from "./AppRoutes";
 import { createQueryClient } from "./queryClient";
 import { UnauthorizedRedirect } from "./UnauthorizedRedirect";
-
-/** Rotas da SPA (PRD §9.5). Sem sessão ainda, tudo leva a `/entrar`. */
-export function AppRoutes() {
-  return (
-    <Routes>
-      <Route path="/entrar" element={<LoginPage />} />
-      <Route path="*" element={<Navigate to="/entrar" replace />} />
-    </Routes>
-  );
-}
 
 /** Raiz do app: provedores e roteador. */
 export function App() {
@@ -22,10 +14,14 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <UnauthorizedRedirect />
-        <AppRoutes />
-      </BrowserRouter>
+      <SessionProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <UnauthorizedRedirect />
+            <AppRoutes />
+          </BrowserRouter>
+        </ToastProvider>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }

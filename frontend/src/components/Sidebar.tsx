@@ -94,12 +94,14 @@ export function Sidebar({
           />
         )}
       </div>
-      <nav
-        aria-label="Principal"
-        className="flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto"
-      >
-        <ul className="flex flex-col gap-1">{items.map(link)}</ul>
-        <ul className="flex flex-col gap-1 border-t border-border pt-2">{footerItems.map(link)}</ul>
+      {/* Só a lista de seções rola; o rodapé fica sempre à vista. */}
+      <nav aria-label="Principal" className="flex min-h-0 flex-1 flex-col gap-2">
+        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-1">
+          {items.map(link)}
+        </ul>
+        <ul className="flex shrink-0 flex-col gap-1 border-t border-border px-1 pt-2">
+          {footerItems.map(link)}
+        </ul>
       </nav>
       <div className="flex flex-col gap-2 border-t border-border pt-3">
         <div className={cx("flex items-center gap-3 px-1", compact && "justify-center")}>
