@@ -1,5 +1,6 @@
 """Views técnicas: healthcheck, página inicial da SPA e erros."""
 
+import re
 from pathlib import Path
 
 from django.conf import settings
@@ -16,6 +17,36 @@ MISSING_BUILD_MESSAGE = (
     "(http://localhost:5173) ou rode: npm run build --prefix frontend"
 )
 
+# Cookie gravado pela SPA ao trocar o tema. Só estes valores chegam ao HTML.
+THEME_COOKIE = "sigp_theme"
+THEMES = ("light", "dark")
+
+_HTML_TAG = re.compile(rb"<html\b([^>]*)>", re.IGNORECASE)
+_THEME_ATTRIBUTE = re.compile(rb'\s+data-theme="[^"]*"', re.IGNORECASE)
+
+
+def resolve_theme(request: HttpRequest) -> str:
+    """Tema da página: o salvo no usuário logado; sem sessão, o do cookie (RF04.3).
+
+    O valor devolvido é sempre um dos itens de ``THEMES``; o conteúdo do cookie
+    nunca é repassado.
+    """
+    if request.user.is_authenticated:
+        saved = getattr(request.user, "theme", "")
+    else:
+        saved = request.COOKIES.get(THEME_COOKIE, "")
+    return next((theme for theme in THEMES if theme == saved), THEMES[0])
+
+
+def apply_theme(html: bytes, theme: str) -> bytes:
+    """Grava ``data-theme`` na tag ``<html>``, sem script inline."""
+    attribute = f' data-theme="{theme}"'.encode()
+    return _HTML_TAG.sub(
+        lambda match: b"<html" + attribute + _THEME_ATTRIBUTE.sub(b"", match[1]) + b">",
+        html,
+        count=1,
+    )
+
 
 @require_safe
 def health(request: HttpRequest) -> JsonResponse:
@@ -26,14 +57,16 @@ def health(request: HttpRequest) -> JsonResponse:
 @require_safe
 @never_cache
 def spa_shell(request: HttpRequest) -> HttpResponse:
-    """Entrega o ``index.html`` da SPA. Nunca é cacheado (PRD §16.5)."""
+    """Entrega o ``index.html`` da SPA com o tema. Nunca é cacheado (PRD §16.5)."""
     try:
         html = Path(settings.SPA_INDEX_PATH).read_bytes()
     except FileNotFoundError:
         return HttpResponse(
             MISSING_BUILD_MESSAGE, status=503, content_type="text/plain; charset=utf-8"
         )
-    return HttpResponse(html, content_type="text/html; charset=utf-8")
+    return HttpResponse(
+        apply_theme(html, resolve_theme(request)), content_type="text/html; charset=utf-8"
+    )
 
 
 @csrf_exempt  # não altera nada: só devolve 404 no formato da API

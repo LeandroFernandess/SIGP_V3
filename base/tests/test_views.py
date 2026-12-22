@@ -1,5 +1,6 @@
 """/health/, spa_shell e rotas que a SPA não pode capturar."""
 
+import re
 import tempfile
 from pathlib import Path
 
@@ -62,6 +63,88 @@ class SpaShellTests(TestCase):
         with override_settings(SPA_INDEX_PATH=self.index.with_name("ausente.html")):
             response = self.client.get("/")
         self.assertContains(response, "npm run build", status_code=503)
+
+
+class SpaThemeTests(TestCase):
+    """CA-04.4: a página inicial já vem com o tema, sem script inline."""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.index = Path(directory.name) / "index.html"
+        self.index.write_text(
+            '<!doctype html>\n<html lang="pt-BR">\n<head></head><body></body></html>',
+            encoding="utf-8",
+        )
+
+    def theme_of(self, path: str = "/") -> str:
+        with override_settings(SPA_INDEX_PATH=self.index):
+            response = self.client.get(path)
+        match = re.search(rb'<html data-theme="([^"]*)" lang="pt-BR">', response.content)
+        if match is None:
+            self.fail(response.content)
+        return match.group(1).decode()
+
+    def test_anonymous_visitor_gets_the_light_theme_by_default(self) -> None:
+        self.assertEqual(self.theme_of(), "light")
+
+    def test_anonymous_visitor_keeps_the_theme_of_the_cookie(self) -> None:
+        self.client.cookies["sigp_theme"] = "dark"
+        self.assertEqual(self.theme_of("/entrar"), "dark")
+
+    def test_unknown_cookie_values_are_never_echoed(self) -> None:
+        self.client.cookies["sigp_theme"] = '"><script>alert(1)</script>'
+        self.assertEqual(self.theme_of(), "light")
+
+    def test_logged_in_user_theme_wins_over_the_cookie(self) -> None:
+        user = make_user("tema@example.com")
+        user.theme = "dark"
+        user.save(update_fields=["theme"])
+        self.client.force_login(user)
+        self.client.cookies["sigp_theme"] = "light"
+
+        self.assertEqual(self.theme_of("/tarefas"), "dark")
+
+    def test_index_that_already_has_a_theme_is_replaced(self) -> None:
+        self.index.write_text('<html data-theme="light" lang="pt-BR">', encoding="utf-8")
+        self.client.cookies["sigp_theme"] = "dark"
+        self.assertEqual(self.theme_of(), "dark")
+
+
+class SecurityHeaderTests(TestCase):
+    """PRD §15.7: CSP publicada em modo report-only na Sprint 1."""
+
+    EXPECTED = {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self'",
+        "img-src": "'self' data: blob:",
+        "connect-src": "'self'",
+        "font-src": "'self'",
+        "frame-ancestors": "'none'",
+        "form-action": "'self' https://accounts.google.com",
+        "base-uri": "'self'",
+        "object-src": "'none'",
+    }
+
+    def test_spa_and_api_responses_carry_the_report_only_policy(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "index.html"
+            index.write_text("<html></html>", encoding="utf-8")
+            with override_settings(SPA_INDEX_PATH=index):
+                responses = [self.client.get("/"), self.client.get("/api/v1/nada/")]
+
+        for response in responses:
+            with self.subTest(status=response.status_code):
+                header = response["Content-Security-Policy-Report-Only"]
+                directives = dict(part.split(" ", 1) for part in header.split("; "))
+                self.assertEqual(directives, self.EXPECTED)
+                self.assertNotIn("unsafe", header)
+                # Só passa a ser aplicada na Sprint 12.
+                self.assertNotIn("Content-Security-Policy", response.headers)
+                self.assertEqual(response["X-Frame-Options"], "DENY")
+                self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+                self.assertEqual(response["Referrer-Policy"], "same-origin")
 
 
 class AssetCacheTests(TestCase):
