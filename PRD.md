@@ -2179,20 +2179,100 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 **Requisitos:** RF04 (layout e tema base), RNF01, RNF07 (CSP em modo report-only), RNF09, RNF13.
 **Bloqueios:** nenhum (D-27 decidida: Lucide).
 
-- [ ] `frontend/src/styles/tokens.css` com `@theme` e os blocos `light`/`dark` exatamente como na seção 12.2, mais os tokens herdados do EngendrarSystem
-- [ ] Teste que calcula o contraste dos pares da seção 12.2 a partir do `tokens.css` e falha se algum ficar abaixo do mínimo
-- [ ] `lucide-react` instalado e componente `Icon` com teste (tamanho, `currentColor`, `aria-hidden` e nome acessível); mapa seção → ícone no frontend; logo e ilustrações de estado vazio em SVG próprio, otimizados com SVGO
-- [ ] Componentes da seção 12.3 com estados, TSDoc e testes Vitest
-- [ ] `AppShell`: sidebar (gaveta no mobile), topbar, área de conteúdo preparada para a barra de guias, toasts
-- [ ] Rotas públicas e privadas com guarda de sessão (401 → `/entrar?next=`)
-- [ ] `spa_shell` entregando `data-theme` e `SECURE_CSP_REPORT_ONLY`; troca de tema aplicada na hora
-- [ ] Telas de erro (404 e falha geral) com ilustração SVG
-- [ ] `design_system/design-system.html` mostrando tokens, ícones e componentes nos dois temas, e teste que compara os hex com o `tokens.css`
-- [ ] Curadoria visual (Awwwards e Mobbin) com `lf-design`, sem mudar os tokens aprovados, com registro das referências
-- [ ] **Testes:** componentes (Vitest); contraste; `data-theme` reflete o usuário (CA-04.4); sidebar como gaveta em 375 px (CA-04.5); `check_svg_only` verde (CA-RNF.7); cabeçalho CSP report-only presente; E2E do layout em 375, 768 e 1280 px com axe
-- [ ] README: organização de tokens, componentes e SVGs
+- [x] `frontend/src/styles/tokens.css` com `@theme` e os blocos `light`/`dark` exatamente como na seção 12.2, mais os tokens herdados do EngendrarSystem — `contrast.test.ts` compara os 14 tokens de cada tema com as tabelas da §12.2; `no-literal-color.test.ts` e o ESLint barram cor literal no resto de `src/`.
+- [x] Teste que calcula o contraste dos pares da seção 12.2 a partir do `tokens.css` e falha se algum ficar abaixo do mínimo — `contrast.test.ts`; conferido por mutação (um `--color-muted` mais claro derruba 4 testes).
+- [x] `lucide-react` instalado e componente `Icon` com teste (tamanho, `currentColor`, `aria-hidden` e nome acessível); mapa seção → ícone no frontend; logo e ilustrações de estado vazio em SVG próprio, otimizados com SVGO — `lucide-react` 1.93.0; `icon.test.tsx` e `illustrations.test.tsx`; `app/sectionIcons.ts`; 14 ilustrações e o logo em `src/illustrations/svg/`, com SVGO no build (`svgr.config.ts`). Nenhum ícone próprio foi necessário: o Lucide cobre todos.
+- [x] Componentes da seção 12.3 com estados, TSDoc e testes Vitest — os 20 em `src/components/`, testados em `forms`, `display`, `overlays` e `navigation.test.tsx`.
+- [x] `AppShell`: sidebar (gaveta no mobile), topbar, área de conteúdo preparada para a barra de guias, toasts — `app-shell.test.tsx` e `e2e/layout.spec.ts` em 375, 768 e 1280 px.
+- [x] Rotas públicas e privadas com guarda de sessão (401 → `/entrar?next=`) — `app.test.tsx` (inclui o 401 da API), `redirects.test.ts` e E2E de `/tarefas` → `/entrar?next=%2Ftarefas`.
+- [x] `spa_shell` entregando `data-theme` e `SECURE_CSP_REPORT_ONLY`; troca de tema aplicada na hora — `base/tests/test_views.py` (`SpaThemeTests`, `SecurityHeaderTests`) e `e2e/spa-shell.spec.ts`, sem nenhum evento `securitypolicyviolation` com o build real.
+- [x] Telas de erro (404 e falha geral) com ilustração SVG — 404 no E2E com axe nos dois temas; falha geral em `app-shell.test.tsx`.
+- [x] `design_system/design-system.html` mostrando tokens, ícones e componentes nos dois temas, e teste que compara os hex com o `tokens.css` — gerado por `npm run design:build`; `design-system.test.ts` compara os hex e `design:check` acusa arquivo desatualizado.
+- [x] Curadoria visual (Awwwards e Mobbin) com `lf-design`, sem mudar os tokens aprovados, com registro das referências — referências registradas abaixo; tokens aprovados sem mudança.
+- [x] **Testes:** componentes (Vitest); contraste; `data-theme` reflete o usuário (CA-04.4); sidebar como gaveta em 375 px (CA-04.5); `check_svg_only` verde (CA-RNF.7); cabeçalho CSP report-only presente; E2E do layout em 375, 768 e 1280 px com axe — 73 testes no Django (cobertura 95%), 242 no Vitest (97,88% das instruções e 91,58% dos ramos em `src/lib` e `src/features`) e 36 no Playwright + axe (12 por largura), no host e contra a stack do Compose.
+- [x] README: organização de tokens, componentes e SVGs — seções "Design system" (tokens, componentes, SVGs e tema) e "Ver o layout interno".
 
-**Entrega:** layout navegável com dados fictícios nos dois temas, todo em SVG.
+**Entrega:** layout navegável com dados fictícios nos dois temas, todo em SVG. **Verificada localmente em 2026-12-22** (host e stack do Compose). O CI do GitHub **não** rodou: não houve push.
+
+**Decisões da execução (Sprint 1):** executada em 2026-12-22 na mesma VPS Linux da Sprint 0.
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | `pip check` sem conflitos. Nenhuma dependência Python nova. |
+| Node.js / npm | 26.12.1 / 11.20.0 | Mantidos (mesmo desvio da Sprint 0). O `package-lock.json` novo passou em `npx npm@12.2.3 ci`, a versão do CI. |
+| PostgreSQL | 18 do sistema, em `127.0.0.1:5432` | Usado nos testes (`test_sigp`) e no E2E do host. Nenhum usuário criado no banco local, para não consumir códigos SIGP. |
+| Docker + Compose | 29.10.2 / v5.8.1 | Usados com `sg docker` (a sessão não tinha recarregado o grupo). Stack subida com portas só em `127.0.0.1` e derrubada ao fim. |
+| Chromium (Playwright 1.66.0) | instalado | Nenhuma. |
+| pre-commit / gitleaks | 4.7.0 / v8.30.1 | `run --all-files` sem falhas; `gitleaks git` no histórico, sem achados. |
+
+*Verificações*
+
+- Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check`, testes com cobertura, `check --deploy` com `DEBUG=False`, `pip-audit` (só o CVE já ignorado) e drift do contrato (a API não mudou).
+- Frontend: ESLint, `prettier --check`, `tsc`, Vitest, build (JavaScript inicial de 103,88 kB comprimido; meta M7 de 200 kB), `api:check`, `design:check` e `npm audit --omit=dev` (zero).
+- `check_svg_only`, E2E no host e no Compose (36/36) e build da imagem de produção com o teste de importação.
+
+*Ambiguidades resolvidas*
+
+- **Guarda sem API de sessão:** `/api/v1/auth/session/` é da Sprint 2. Até lá a sessão é sempre anônima em produção. Em desenvolvimento, o botão "Explorar o layout com dados fictícios" de `/entrar` abre uma sessão fictícia (`sessionStorage`); o build de produção não tem o botão (conferido no E2E). A guarda é só de interface: quem protege dados é a API.
+- **`?next=`:** não é acrescentado para `/`, o destino padrão (o E2E de fumaça continua válido). `safeNextPath` só aceita caminho da própria origem.
+- **Rotas:** endereço desconhecido agora mostra o 404 (antes, tudo ia a `/entrar`). As telas públicas da §9.5 ainda não construídas mostram "Disponível em breve".
+- **Tema (CA-04.4):** sem API nova. A `spa_shell` usa `User.theme` para quem tem sessão e o cookie `sigp_theme` para os demais, só com os valores `light` e `dark`. A SPA grava o cookie ao trocar. O `User.theme` vence o cookie, para não quebrar a persistência entre dispositivos.
+- **CSP:** `SECURE_CSP_REPORT_ONLY` pelo middleware nativo, com as diretivas da §15.7, em todas as respostas. Sem `report-uri`/`report-to`, que o PRD não pede.
+- **Movimento:** o EngendrarSystem usa 350 ms na entrada do hover, e a §12.3 limita a 250 ms; vale 250 ms (`--duration-hover`). Durações de cenas, rotas e visualizador 3D ficaram de fora. `--duration-modal-out` está declarado, mas o modal ainda fecha sem animação.
+- **Anel de foco:** `--color-primary`, como na §12.2 (o EngendrarSystem usa a cor do texto).
+- **Véu de modal e gaveta:** `--color-scrim`, o Preto espresso com transparência, mesmo tratamento das sombras.
+- **Contraste do alerta:** o axe achou `--color-warning` sobre `--color-surface-soft` em 4,49:1 (linha de tabela em hover). Os tokens aprovados não mudaram: os selos de estado ganharam fundo `--color-bg` (5,50:1).
+- **Ícones:** o `Icon` recebe o nome de um registro (`src/icons/registry.ts`), e o ESLint barra `lucide-react` fora de `src/icons/`.
+- **`ConfirmModal`:** o texto a digitar é opcional, para servir também às exclusões simples (§11.2).
+- **`TabBar`:** só desenha e avisa; o `AppShell` reserva o espaço dela. As guias funcionam na Sprint 4B. Da CA-04.5, o E2E cobre a gaveta; "as guias viram seletor" está testado só no componente.
+- **`Toast`:** erros ficam até serem fechados; os demais somem em 6 s, com pausa em hover ou foco.
+- **`design-system.html`:** gerado a partir dos componentes e do CSS compilado, em vez de escrito à mão.
+- **`check_svg_only`:** falso positivo corrigido (`sectionIcons` casava com o pacote `ionicons`).
+- **CI:** o job de E2E faz o build da SPA antes do `docker compose up`, e o job de frontend roda `design:check`.
+
+*Curadoria visual (`lf-design`)*
+
+Capturas de páginas públicas, sem login, feitas em 2026-12-22. São padrões de galeria, não pesquisa com usuários. Nenhum token mudou.
+
+| Referência | Observado | Aplicado |
+|---|---|---|
+| [Mobbin, Web Side Navigation](https://mobbin.com/explore/web/ui-elements/side-navigation) (Productboard, Square, Linear, ClickUp) | Item atual preenchido; navegação recolhível; fundo diferente do conteúdo. | Item ativo com fundo `surface`, barra `primary` e peso; sidebar recolhível; rodapé fixo. |
+| [Mobbin, Web Empty State](https://mobbin.com/explore/web/screens/empty-state) (Jasper, Lemni, Chronicle) | Conteúdo centralizado, título curto, uma linha de apoio e a ação. | `EmptyState`. |
+| [Awwwards, painel do LinkMatch](https://www.awwwards.com/inspiration/dashboard-linkmatch) | Sidebar em grupos com botão de recolher; troca de tema na barra do topo. | Botão de tema na topbar; recolher no topo da sidebar. |
+| [Awwwards, painel do katana.run](https://www.awwwards.com/inspiration/dashboard-katana-run-1) | A imagem mostra um formulário de entrada. | Nada. |
+
+*Dependências (versões fixas)*
+
+- `lucide-react` 1.93.0 (ISC), prevista na §8.
+- De desenvolvimento, para o SVGO: `@svgr/plugin-svgo` 8.1.0 (traz o `svgo` 3.3.5), `@svgr/plugin-jsx` e `@svgr/core` 8.1.0.
+
+*Revisão da sprint*
+
+`lf-code-review`, `lf-security-review` e `lf-design`, pelo próprio agente, **sem revisor independente**. A fonte do Framework LF (`LF_ENGINEERING.md`, `conhecimento/`) não está nesta máquina, e o projeto não tem `.ai/`. Corrigido (os seis primeiros itens com teste falhando antes; os dois últimos, achados nas capturas e na leitura do código):
+
+- `Modal`: clicar ao lado da caixa não fechava (768 e 1280 px).
+- `safeNextPath` lançava exceção com `next=//[`.
+- A gaveta reabria ao voltar e avançar no histórico.
+- `ConfirmModal` podia ser fechado durante a ação.
+- `TabBar` perdia o foco no Delete; o rótulo do `Switch` não era clicável.
+- Todas as telas tinham o mesmo título de documento (WCAG 2.4.2).
+- No celular, "Configurações" ficava cortada na gaveta.
+- Telas internas liam o usuário fictício em vez do usuário da sessão.
+
+Na revisão de segurança não houve achado explorável: o cookie de tema não é repassado ao HTML, o `next` não sai da origem e a sessão fictícia não existe no build de produção.
+
+*Riscos e pendências*
+
+- **Tema de quem tem sessão:** a troca vale na hora, mas não grava `User.theme`; ao recarregar volta o valor salvo (hoje só há sessão pelo admin). Gravar no usuário é da Sprint 5.
+- **Sprint 2:** trocar a sessão fictícia por `/api/v1/auth/session/` e citar o cookie `sigp_theme` na política de privacidade.
+- **CSP:** em report-only e sem coletor, as violações só aparecem no console de quem usa; o `frame-ancestors` é ignorado nesse modo (o `X-Frame-Options: DENY` cobre). Antes de aplicar na Sprint 12, decidir se haverá coleta.
+- **Acessibilidade, para a auditoria da Sprint 12:** com um modal aberto, o teclado não alcança o botão de fechar dos avisos; `design-system.html` repete marcos entre os dois temas (axe `landmark-unique`, moderado).
+- `npm audit` acusa 7 achados moderados só em dependências de desenvolvimento: `css-what` (pelo `svgo` 3, que processa apenas os SVGs do projeto) e o `minimatch` já registrado na Sprint 0.
+- Verificação em navegador emulado (Chromium). Não houve teste em aparelho real, Safari/iOS, Firefox nem leitor de tela.
+- **Pendente do autor:** push e primeira execução do CI com esta sprint (inclui a GitHub Action do gitleaks) e a validação visual.
+
 
 ---
 
