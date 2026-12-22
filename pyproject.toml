@@ -1,0 +1,73 @@
+# Ferramentas de qualidade do backend (PRD §8.1).
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+extend-exclude = ["frontend", "staticfiles", "media", "*/migrations/*", "*.md"]
+
+[tool.ruff.lint]
+# PEP 8, imports, pyupgrade, bugbear, segurança (S), Django (DJ), docstrings (PEP 257)
+# e anotações (PEP 484).
+select = ["E", "W", "F", "I", "UP", "B", "S", "DJ", "D", "ANN", "RUF"]
+ignore = [
+    "ANN401",  # Any é necessário em assinaturas herdadas do Django e do DRF
+    "D106",    # classes Meta e enums internos dispensam docstring
+    "DJ012",   # ordem dos membros da model: conflita com campos anulados (username = None)
+    "RUF012",  # atributos de classe mutáveis são o padrão declarativo do Django
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["D", "S105", "S106", "ANN"]
+"**/management/commands/*" = ["D102"]
+
+[tool.mypy]
+python_version = "3.15"
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+files = ["core", "base", "accounts", "scripts", "manage.py"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+
+[tool.django-stubs]
+django_settings_module = "core.settings"
+
+# Modo estrito em services, serializers, validators e base (PRD §8.1).
+[[tool.mypy.overrides]]
+module = ["base.*", "*.services", "*.serializers", "*.validators"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_any_generics = true
+disallow_subclassing_any = true
+warn_return_any = true
+strict_equality = true
+implicit_reexport = false
+
+[[tool.mypy.overrides]]
+module = ["environ"]
+ignore_missing_imports = true
+
+# Os testes são checados, sem exigir anotações.
+[[tool.mypy.overrides]]
+module = ["base.tests.*", "accounts.tests.*"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+disallow_any_generics = false
+disallow_subclassing_any = false
+
+[tool.coverage.run]
+branch = true
+source = ["core", "base", "accounts", "scripts"]
+omit = ["*/migrations/*", "*/tests/*", "core/asgi.py", "core/wsgi.py"]
+# O teste de concorrência cria usuários em threads.
+concurrency = ["thread"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true

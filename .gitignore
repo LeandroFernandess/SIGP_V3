@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Django
+staticfiles/
+media/
+*.log
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+*.tsbuildinfo
+
+# Segredos (somente o .env.example é versionado)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor / SO
+.DS_Store
+.idea/
+.vscode/
