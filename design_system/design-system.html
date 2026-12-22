@@ -213,9 +213,6 @@
   .pointer-events-none {
     pointer-events: none;
   }
-  .visible {
-    visibility: visible;
-  }
   .sr-only {
     position: absolute;
     width: 1px;
@@ -875,6 +872,9 @@
   }
   .checked\:bg-primary:checked {
     background-color: var(--color-primary);
+  }
+  .empty\:-mb-4:empty {
+    margin-bottom: calc(var(--spacing) * -4);
   }
   @media (hover: hover) {
     .hover\:border-border-strong:hover {
