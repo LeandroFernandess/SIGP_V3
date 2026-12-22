@@ -17,12 +17,17 @@ export interface BadgeProps {
 
 const TONES: Record<BadgeTone, { className: string; icon?: IconName }> = {
   neutral: { className: "border-border bg-surface-soft text-fg" },
-  danger: { className: "border-danger text-danger", icon: "alert-circle" },
-  success: { className: "border-success text-success", icon: "check-circle" },
-  warning: { className: "border-warning text-warning", icon: "alert-triangle" },
+  danger: { className: "border-danger bg-bg text-danger", icon: "alert-circle" },
+  success: { className: "border-success bg-bg text-success", icon: "check-circle" },
+  warning: { className: "border-warning bg-bg text-warning", icon: "alert-triangle" },
 };
 
-/** Selo curto de categoria ou estado. */
+/**
+ * Selo curto de categoria ou estado.
+ *
+ * Os tons de estado levam o próprio fundo `bg`: sobre `surface-soft` (linha em
+ * hover) o alerta ficaria em 4,49:1, abaixo do mínimo de texto.
+ */
 export function Badge({ tone = "neutral", icon, children }: BadgeProps) {
   const glyph = icon ?? TONES[tone].icon;
 

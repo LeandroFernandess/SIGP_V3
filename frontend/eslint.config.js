@@ -57,7 +57,7 @@ export default defineConfig(
   },
   {
     // Os testes citam cores para conferir os tokens e a própria regra.
-    files: ["src/tests/**"],
+    files: ["src/tests/**", "e2e/**"],
     rules: { "no-restricted-syntax": ["error", RESTRICTED_SYNTAX[0]] },
   },
   { files: ["**/*.js", "**/*.mjs"], languageOptions: { globals: globals.node } },

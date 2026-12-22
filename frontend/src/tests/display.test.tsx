@@ -40,6 +40,8 @@ describe("Badge", () => {
 
       expect(container.querySelector("svg")).not.toBeNull();
       expect(screen.getByText("Situação")).toBeDefined();
+      // Fundo próprio: o contraste não depende de onde o selo está.
+      expect(screen.getByText("Situação").className).toContain("bg-bg");
     },
   );
 
