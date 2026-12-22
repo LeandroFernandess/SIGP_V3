@@ -26,7 +26,7 @@ export function PasswordResetPage() {
 
   if (reset.isSuccess) {
     return (
-      <AuthLayout title="Senha redefinida">
+      <AuthLayout title="Senha redefinida" focusTitle>
         <p role="status">Pronto. Entre com o seu código SIGP e a senha nova.</p>
         <FooterLink to="/entrar">Entrar</FooterLink>
       </AuthLayout>

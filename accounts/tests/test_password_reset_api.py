@@ -44,6 +44,17 @@ class PasswordResetRequestTests(AuthApiTestCase):
                 self.assertEqual(uid, urlsafe_base64_encode(force_bytes(self.user.pk)))
                 self.assertTrue(default_token_generator.check_token(self.user, token))
 
+    def test_the_email_carries_no_text_typed_at_signup(self) -> None:
+        # Qualquer um cadastra o e-mail de outra pessoa; o nome viraria phishing.
+        create_user_with_code(
+            email="alvo@example.com",
+            password="outra Senha bem longa 42",  # gitleaks:allow - senha fictícia de teste
+            full_name="https://golpe.example/entrar",
+        )
+        self.request("alvo@example.com")
+        (message,) = mail.outbox
+        self.assertNotIn("golpe.example", message.body)
+
     def test_the_answer_does_not_reveal_whether_the_account_exists(self) -> None:
         create_user_with_code(email="g@example.com", password=None, full_name="G")
         expected = self.request("SIGP03").json()

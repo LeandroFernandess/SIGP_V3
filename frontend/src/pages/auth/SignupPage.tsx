@@ -17,7 +17,7 @@ import { AuthLayout, FooterLink, FormError, LINK_CLASS } from "./AuthLayout";
 /** O código recém-gerado, para a pessoa anotar (RF01.2). */
 function CodeScreen({ code }: { code: string }) {
   return (
-    <AuthLayout title="Conta criada" documentTitle="Seu código">
+    <AuthLayout title="Conta criada" documentTitle="Seu código" focusTitle>
       <p>O seu código SIGP é:</p>
       <p data-testid="codigo" className="text-center font-mono text-4xl font-bold break-all">
         {code}

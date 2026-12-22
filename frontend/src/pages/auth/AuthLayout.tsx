@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { Card } from "../../components/Card";
@@ -14,17 +14,26 @@ export function AuthLayout({
   documentTitle = title,
   children,
   footer,
+  focusTitle = false,
 }: {
   title: string;
   documentTitle?: string;
+  /** Para a tela que substitui um formulário: o foco, e o leitor de tela, vão ao título. */
+  focusTitle?: boolean;
   children: ReactNode;
   footer?: ReactNode;
 }) {
   useDocumentTitle(documentTitle);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusTitle) heading.current?.focus();
+  }, [focusTitle]);
   return (
     <PublicLayout>
       <div className="flex w-full max-w-sm flex-col gap-3 text-left">
-        <h1 className="text-center text-3xl font-semibold">{title}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-center text-3xl font-semibold">
+          {title}
+        </h1>
         <Card>
           <div className="flex flex-col gap-4">{children}</div>
         </Card>
@@ -37,7 +46,9 @@ export function AuthLayout({
 /** Erro que vale para o formulário todo. A região existe antes, para ser anunciada. */
 export function FormError({ message }: { message: string | undefined }) {
   return (
-    <div role="alert">{message && <FieldError id="erro-do-formulario" message={message} />}</div>
+    <div role="alert" className="empty:-mb-4">
+      {message && <FieldError id="erro-do-formulario" message={message} />}
+    </div>
   );
 }
 

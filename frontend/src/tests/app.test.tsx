@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -6,7 +7,17 @@ import { App } from "../app/App";
 import { createQueryClient } from "../app/queryClient";
 import { api } from "../lib/api";
 import { ApiError } from "../lib/api/client";
-import { address, fakeApi, heading, json, noContent, refusal, renderAt, signedIn } from "./fakeApi";
+import {
+  address,
+  anonymous,
+  fakeApi,
+  heading,
+  json,
+  noContent,
+  refusal,
+  renderAt,
+  signedIn,
+} from "./fakeApi";
 
 const SESSION = "GET /api/v1/auth/session/";
 const LOGIN = "POST /api/v1/auth/login/";
@@ -229,6 +240,45 @@ describe("sessão encerrada", () => {
 
     expect(await heading("Entrar")).toBeDefined();
     expect(address()).toBe("/entrar?next=%2Ftarefas%3Fpagina%3D2");
+  });
+});
+
+describe("sessão mudada em outra aba", () => {
+  const sessionChanged = (client: QueryClient) =>
+    act(() => client.invalidateQueries({ queryKey: ["session"] }));
+
+  it("descarta os dados de quem estava antes quando a conta muda (§15.5)", async () => {
+    const fake = fakeApi({ [SESSION]: json(200, signedIn) });
+    const { queryClient } = renderAt("/");
+    await heading("Olá, Ana Beatriz!");
+    queryClient.setQueryData(["tarefas"], ["tarefa da Ana"]);
+    const other = { ...signedIn.user, code: "SIGP08", full_name: "Bruno" };
+    fake.on(SESSION, json(200, { ...signedIn, user: other }));
+
+    await sessionChanged(queryClient);
+
+    expect(await heading("Olá, Bruno!")).toBeDefined();
+    expect(queryClient.getQueryData(["tarefas"])).toBeUndefined();
+  });
+
+  it("depois de sair e voltar a entrar, a sessão que expira guarda a rota (CA-01.11)", async () => {
+    const fake = fakeApi({ [SESSION]: json(200, signedIn), [LOGOUT]: noContent });
+    const { queryClient } = renderAt("/configuracoes");
+    await userEvent.click(await screen.findByRole("button", { name: "Sair" }));
+    await heading("Entrar");
+
+    await sessionChanged(queryClient);
+    await waitFor(() => {
+      expect(address()).toBe("/");
+    });
+    const links = screen.getAllByRole("link", { name: /Configurações/, hidden: true });
+    await userEvent.click(links[0] as HTMLElement);
+    fake.on(SESSION, json(200, anonymous));
+    await sessionChanged(queryClient);
+
+    await waitFor(() => {
+      expect(address()).toBe("/entrar?next=%2Fconfiguracoes");
+    });
   });
 });
 

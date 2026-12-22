@@ -128,7 +128,11 @@ describe("/cadastro", () => {
 
     await fill();
 
-    expect(await heading("Conta criada")).toBeDefined();
+    // O formulário sumiu: o foco vai para o título, senão o leitor de tela não avisa nada.
+    const title = await heading("Conta criada");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(title);
+    });
     expect(screen.getByTestId("codigo").textContent).toBe("SIGP07");
     expect(api.last("POST", "/api/v1/auth/signup/")?.body).toEqual({
       full_name: "Ana Souza",
@@ -234,7 +238,10 @@ describe("/redefinir-senha/:uid/:token", () => {
 
     await submit();
 
-    expect(await heading("Senha redefinida")).toBeDefined();
+    const title = await heading("Senha redefinida");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(title);
+    });
     expect(screen.getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/entrar");
     expect(api.last("POST", "/api/v1/auth/password/reset/confirm/")?.body).toEqual({
       uid: "MQ",

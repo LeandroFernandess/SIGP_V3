@@ -12,6 +12,8 @@ export function PrivateLayout() {
 
   return (
     <AppShell
+      // Outra conta: as telas recomeçam do zero.
+      key={session.user.code}
       items={[HOME_ITEM]}
       footerItems={[SETTINGS_ITEM]}
       user={session.user}

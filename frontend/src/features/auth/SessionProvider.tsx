@@ -16,11 +16,20 @@ const isSessionQuery = (query: { queryKey: readonly unknown[] }) =>
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [signedOut, setSignedOut] = useState(false);
   const query = useQuery({
     queryKey: SESSION_KEY,
-    queryFn: ({ signal }) => api.get("/api/v1/auth/session/", { signal }),
+    queryFn: async ({ signal }) => {
+      const next = await api.get("/api/v1/auth/session/", { signal });
+      const previous = queryClient.getQueryData<SessionData>(SESSION_KEY);
+      // Outra aba pode ter saído ou entrado com outra conta (PRD §15.5).
+      if (previous && previous.user?.code !== next.user?.code) {
+        queryClient.removeQueries({ predicate: (item) => !isSessionQuery(item) });
+      }
+      if (next.user) setSignedOut(false);
+      return next;
+    },
   });
-  const [signedOut, setSignedOut] = useState(false);
   const { data, isError } = query;
 
   const session = useMemo<Session>(() => {

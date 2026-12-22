@@ -88,7 +88,7 @@ export const address = () => screen.getByTestId("address").textContent;
 export function renderAt(path: string) {
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ queries: { retry: false } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <ToastProvider>
@@ -101,6 +101,7 @@ export function renderAt(path: string) {
       </SessionProvider>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
 
 export const heading = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });
