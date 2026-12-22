@@ -7,11 +7,14 @@ uma rajada em paralelo não passa do limite. Quem tem sucesso devolve a contagem
 import hashlib
 import time
 from dataclasses import dataclass
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from django.core.cache import cache
 from django.db import connection, transaction
+from django.http import HttpRequest
 from rest_framework.exceptions import APIException
+from rest_framework.request import Request
+from rest_framework.throttling import BaseThrottle
 
 # Valores do PRD RF01.4, marcados lá como [A VALIDAR].
 MAX_FAILURES = 5
@@ -86,6 +89,16 @@ class Attempt:
             if self.started_at in counter["hits"]:
                 counter["hits"].remove(self.started_at)
                 _store(self.address_key, counter)
+
+
+def client_ip(request: HttpRequest) -> str:
+    """Endereço do cliente, pela regra do DRF.
+
+    Com ``NUM_PROXIES = 0`` é o ``REMOTE_ADDR``; o ``X-Forwarded-For`` só vale
+    quando há proxies declarados, porque o cliente o escreve como quiser.
+    """
+    # A regra do DRF só lê ``headers`` e ``META``, que o HttpRequest já tem.
+    return str(BaseThrottle().get_ident(cast(Request, request)) or "")
 
 
 def start_attempt(scope: str, *, identifier: str, ip: str) -> Attempt:

@@ -33,7 +33,15 @@ def concrete_url(route: str) -> str:
 
 # Únicas rotas da API que atendem sem sessão (PRD §15.1). Rota pública nova
 # precisa entrar aqui de propósito.
-PUBLIC_API_ROUTES: frozenset[str] = frozenset()
+PUBLIC_API_ROUTES: frozenset[str] = frozenset(
+    {
+        "api/v1/auth/session/",
+        "api/v1/auth/signup/",
+        "api/v1/auth/login/",
+        "api/v1/auth/password/reset/",
+        "api/v1/auth/password/reset/confirm/",
+    }
+)
 
 
 def implemented_methods(view: Any, view_class: type[APIView]) -> list[str]:
@@ -133,6 +141,29 @@ class ProtectedRoutesTests(TestCase):
     def test_the_public_list_has_no_stale_entry(self) -> None:
         routes = {route for route, _ in walk(get_resolver().url_patterns)}
         self.assertEqual(PUBLIC_API_ROUTES - routes, set())
+
+
+class PrivateRouteTests(TestCase):
+    """CA-01.11: cada rota privada, em cada método, responde 401 sem sessão."""
+
+    def test_each_private_route_answers_401_in_the_error_envelope(self) -> None:
+        private = [
+            (route, view)
+            for route, view in walk(get_resolver().url_patterns)
+            if route.startswith("api/")
+            and view is not api_not_found
+            and route not in PUBLIC_API_ROUTES
+        ]
+        self.assertLessEqual(
+            {"api/v1/auth/logout/", "api/v1/auth/reauth/"}, {route for route, _ in private}
+        )
+        for route, view in private:
+            for method in implemented_methods(view, view.view_class):
+                with self.subTest(route=route, method=method):
+                    response = APIClient().generic(method.upper(), concrete_url(route))
+                    self.assertEqual(response.status_code, 401)
+                    # ``data``, porque a view do esquema não responde application/json.
+                    self.assertEqual(response.data["code"], "not_authenticated")
 
 
 @override_settings(ROOT_URLCONF=__name__)

@@ -159,9 +159,18 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_HOST_USER = env_value("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = env_value("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = env_value("DEFAULT_FROM_EMAIL", "SIGP <no-reply@localhost>")
+# Só para o backend em arquivo, usado em desenvolvimento e no E2E.
+EMAIL_FILE_PATH = env_value("EMAIL_FILE_PATH", str(BASE_DIR / ".mail"))
+if not DEBUG and EMAIL_BACKEND.endswith("filebased.EmailBackend"):
+    raise ImproperlyConfigured(
+        "O e-mail em arquivo é só para desenvolvimento (DEBUG=True): "
+        "ele grava links de redefinição de senha em disco."
+    )
 
 FRONTEND_BASE_URL = env_value("FRONTEND_BASE_URL", "http://localhost:5173")
 PRIVACY_POLICY_VERSION = env_value("PRIVACY_POLICY_VERSION", "2026-12")
+# Versão do build, informada por session/ (a imagem a recebe como build-arg).
+BUILD_VERSION = env_value("BUILD_VERSION", "dev")
 
 # Segurança HTTP (RNF07). Os padrões endurecem tudo quando DEBUG=False.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -176,6 +185,8 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_AGE = env_int("SESSION_COOKIE_AGE", 1_209_600)
 SESSION_SAVE_EVERY_REQUEST = True
+# CSRF recusado fora do DRF (endpoints sem sessão) também sai no formato da API.
+CSRF_FAILURE_VIEW = "base.views.csrf_failure"
 
 # CSP (PRD §15.7): só relata na Sprint 1; passa a ser aplicada na Sprint 12.
 SECURE_CSP_REPORT_ONLY = {
@@ -200,6 +211,9 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "base.exceptions.exception_handler",
+    # Proxies confiáveis na frente do Django, para achar o IP do cliente (RF01.4).
+    # 0 usa o REMOTE_ADDR e ignora o X-Forwarded-For, que o cliente escreve como quiser.
+    "NUM_PROXIES": env_int("NUM_PROXIES", 0),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
 

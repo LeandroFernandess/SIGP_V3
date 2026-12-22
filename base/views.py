@@ -6,11 +6,12 @@ from pathlib import Path
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views import defaults
+from django.views.csrf import csrf_failure as django_csrf_failure
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_safe
 
-from base.exceptions import SERVER_ERROR_DETAIL, error_body
+from base.exceptions import CSRF_DETAIL, SERVER_ERROR_DETAIL, error_body
 
 MISSING_BUILD_MESSAGE = (
     "Build da interface não encontrado. Em desenvolvimento, acesse o Vite "
@@ -73,6 +74,13 @@ def spa_shell(request: HttpRequest) -> HttpResponse:
 def api_not_found(request: HttpRequest) -> JsonResponse:
     """Rota inexistente sob ``/api/``."""
     return JsonResponse(error_body("not_found", "Não encontrado."), status=404)
+
+
+def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
+    """``CSRF_FAILURE_VIEW``: nas rotas da API, devolve o envelope de erro."""
+    if request.path.startswith("/api/"):
+        return JsonResponse(error_body("csrf_failed", CSRF_DETAIL), status=403)
+    return django_csrf_failure(request, reason=reason)
 
 
 def server_error(request: HttpRequest) -> HttpResponse:

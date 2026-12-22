@@ -15,6 +15,10 @@ staticfiles/
 media/
 *.log
 
+# E-mails de desenvolvimento (têm links de redefinição de senha)
+.mail/*
+!.mail/.gitkeep
+
 # Node / frontend
 node_modules/
 frontend/dist/
