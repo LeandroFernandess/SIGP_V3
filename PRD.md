@@ -2098,10 +2098,10 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 **Requisitos:** RF02 (model, sequence, superusuário), RNF04, RNF06, RNF11, RNF14.
 **Bloqueios:** nenhum (D-25 e D-26 decididas). Validar a compatibilidade do `drf-spectacular` com o Django 6.1.
 
-- [ ] Executar a preparação do ambiente (seção 0) e registrar ferramentas, versões e instalações feitas — **Pendente:** tudo verificado e registrado abaixo, menos Docker + Compose (não instalado; instalar exige `sudo`, sem autorização nesta execução).
+- [ ] Executar a preparação do ambiente (seção 0) e registrar ferramentas, versões e instalações feitas — **Pendente só Docker + Compose:** todo o resto verificado e registrado abaixo; Docker não está instalado nesta VPS e instalar exige `sudo`, sem autorização nesta execução. No CI (GitHub, `ubuntu-latest`), o build da imagem e o `docker compose up` da E2E rodaram.
 - [x] `git init`, `.gitignore` (Python, Django, Node, `.env`, `.venv`, `node_modules/`, `frontend/dist/`, `media/`, `staticfiles/`, `.coverage`, caches) e `.dockerignore` — repositório já existia; arquivos de ignore criados.
 - [x] `.venv` com Python 3.15, `requirements.txt` (seção 8) e `requirements-dev.txt` (seção 8.1) com versões fixas — Python 3.15.3; `pip check` sem conflitos.
-- [ ] Confirmar a instalação de todas as dependências Python na imagem `python:3.15-slim` (wheels `cp315`) e registrar o resultado — **Pendente:** sem Docker. Há wheels `cp315` para todas (instalação simulada em `manylinux_2_36` só com binários); o job "Build da imagem" do CI faz a confirmação real.
+- [x] Confirmar a instalação de todas as dependências Python na imagem `python:3.15-slim` (wheels `cp315`) e registrar o resultado — confirmado no CI (run 51060268088, job "Build da imagem"): `pip install -r requirements.txt` na imagem `python:3.15-slim` instalou wheels `cp315` e o passo "Dependências importam na imagem python:3.15-slim" passou.
 - [x] `django-admin startproject core .` e um único `settings.py` lendo `.env` e `*_FILE`
 - [x] `LANGUAGE_CODE="pt-br"`, `TIME_ZONE="America/Sao_Paulo"`, `USE_TZ=True`
 - [x] DRF configurado: `SessionAuthentication`, `IsAuthenticated` por padrão, paginação de 20, formato único de erro (§11.2); `drf-spectacular` gerando `schema.yml`
@@ -2111,15 +2111,15 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 - [x] `UserManager.create_user`/`create_superuser` passando pelo service de código; no banco local, `createsuperuser` com a conta do autor como primeira criação (D-07) — `SIGP01` criado no banco local sem senha; o autor a define com `manage.py changepassword SIGP01`.
 - [x] `frontend/` com Vite 8 + React 19 + TypeScript 6.0.3 (`strict`) + Tailwind 4 + React Router + TanStack Query + `vite-plugin-svgr`; proxy de dev para o Django; ESLint, Prettier, Vitest e Playwright configurados
 - [x] `src/lib/api`: cliente HTTP único com CSRF e tratamento de 401, tipado por `openapi-typescript`
-- [ ] `Dockerfile` multi-stage (`node:26-slim` → `python:3.15-slim`), `entrypoint.sh` (wait_for_db + migrate com advisory lock + collectstatic) e `docker-compose.yml` (app + db + frontend) — **Pendente:** arquivos escritos, mas nunca construídos nem executados (sem Docker). O `entrypoint.sh` foi exercitado no host, com gunicorn em `127.0.0.1` e `DEBUG=False`.
+- [x] `Dockerfile` multi-stage (`node:26-slim` → `python:3.15-slim`), `entrypoint.sh` (wait_for_db + migrate com advisory lock + collectstatic) e `docker-compose.yml` (app + db + frontend) — no CI (run 51060268088): `docker build` OK; `docker compose up -d --build` subiu app + db + frontend e a E2E passou contra a stack do Compose. **Local (VPS) pendente:** sem Docker instalado, o `docker compose up` nesta VPS aguarda autorização; o `entrypoint.sh` rodou no host com gunicorn em `127.0.0.1` e `DEBUG=False`.
 - [x] `pyproject.toml`, `.pre-commit-config.yaml` e `pre-commit install`
-- [ ] `.github/workflows/ci.yml` com o pipeline completo da seção 8.1 (PostgreSQL 18 de serviço) — **Pendente:** escrito e validado com `actionlint`; nunca executado no GitHub (nada foi enviado).
+- [x] `.github/workflows/ci.yml` com o pipeline completo da seção 8.1 (PostgreSQL 18 de serviço) — executado no GitHub no run 51060268088 (2026-12-22, commit 170ac91): 7 jobs verdes (backend, frontend, Drift do contrato, Interface só em SVG, E2E Playwright + axe contra a stack do Compose, gitleaks, Build da imagem). https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51060268088
 - [x] `scripts/check_svg_only.py` (RNF13)
 - [x] `.env.example` completo (seção 14.5) e `.env` local
 - [x] README: pré-requisitos, preparação do ambiente, modos A e B, ordem de criação do superusuário `SIGP01`, testes e ferramentas de qualidade
 - [x] **Testes:** timestamps do `BaseModel`; `for_user` filtra por dono; códigos `SIGP01`/`SIGP02`/`SIGP100` (CA-02.1, CA-02.2); concorrência (CA-02.3); imutabilidade (CA-02.4); sem reaproveitamento (CA-02.5); primeiro superusuário (CA-02.7); `/health/` (CA-RNF.3); rotas sem `AllowAny` respondem 401 (CA-RNF.9); tipos do OpenAPI sem diferença (CA-RNF.8); Vitest de fumaça do app; E2E de fumaça (a SPA abre e mostra `/entrar`) — 64 testes no Django, 19 no Vitest e 9 no Playwright, rodados localmente.
 
-**Entrega:** `docker compose up` sobe app, banco e frontend. O pipeline de qualidade passa no CI. **Ainda não atendida:** depende de Docker e do primeiro push.
+**Entrega:** `docker compose up` sobe app, banco e frontend. O pipeline de qualidade passa no CI. **Verificada no CI** (run 51060268088, 2026-12-22, 7 jobs verdes; `docker compose up` + E2E OK). **Pendente local:** `docker compose up` nesta VPS — não há Docker instalado, e instalá-lo exige `sudo` com autorização do autor (seção 0).
 
 **Decisões da execução (Sprint 0):** executada em 2026-12-22 numa VPS Linux (Ubuntu 26.04, x86_64, 2 vCPU, 7,7 GB).
 
@@ -2168,7 +2168,7 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 - `npm audit` acusa 4 achados moderados em dependências de desenvolvimento (`minimatch` dentro do `eslint-plugin-tsdoc`); `npm audit --omit=dev` dá zero.
 - O admin fica sem limite de tentativas e sem 2FA até as Sprints 10B e 11F. Não expor antes disso.
 - No modo A, o container `app` roda como root e pode criar `staticfiles/` do root no host.
-- Pendentes: `docker compose up`, build das imagens, primeira execução do CI (push pelo operador).
+- Pendentes: `docker compose up` local (VPS sem Docker; aguarda autorização do autor para instalar Docker Engine + Compose). Push, build da imagem no CI e primeira execução do pipeline concluídos em 2026-12-22 (run 51060268088, 7/7 jobs verdes, E2E contra a stack do Compose).
 - Revisão da sprint (`lf-code-review` e `lf-security-review`, pelo próprio agente, sem revisor independente): corrigidos o validador de senha, a resposta 200 não JSON no cliente e a ordem do `npm ci` no job de E2E. `lf-design` fica para a Sprint 1 (a tela `/entrar` é provisória).
 
 ---
