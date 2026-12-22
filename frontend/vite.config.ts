@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
-import svgr from "vite-plugin-svgr";
+
+import { svgrPlugin } from "./svgr.config";
 
 export default defineConfig(({ command, mode }) => {
   // O .env fica na raiz do repositório. Só o config o lê: nada vai para o bundle.
@@ -29,7 +30,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     // No build, o WhiteNoise serve os assets sob /static/.
     base: command === "build" ? "/static/" : "/",
-    plugins: [react(), tailwindcss(), svgr()],
+    plugins: [react(), tailwindcss(), svgrPlugin()],
     server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy },
   };
 });

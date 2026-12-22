@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <ellipse cx="80" cy="60" rx="72" ry="52" fill="var(--color-surface-soft)" stroke="none" />
+  <path d="M80 38c-10-8-26-10-42-8v60c16-2 32 0 42 8 10-8 26-10 42-8V30c-16-2-32 0-42 8z" fill="var(--color-bg)" />
+  <path d="M80 38v60" />
+  <path d="M50 48h18M50 60h18M92 48h18M92 60h18" stroke="var(--color-primary)" />
+</svg>

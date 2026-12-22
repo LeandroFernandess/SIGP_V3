@@ -1,9 +1,10 @@
 import react from "@vitejs/plugin-react";
-import svgr from "vite-plugin-svgr";
 import { defineConfig } from "vitest/config";
 
+import { svgrPlugin } from "./svgr.config";
+
 export default defineConfig({
-  plugins: [react(), svgr()],
+  plugins: [react(), svgrPlugin()],
   test: {
     environment: "jsdom",
     include: ["src/tests/**/*.test.{ts,tsx}"],

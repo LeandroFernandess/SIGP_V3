@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <ellipse cx="80" cy="60" rx="72" ry="52" fill="var(--color-surface-soft)" stroke="none" />
+  <path d="m34 34 30-10 32 12 30-10v60l-30 10-32-12-30 10z" fill="var(--color-bg)" />
+  <path d="M64 24v60M96 36v60" />
+  <path d="M44 72c12-20 22 8 36-8s10-22 24-20" stroke-dasharray="4 6" stroke="var(--color-primary)" />
+  <path d="m108 56 12 12M120 56l-12 12" stroke="var(--color-primary)" />
+</svg>
