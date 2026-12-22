@@ -1,186 +1,234 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { App } from "../app/App";
-import { AppRoutes } from "../app/AppRoutes";
 import { createQueryClient } from "../app/queryClient";
-import { UnauthorizedRedirect } from "../app/UnauthorizedRedirect";
-import { ToastProvider } from "../components/Toast";
-import { SessionProvider } from "../features/auth/SessionProvider";
 import { api } from "../lib/api";
 import { ApiError } from "../lib/api/client";
+import { address, fakeApi, heading, json, noContent, refusal, renderAt, signedIn } from "./fakeApi";
 
-function Address() {
-  const { pathname, search } = useLocation();
-  return <output data-testid="address">{`${pathname}${search}`}</output>;
+const SESSION = "GET /api/v1/auth/session/";
+const LOGIN = "POST /api/v1/auth/login/";
+const LOGOUT = "POST /api/v1/auth/logout/";
+
+/** Todas as rotas privadas do PRD §9.5 que a SPA já tem. */
+const PRIVATE_ROUTES = [
+  "/boas-vindas/secoes",
+  "/tarefas",
+  "/compras",
+  "/renda",
+  "/exames",
+  "/documentos",
+  "/links",
+  "/senhas",
+  "/desejos",
+  "/lembretes",
+  "/estudos",
+  "/estudos/3/ler",
+  "/ia",
+  "/ia/7",
+  "/ia/melhorias",
+  "/configuracoes",
+  "/configuracoes/seguranca",
+  "/tarefas?pagina=2",
+];
+
+async function fillLogin() {
+  await userEvent.type(await screen.findByLabelText(/^Usuário/), "sigp07");
+  await userEvent.type(screen.getByLabelText(/^Senha/), "uma-senha");
+  await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
 }
-
-const address = () => screen.getByTestId("address").textContent;
-
-function renderAt(path: string) {
-  return render(
-    <SessionProvider>
-      <ToastProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <UnauthorizedRedirect />
-          <AppRoutes />
-          <Address />
-        </MemoryRouter>
-      </ToastProvider>
-    </SessionProvider>,
-  );
-}
-
-const heading = (name: string | RegExp) => screen.getByRole("heading", { level: 1, name });
-const openDemo = () =>
-  userEvent.click(screen.getByRole("button", { name: "Explorar o layout com dados fictícios" }));
 
 beforeEach(() => {
-  sessionStorage.clear();
+  document.cookie = "csrftoken=abc123";
 });
 
 describe("app (fumaça)", () => {
-  it("abre em /entrar", () => {
+  it("abre em /entrar", async () => {
+    fakeApi();
     render(<App />);
-    expect(heading("Entrar")).toBeDefined();
+
+    expect(await heading("Entrar")).toBeDefined();
     expect(window.location.pathname).toBe("/entrar");
     expect(window.location.search).toBe("");
   });
 });
 
-describe("guarda de sessão", () => {
-  it.each([
-    ["/", "/entrar"],
-    ["/tarefas?pagina=2", "/entrar?next=%2Ftarefas%3Fpagina%3D2"],
-    ["/configuracoes/seguranca", "/entrar?next=%2Fconfiguracoes%2Fseguranca"],
-    ["/estudos/3/ler", "/entrar?next=%2Festudos%2F3%2Fler"],
-  ])("sem sessão, %s leva a %s", (from, to) => {
-    renderAt(from);
+describe("guarda de sessão (CA-01.11)", () => {
+  it.each(PRIVATE_ROUTES)("%s: sem sessão vai ao login e volta depois de entrar", async (route) => {
+    fakeApi({ [LOGIN]: json(200, signedIn) });
+    renderAt(route);
 
-    expect(heading("Entrar")).toBeDefined();
-    expect(address()).toBe(to);
+    expect(await heading("Entrar")).toBeDefined();
+    expect(address()).toBe(`/entrar?next=${encodeURIComponent(route)}`);
+
+    await fillLogin();
+
+    await waitFor(() => {
+      expect(address()).toBe(route);
+    });
+    expect(screen.getByRole("button", { name: "Sair" })).toBeDefined();
   });
 
-  it.each([
-    "/cadastro",
-    "/recuperar-senha",
-    "/redefinir-senha/ab/cd",
-    "/retorno-google",
-    "/privacidade",
-  ])("%s é pública", (path) => {
-    renderAt(path);
+  it("o Início não vira next", async () => {
+    fakeApi();
+    renderAt("/");
 
-    expect(screen.getByText("Disponível em breve.")).toBeDefined();
-    expect(address()).toBe(path);
-  });
-
-  it("endereço desconhecido mostra o 404 com ilustração", () => {
-    const { container } = renderAt("/rota-desconhecida");
-
-    expect(heading("Página não encontrada")).toBeDefined();
-    expect(container.querySelector('svg[viewBox="0 0 160 120"]')).not.toBeNull();
-  });
-
-  it("depois de entrar, volta para a rota pedida e o Sair não guarda next", async () => {
-    renderAt("/tarefas");
-    await openDemo();
-
-    expect(heading("Lista de tarefas")).toBeDefined();
-    expect(address()).toBe("/tarefas");
-
-    await userEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(await heading("Entrar")).toBeDefined();
     expect(address()).toBe("/entrar");
   });
 
   it("ignora um next que aponta para outro site", async () => {
+    fakeApi({ [LOGIN]: json(200, signedIn) });
     renderAt("/entrar?next=%2F%2Fexemplo.com");
-    await openDemo();
 
-    expect(address()).toBe("/");
+    await fillLogin();
+
+    await waitFor(() => {
+      expect(address()).toBe("/");
+    });
+  });
+
+  it("enquanto a sessão não chega, mostra o carregamento", () => {
+    fakeApi();
+    renderAt("/tarefas");
+
+    expect(screen.getByText("Carregando").closest("[role=status]")).not.toBeNull();
+    expect(address()).toBe("/tarefas");
+  });
+
+  it("sem resposta do servidor, mostra a falha em vez do login", async () => {
+    fakeApi({ [SESSION]: refusal(503, "server_error", "x") });
+    renderAt("/tarefas");
+
+    expect(await heading("Algo deu errado")).toBeDefined();
+    expect(address()).toBe("/tarefas");
   });
 });
 
-describe("layout com dados fictícios", () => {
-  it("navega pelas seções e pelas configurações", async () => {
-    renderAt("/entrar");
-    await openDemo();
+describe("com sessão", () => {
+  it.each(["/entrar", "/entrar?next=%2Ftarefas", "/cadastro"])(
+    "%s não pede login de novo (CA-01.17)",
+    async (path) => {
+      fakeApi({ [SESSION]: json(200, signedIn) });
+      renderAt(path);
 
-    expect(heading("Olá, Ana Beatriz!")).toBeDefined();
+      await waitFor(() => {
+        expect(address()).toBe(path.includes("next") ? "/tarefas" : "/");
+      });
+    },
+  );
+
+  it("mostra o nome e o código vindos da sessão", async () => {
+    fakeApi({ [SESSION]: json(200, signedIn) });
+    renderAt("/");
+
+    expect(await heading("Olá, Ana Beatriz!")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Nenhuma seção ativa" })).toBeDefined();
     const nav = screen.getByRole("navigation", { name: "Principal", hidden: true });
-    expect(within(nav).getAllByRole("link", { hidden: true })).toHaveLength(13);
+    expect(within(nav).getAllByRole("link", { hidden: true })).toHaveLength(2);
+    expect(screen.getAllByText("SIGP07", { exact: false }).length).toBeGreaterThan(0);
+  });
 
-    await userEvent.click(within(screen.getByRole("main")).getByRole("link", { name: /^Senhas/ }));
-    expect(heading("Senhas")).toBeDefined();
+  it("Sair chama o logout com CSRF e volta a /entrar sem next (CA-01.10)", async () => {
+    const api = fakeApi({ [SESSION]: json(200, signedIn), [LOGOUT]: noContent });
+    renderAt("/configuracoes");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Sair" }));
+
+    expect(await heading("Entrar")).toBeDefined();
+    expect(address()).toBe("/entrar");
+    expect(api.last("POST", "/api/v1/auth/logout/")?.headers.get("X-CSRFToken")).toBe("abc123");
+  });
+
+  it("se o logout falhar, avisa e continua logado", async () => {
+    fakeApi({
+      [SESSION]: json(200, signedIn),
+      [LOGOUT]: refusal(500, "server_error", "Erro interno. Tente novamente em instantes."),
+    });
+    renderAt("/configuracoes");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Sair" }));
+
+    expect(await screen.findByText(/Erro interno/)).toBeDefined();
+    expect(address()).toBe("/configuracoes");
   });
 
   it("a troca de tema pelas configurações vale na hora na topbar", async () => {
-    sessionStorage.setItem("sigp-demo-session", "1");
+    fakeApi({ [SESSION]: json(200, signedIn) });
     document.documentElement.dataset.theme = "light";
     renderAt("/configuracoes");
 
-    await userEvent.click(screen.getByRole("switch", { name: "Tema escuro" }));
+    await userEvent.click(await screen.findByRole("switch", { name: "Tema escuro" }));
 
     expect(document.documentElement.dataset.theme).toBe("dark");
     await userEvent.click(screen.getByRole("button", { name: "Usar tema claro" }));
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
   });
-
-  it("concluir uma tarefa avisa com um toast", async () => {
-    sessionStorage.setItem("sigp-demo-session", "1");
-    renderAt("/tarefas");
-
-    const table = screen.getByRole("table", { name: "Tarefas" });
-    await userEvent.click(within(table).getByRole("button", { name: "Concluir Renovar CNH" }));
-
-    expect(screen.getByText(/"Renovar CNH" concluída\./).closest("[role=status]")).not.toBeNull();
-    expect(within(table).queryByText("Renovar CNH")).toBeNull();
-  });
-
-  it("sem seções ativas, mostra o convite", () => {
-    sessionStorage.setItem("sigp-demo-session", "1");
-    renderAt("/boas-vindas/secoes");
-
-    expect(screen.getByRole("heading", { name: "Nenhuma seção ativa" })).toBeDefined();
-  });
 });
 
 describe("título do documento (WCAG 2.4.2)", () => {
   it.each([
     ["/entrar", "Entrar — SIGP"],
+    ["/cadastro", "Criar conta — SIGP"],
+    ["/recuperar-senha", "Recuperar senha — SIGP"],
+    ["/redefinir-senha/ab/cd", "Redefinir senha — SIGP"],
     ["/privacidade", "Política de privacidade — SIGP"],
     ["/nao-existe", "Página não encontrada — SIGP"],
-  ])("%s → %s", (path, title) => {
+  ])("%s → %s", async (path, title) => {
+    fakeApi();
     renderAt(path);
 
-    expect(document.title).toBe(title);
+    await waitFor(() => {
+      expect(document.title).toBe(title);
+    });
   });
 
   it("acompanha a navegação interna", async () => {
-    renderAt("/entrar");
-    await openDemo();
+    fakeApi({ [SESSION]: json(200, signedIn) });
+    renderAt("/");
+    await heading(/Olá/);
     expect(document.title).toBe("Início — SIGP");
 
     const nav = screen.getByRole("navigation", { name: "Principal", hidden: true });
-    await userEvent.click(within(nav).getByRole("link", { name: "Senhas", hidden: true }));
-    expect(document.title).toBe("Senhas — SIGP");
+    await userEvent.click(within(nav).getByRole("link", { name: "Configurações", hidden: true }));
+    expect(document.title).toBe("Configurações — SIGP");
+  });
+});
+
+describe("rotas públicas e desconhecidas", () => {
+  it("o retorno do Google ainda não existe", async () => {
+    fakeApi();
+    renderAt("/retorno-google");
+
+    expect(await screen.findByText("Disponível em breve.")).toBeDefined();
+  });
+
+  it("endereço desconhecido mostra o 404 com ilustração", async () => {
+    fakeApi();
+    const { container } = renderAt("/rota-desconhecida");
+
+    expect(await heading("Página não encontrada")).toBeDefined();
+    expect(container.querySelector('svg[viewBox="0 0 160 120"]')).not.toBeNull();
   });
 });
 
 describe("sessão encerrada", () => {
   it("401 da API leva ao login e guarda a rota atual em next", async () => {
-    sessionStorage.setItem("sigp-demo-session", "1");
-    vi.stubGlobal("fetch", () => Promise.resolve(new Response("{}", { status: 401 })));
+    const fake = fakeApi({ [SESSION]: json(200, signedIn) });
     renderAt("/tarefas?pagina=2");
+    await heading("Tarefas");
+    fake.on("GET /api/v1/qualquer/", refusal(401, "not_authenticated", "x"));
+    fake.on(SESSION, json(200, { ...signedIn, user: null }));
 
     await act(async () => {
       await expect(api.get("/api/v1/qualquer/" as never)).rejects.toBeInstanceOf(ApiError);
     });
 
+    expect(await heading("Entrar")).toBeDefined();
     expect(address()).toBe("/entrar?next=%2Ftarefas%3Fpagina%3D2");
-    expect(sessionStorage.getItem("sigp-demo-session")).toBeNull();
   });
 });
 

@@ -1,49 +1,82 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
-import { DEMO_USER } from "../demo/data";
+import { api, ApiError } from "../../lib/api";
+import { SESSION_KEY, type SessionData } from "./session";
 import { SessionContext, type Session } from "./sessionContext";
 
-const DEMO_KEY = "sigp-demo-session";
-
-function initialSession(): Session {
-  return import.meta.env.DEV && sessionStorage.getItem(DEMO_KEY)
-    ? { status: "authenticated", user: DEMO_USER }
-    : { status: "anonymous" };
-}
+const isSessionQuery = (query: { queryKey: readonly unknown[] }) =>
+  query.queryKey[0] === SESSION_KEY[0];
 
 /**
- * Guarda a sessão da SPA.
+ * Guarda a sessão da SPA, lida de `GET /api/v1/auth/session/`.
  *
- * Ainda não há endpoint de sessão (`/api/v1/auth/session/` é da Sprint 2): em
- * produção a pessoa é sempre anônima. Em desenvolvimento, uma sessão fictícia
- * permite navegar pelo layout. Ela não dá acesso a nada: quem protege os dados
- * é a API.
+ * A sessão é o cookie `HttpOnly` do Django: aqui fica só o que a tela mostra, em
+ * memória. Quem protege os dados é a API, não a guarda de rotas.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState(initialSession);
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: SESSION_KEY,
+    queryFn: ({ signal }) => api.get("/api/v1/auth/session/", { signal }),
+  });
+  const [signedOut, setSignedOut] = useState(false);
+  const { data, isError } = query;
 
-  const end = useCallback((signedOut: boolean) => {
-    sessionStorage.removeItem(DEMO_KEY);
-    setSession({ status: "anonymous", signedOut });
-  }, []);
+  const session = useMemo<Session>(() => {
+    if (data?.user) {
+      return {
+        status: "authenticated",
+        user: { name: data.user.full_name, code: data.user.code },
+      };
+    }
+    if (data) return { status: "anonymous", signedOut };
+    return { status: isError ? "error" : "loading" };
+  }, [data, isError, signedOut]);
+
+  /** Troca a sessão e descarta os dados de quem estava antes (PRD §15.5). */
+  const replace = useCallback(
+    (next: (current: SessionData | undefined) => SessionData | undefined) => {
+      // Uma consulta em voo traria a sessão antiga por cima da nova.
+      void queryClient.cancelQueries({ queryKey: SESSION_KEY });
+      queryClient.removeQueries({ predicate: (item) => !isSessionQuery(item) });
+      queryClient.setQueryData<SessionData>(SESSION_KEY, next);
+    },
+    [queryClient],
+  );
+
+  const end = useCallback(
+    (requested: boolean) => {
+      setSignedOut(requested);
+      replace((current) => current && { ...current, user: null, consent_required: false });
+    },
+    [replace],
+  );
 
   const value = useMemo(
     () => ({
       session,
-      startDemo: import.meta.env.DEV
-        ? () => {
-            sessionStorage.setItem(DEMO_KEY, "1");
-            setSession({ status: "authenticated", user: DEMO_USER });
-          }
-        : undefined,
-      signOut: () => {
+      signIn: (next: SessionData) => {
+        setSignedOut(false);
+        replace(() => next);
+      },
+      signOut: async () => {
+        try {
+          await api.post("/api/v1/auth/logout/");
+        } catch (error) {
+          // 401: a sessão já tinha acabado.
+          if (!(error instanceof ApiError && error.status === 401)) throw error;
+        }
         end(true);
       },
       expire: () => {
         end(false);
       },
+      refresh: () => {
+        void queryClient.invalidateQueries({ queryKey: SESSION_KEY });
+      },
     }),
-    [session, end],
+    [session, replace, end, queryClient],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

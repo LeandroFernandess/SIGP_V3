@@ -1,25 +1,20 @@
 import { Route, Routes, useLocation } from "react-router";
 
-import { DEMO_SECTIONS } from "../features/demo/data";
 import { RequireSession } from "../features/auth/RequireSession";
+import { LoginPage } from "../pages/auth/LoginPage";
+import { PasswordRecoveryPage } from "../pages/auth/PasswordRecoveryPage";
+import { PasswordResetPage } from "../pages/auth/PasswordResetPage";
+import { SignupPage } from "../pages/auth/SignupPage";
 import { ComingSoonPage } from "../pages/ComingSoonPage";
 import { HomePage } from "../pages/HomePage";
-import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { OnboardingPage } from "../pages/OnboardingPage";
+import { PrivacyPage } from "../pages/PrivacyPage";
 import { SectionPlaceholderPage } from "../pages/SectionPlaceholderPage";
 import { SettingsPage } from "../pages/SettingsPage";
-import { TodosDemoPage } from "../pages/TodosDemoPage";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PrivateLayout } from "./PrivateLayout";
-
-// Telas públicas do PRD §9.5 que chegam nas Sprints 2 e 3.
-const PUBLIC_PAGES = [
-  ["/cadastro", "Criar conta"],
-  ["/recuperar-senha", "Recuperar senha"],
-  ["/redefinir-senha/:uid/:token", "Redefinir senha"],
-  ["/retorno-google", "Entrar com Google"],
-  ["/privacidade", "Política de privacidade"],
-] as const;
+import { SECTIONS } from "./sections";
 
 /** Rotas da SPA (PRD §9.5): públicas, privadas com guarda e 404. */
 export function AppRoutes() {
@@ -29,25 +24,21 @@ export function AppRoutes() {
     <ErrorBoundary resetKey={pathname}>
       <Routes>
         <Route path="/entrar" element={<LoginPage />} />
-        {PUBLIC_PAGES.map(([path, title]) => (
-          <Route key={path} path={path} element={<ComingSoonPage title={title} />} />
-        ))}
+        <Route path="/cadastro" element={<SignupPage />} />
+        <Route path="/recuperar-senha" element={<PasswordRecoveryPage />} />
+        <Route path="/redefinir-senha/:uid/:token" element={<PasswordResetPage />} />
+        <Route path="/privacidade" element={<PrivacyPage />} />
+        <Route path="/retorno-google" element={<ComingSoonPage title="Entrar com Google" />} />
         <Route element={<RequireSession />}>
           <Route element={<PrivateLayout />}>
-            <Route path="/" element={<HomePage sections={DEMO_SECTIONS} />} />
-            <Route path="/boas-vindas/secoes" element={<HomePage sections={[]} />} />
-            {DEMO_SECTIONS.map((section) => (
+            <Route path="/" element={<HomePage />} />
+            <Route path="/boas-vindas/secoes" element={<OnboardingPage />} />
+            {SECTIONS.map((section) => (
               <Route
                 key={section.key}
                 // `/*` cobre as subrotas (ex.: /estudos/:id/ler e /ia/:conversa).
                 path={`${section.path}/*`}
-                element={
-                  section.key === "todos" ? (
-                    <TodosDemoPage />
-                  ) : (
-                    <SectionPlaceholderPage section={section} />
-                  )
-                }
+                element={<SectionPlaceholderPage section={section} />}
               />
             ))}
             <Route path="/configuracoes/*" element={<SettingsPage />} />
