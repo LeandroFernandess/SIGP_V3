@@ -3,9 +3,9 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 1 (design system e layout). Há o usuário com código SIGP, a infraestrutura
-compartilhada, o design system, o layout interno e a tela `/entrar` provisória. O login chega na
-Sprint 2.
+**Estado:** Sprint 2 (autenticação local). Há cadastro, login pelo código SIGP, logout,
+recuperação de senha e a política de privacidade, sobre o design system e o layout interno da
+Sprint 1. O login com Google chega na Sprint 3; a escolha de seções, na Sprint 4.
 
 ## Pré-requisitos
 
@@ -59,6 +59,17 @@ Preencha os placeholders. Para gerar as chaves locais:
 .venv/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # VAULT_ENCRYPTION_KEYS
 ```
 
+Variáveis da autenticação:
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `FRONTEND_BASE_URL` | `http://localhost:5173` | Base do link de redefinição de senha |
+| `PRIVACY_POLICY_VERSION` | `2026-12` | Versão da política gravada no aceite |
+| `EMAIL_FILE_PATH` | `./.mail` | Pasta do backend de e-mail em arquivo (só com `DEBUG=True`) |
+| `NUM_PROXIES` | `0` | Proxies confiáveis na frente do Django, para achar o IP real no limite de tentativas. Atrás do Traefik, **precisa** ser ajustado, senão todos dividem o mesmo contador |
+| `BUILD_VERSION` | `dev` | Versão informada por `session/`; a imagem a recebe como `--build-arg` |
+| `TEST_DATABASE_NAME` | `test_<banco>` | Nome do banco de testes (o E2E usa `test_sigp_e2e`) |
+
 Credenciais externas (Google, Gmail, Hermes, GitHub) só são necessárias nas sprints que as
 usam. Qualquer variável aceita a forma `NOME_FILE`, apontando para um arquivo (Docker secret),
 que tem prioridade sobre `NOME`. O `.env` nunca é versionado.
@@ -88,18 +99,42 @@ porta **5433**). Ajuste `DATABASE_URL` no `.env` conforme o caso. O usuário do 
 
 ```bash
 source .venv/bin/activate
-python manage.py migrate
+python manage.py migrate_with_lock        # migrate + tabela do cache (createcachetable)
 python manage.py createsuperuser          # PRIMEIRO usuário = SIGP01
 python manage.py check_first_user
 python manage.py runserver 127.0.0.1:8000 # terminal 1
 npm run dev --prefix frontend             # terminal 2: http://localhost:5173
 ```
 
-### Ver o layout interno
+Se usar `migrate` sozinho num banco novo, rode também `python manage.py createcachetable`: sem a
+tabela `sigp_cache`, login e recuperação de senha respondem 500.
 
-Ainda não há login. Em **desenvolvimento** (`http://localhost:5173`), o botão "Explorar o layout
-com dados fictícios" da tela `/entrar` abre o layout interno. O build de produção não tem o botão,
-e as rotas privadas voltam para `/entrar?next=`.
+## Cadastro, login e recuperação de senha
+
+- **Cadastro** (`/cadastro`): nome, e-mail, senha e o aceite da política. A conta nasce com o
+  próximo código (`SIGP02`, …), a sessão já abre e a tela mostra o código para anotar.
+- **Login** (`/entrar`): o **código SIGP** (sem diferenciar maiúsculas) e a senha. O e-mail não
+  serve para entrar. A sessão dura 14 dias sem uso e vale para todas as abas.
+- **Bloqueio:** 5 senhas erradas em 15 minutos, para o mesmo código ou do mesmo endereço,
+  bloqueiam por 15 minutos. A recuperação de senha aceita 5 pedidos no mesmo intervalo. Para
+  liberar em desenvolvimento:
+  `python manage.py shell -c "from django.core.cache import cache; cache.clear()"`.
+- **Recuperação** (`/recuperar-senha`): código ou e-mail. A resposta é a mesma, exista a conta ou
+  não. Conta sem senha definida não recebe link.
+- **Admin:** o login em `ADMIN_URL` usa o mesmo código e senha, mas **não tem o limite de
+  tentativas** nem 2FA (Sprints 10B e 11F). Não o exponha antes disso.
+
+### Onde aparece o e-mail de recuperação
+
+| Modo | Onde |
+|---|---|
+| B (host), com o `.env` padrão | No terminal do `runserver` (backend de console) |
+| A (Docker) e E2E | Um arquivo por e-mail em `./.mail/` (backend em arquivo) |
+
+O e-mail sai em *quoted-printable*: o link pode vir quebrado em duas linhas. Junte a linha que
+termina em `=` com a seguinte (sem o `=`) antes de abrir. O backend em arquivo grava links de
+redefinição em disco, por isso o Django **se recusa a subir** com ele quando `DEBUG=False`. A
+pasta `.mail/` não é versionada; apague os arquivos quando quiser.
 
 ## Superusuário `SIGP01`
 
@@ -128,12 +163,29 @@ npm run test:e2e --prefix frontend                     # Playwright + axe em 375
 ```
 
 O E2E faz o build da SPA e sobe o Django e o Vite em `127.0.0.1:8000` e `:5173` (as portas
-precisam estar livres). As telas internas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a
-página servida pelo Django (tema e CSP).
+precisam estar livres; pare a stack do Compose). O Django sobe com `testserver`, num banco
+descartável (`test_sigp_e2e`): as contas dos testes **não** entram no banco de desenvolvimento nem
+consomem códigos dele. As telas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a página
+servida pelo Django (tema e CSP).
 
 Para testar uma stack já no ar, informe `E2E_BASE_URL=http://127.0.0.1:5173` (e, se o Django não
 estiver em `:8000`, `E2E_DJANGO_URL`). Nesse caso, rode `npm run build --prefix frontend` **antes**
 de `docker compose up`, para o Django servir a SPA.
+
+**Atenção:** contra uma stack no ar, o E2E **cria contas no banco dela** e consome códigos. Use um
+projeto Compose descartável (com a stack principal parada) e apague-o depois:
+
+```bash
+docker compose stop
+docker compose -p sigp_e2e up -d --build
+E2E_BASE_URL=http://127.0.0.1:5173 npm run test:e2e --prefix frontend
+docker compose -p sigp_e2e down -v
+docker compose start
+```
+
+A stack precisa estar limpa: os pedidos de recuperação dos testes contam no limite de 5 por
+endereço. O link é lido de `./.mail/` (ou de `E2E_MAIL_DIR`).
+
 Rode os testes do backend com `DEBUG=True` (o padrão do `.env` local).
 
 ## Qualidade
@@ -215,7 +267,7 @@ logado (`User.theme`) ou, sem sessão, o do cookie. Gravar o tema no usuário ch
 | Comando | O que faz |
 |---|---|
 | `manage.py wait_for_db [--timeout 60]` | Espera o banco aceitar conexões |
-| `manage.py migrate_with_lock` | `migrate` sob `pg_advisory_lock` (usado pelo `entrypoint.sh`) |
+| `manage.py migrate_with_lock` | `migrate` e `createcachetable` sob `pg_advisory_lock` (usado pelo `entrypoint.sh`) |
 | `manage.py check_first_user` | Falha se o `SIGP01` não for superusuário |
 
 ## Estrutura
@@ -223,13 +275,13 @@ logado (`User.theme`) ou, sem sessão, o do cookie. Gravar o tema no usuário ch
 ```text
 core/      projeto Django (settings único, rotas)
 base/      models base, isolamento por dono, erros da API, health, página da SPA
-accounts/  usuário, código SIGP, createsuperuser
+accounts/  usuário, código SIGP, login, limite de tentativas, /api/v1/auth/
 frontend/  SPA (Vite)
   src/app/            rotas, layout interno e provedores
   src/components/     componentes do design system
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
-  src/features/       sessão e dados fictícios
+  src/features/       sessão
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste
