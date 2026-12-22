@@ -37,6 +37,18 @@ class CheckSvgOnlyTests(SimpleTestCase):
         self.write("fonts/icons.woff2")
         self.assertEqual(len(find_violations(self.root)), 3)
 
+    def test_names_that_merely_contain_a_package_name_are_accepted(self) -> None:
+        # "sectionIcons" contém "ionicons".
+        self.write("a.ts", 'import { SECTION_ICONS } from "../app/sectionIcons";\n')
+        self.assertEqual(find_violations(self.root), [])
+
+    def test_prefixed_and_scoped_icon_font_packages_are_still_reported(self) -> None:
+        self.write("a.ts", 'import "vue-material-icons/styles.css";\n')
+        self.write("b.ts", 'import "ionicons/dist/css/ionicons.min.css";\n')
+        self.write("c.css", '@import "~font-awesome/css/font-awesome.css";\n')
+        self.write("d.css", 'a { src: url("../vendor/remixicon.woff"); }\n')
+        self.assertEqual(len(find_violations(self.root)), 4)
+
     def test_svg_without_view_box_is_reported(self) -> None:
         self.write("icons/x.svg", '<svg width="1" height="1"/>')
         self.assertEqual(len(find_violations(self.root)), 1)

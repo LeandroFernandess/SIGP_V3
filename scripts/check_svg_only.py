@@ -13,7 +13,8 @@ FONT_SUFFIXES = {".woff", ".woff2", ".ttf", ".otf", ".eot"}
 SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".css", ".html"}
 
 _ICON_FONT_IMPORT = re.compile(
-    r"""(?:import|from|@import|url\()\s*\(?\s*['"][^'"]*"""
+    # O nome do pacote precisa começar um trecho do caminho: "sectionIcons" não é "ionicons".
+    r"""(?:import|from|@import|url\()\s*\(?\s*['"](?:[^'"]*?[/~@-])?"""
     r"(?:font-?awesome|fortawesome/fontawesome-free|bootstrap-icons/font|material-icons|"
     r"material-symbols|remixicon|boxicons|ionicons|icomoon|glyphicons)",
     re.IGNORECASE,
