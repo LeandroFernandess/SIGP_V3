@@ -2192,7 +2192,7 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 - [x] **Testes:** componentes (Vitest); contraste; `data-theme` reflete o usuário (CA-04.4); sidebar como gaveta em 375 px (CA-04.5); `check_svg_only` verde (CA-RNF.7); cabeçalho CSP report-only presente; E2E do layout em 375, 768 e 1280 px com axe — 73 testes no Django (cobertura 95%), 242 no Vitest (97,88% das instruções e 91,58% dos ramos em `src/lib` e `src/features`) e 36 no Playwright + axe (12 por largura), no host e contra a stack do Compose.
 - [x] README: organização de tokens, componentes e SVGs — seções "Design system" (tokens, componentes, SVGs e tema) e "Ver o layout interno".
 
-**Entrega:** layout navegável com dados fictícios nos dois temas, todo em SVG. **Verificada localmente em 2026-12-22** (host e stack do Compose). O CI do GitHub **não** rodou: não houve push.
+**Entrega:** layout navegável com dados fictícios nos dois temas, todo em SVG. **Verificada localmente em 2026-12-22** (host e stack do Compose) **e no CI** (run 51074247969, 2026-12-22, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51074247969). Validação visual feita pelo autor em 2026-12-22 pelo túnel local (`http://localhost:5173`); os ajustes visuais anotados por ele entram nas próximas sprints.
 
 **Decisões da execução (Sprint 1):** executada em 2026-12-22 na mesma VPS Linux da Sprint 0.
 
@@ -2271,7 +2271,7 @@ Na revisão de segurança não houve achado explorável: o cookie de tema não �
 - **Acessibilidade, para a auditoria da Sprint 12:** com um modal aberto, o teclado não alcança o botão de fechar dos avisos; `design-system.html` repete marcos entre os dois temas (axe `landmark-unique`, moderado).
 - `npm audit` acusa 7 achados moderados só em dependências de desenvolvimento: `css-what` (pelo `svgo` 3, que processa apenas os SVGs do projeto) e o `minimatch` já registrado na Sprint 0.
 - Verificação em navegador emulado (Chromium). Não houve teste em aparelho real, Safari/iOS, Firefox nem leitor de tela.
-- **Pendente do autor:** push e primeira execução do CI com esta sprint (inclui a GitHub Action do gitleaks) e a validação visual.
+- **Push, CI e validação visual:** feitos em 2026-12-22 (run 51074247969, 7/7 jobs verdes, incluindo a GitHub Action do gitleaks; validação visual do autor pelo túnel local).
 
 
 ---
@@ -2290,7 +2290,7 @@ Na revisão de segurança não houve achado explorável: o cookie de tema não �
 - [x] **Testes:** CA-01.1 a CA-01.6 (inclusive CA-01.4b), CA-01.9, CA-01.10, CA-01.11, CA-01.17, CA-17.1; E2E das jornadas J1 e J9 — 151 testes no Django (cobertura 96%), 288 no Vitest (97,82% das instruções e 91,85% dos ramos em `src/lib` e `src/features`) e 45 no Playwright + axe (15 por largura), no host e contra uma stack Compose descartável.
 - [x] README: fluxo de cadastro e como ver o e-mail de recuperação no console — seções "Cadastro, login e recuperação de senha" e "Onde aparece o e-mail de recuperação".
 
-**Entrega:** a pessoa cria conta, recebe o código, entra, sai e recupera a senha. **Verificada localmente em 2026-12-22** (host e stack do Compose). O CI do GitHub **não** rodou: não houve push.
+**Entrega:** a pessoa cria conta, recebe o código, entra, sai e recupera a senha. **Verificada localmente em 2026-12-22** (host e stack do Compose) **e no CI** (run 51104932265, 2026-12-22, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51104932265).
 
 **Decisões da execução (Sprint 2):** executada em 2026-12-22 na mesma VPS Linux das Sprints 0 e 1.
 
@@ -2348,10 +2348,14 @@ Na revisão de segurança não houve achado explorável: o cookie de tema não �
 
 `lf-code-review`, `lf-security-review` e `lf-design`, pelo próprio agente, **sem revisor independente**. A fonte do Framework LF não está nesta máquina. Corrigido, com teste falhando antes: o nome do cadastro na saudação do e-mail (permitia pôr um link de phishing num e-mail do SIGP para o endereço de outra pessoa); o cache do usuário anterior mantido quando a conta mudava em outra aba; o `?next=` perdido depois de sair e voltar a entrar em outra aba; e o foco perdido na tela do código e na de "Senha redefinida". Corrigido a partir das capturas: um vão acima do primeiro campo dos formulários. Capturas em 375, 768 (tema escuro) e 1280 px, com a API simulada, sem rolagem horizontal e sem violações do axe.
 
+*Revisão independente (pós-implementação, 2026-12-22)*
+
+Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf-code-review` e do `lf-security-review`. Rodou 151 testes Django e 288 Vitest, `ruff`/`ruff format`/`mypy`/`tsc`/`eslint` limpos e `api:check` sem drift. Os controles do escopo resistiram aos probes: o limite de 5 tentativas não é burlado por caixa, espaço ou Unicode do código nem por `X-Forwarded-For` com `NUM_PROXIES=0`; a rajada concorrente é serializada por `pg_advisory_xact_lock`; o `CodeBackend` gasta um hash em todos os caminhos (medido em 180–209 ms para inexistente, senha errada e senha inutilizável); conta sem senha não recebe link de recuperação; CSRF é exigido em `signup`, `login`, `password/reset` e `logout`; o ID da sessão troca no login e as sessões abertas morrem após redefinir a senha; o backend de e-mail em arquivo derruba o boot com `DEBUG=False`. Dois achados confirmados, ambos já registrados como risco/pendência: o login do Django Admin (`/admin/login/`) chama o `CodeBackend` direto e contorna o limite de tentativas (`RF01.4`) — confirmado com POST real, inclusive login em conta bloqueada pela API; e a regressão de tema de quem está logado (o cookie `sigp_theme` é ignorado quando há sessão e `User.theme` só é gravado na Sprint 5). Os desvios de PRD apontados são os já registrados acima (novo aceite em 11, `reauth` pelo Google em 3, admin em 10B/11F).
+
 *Riscos e pendências*
 
-- **Do autor, no modo B:** o banco local `sigp` ainda não tem a tabela de cache. Rode `python manage.py migrate_with_lock` (ou `createcachetable`); sem ela, login e recuperação respondem 500. A stack do Compose já a cria.
-- **Do autor:** push, primeira execução do CI com esta sprint e validação visual.
+- **Banco local `sigp`:** o operador rodou `python manage.py migrate_with_lock` em 2026-12-22, que chama `createcachetable`; a tabela `sigp_cache` existe e `check_first_user` segue passando.
+- **Do autor:** push e CI feitos em 2026-12-22 (run 51104932265, 7/7 jobs verdes, E2E contra a stack do Compose incluída). Falta a validação visual das telas novas.
 - **Antes da Sprint 13, `NUM_PROXIES`:** atrás do Traefik ou da Cloudflare, sem ajustá-lo todos dividem um endereço, e 5 falhas de qualquer pessoa bloqueiam o login de todas.
 - **Admin sem limite de tentativas:** usa as mesmas credenciais, e portanto contorna o limite. Já previsto para as Sprints 10B e 11F; não expor antes disso.
 - **Bloqueio do `SIGP01` por terceiros:** o código é previsível, e 5 senhas erradas bloqueiam a conta por 15 minutos. É o que a RF01.4 pede; o segundo fator e um limite diferente seriam mudança de escopo.
