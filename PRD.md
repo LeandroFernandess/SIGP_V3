@@ -2098,28 +2098,78 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 **Requisitos:** RF02 (model, sequence, superusuário), RNF04, RNF06, RNF11, RNF14.
 **Bloqueios:** nenhum (D-25 e D-26 decididas). Validar a compatibilidade do `drf-spectacular` com o Django 6.1.
 
-- [ ] Executar a preparação do ambiente (seção 0) e registrar ferramentas, versões e instalações feitas
-- [ ] `git init`, `.gitignore` (Python, Django, Node, `.env`, `.venv`, `node_modules/`, `frontend/dist/`, `media/`, `staticfiles/`, `.coverage`, caches) e `.dockerignore`
-- [ ] `.venv` com Python 3.15, `requirements.txt` (seção 8) e `requirements-dev.txt` (seção 8.1) com versões fixas
-- [ ] Confirmar a instalação de todas as dependências Python na imagem `python:3.15-slim` (wheels `cp315`) e registrar o resultado
-- [ ] `django-admin startproject core .` e um único `settings.py` lendo `.env` e `*_FILE`
-- [ ] `LANGUAGE_CODE="pt-br"`, `TIME_ZONE="America/Sao_Paulo"`, `USE_TZ=True`
-- [ ] DRF configurado: `SessionAuthentication`, `IsAuthenticated` por padrão, paginação de 20, formato único de erro (§11.2); `drf-spectacular` gerando `schema.yml`
-- [ ] App `base` com `BaseModel`, `OwnedModel`, `OwnedQuerySet.for_user()`, `OwnedViewSet`, comandos `wait_for_db` e `check_first_user`, `/health/` e a view `spa_shell`
-- [ ] App `accounts` com `User` (`username=None`, `code`, `user_uuid`, `email`, `full_name`, `theme`, campos de LGPD e onboarding) e `AUTH_USER_MODEL` definido **antes** da primeira migration
-- [ ] Migration com `RunSQL` criando `accounts_user_code_seq` e `accounts.services.create_user_with_code()` usando `nextval`
-- [ ] `UserManager.create_user`/`create_superuser` passando pelo service de código; no banco local, `createsuperuser` com a conta do autor como primeira criação (D-07)
-- [ ] `frontend/` com Vite 8 + React 19 + TypeScript 6.0.3 (`strict`) + Tailwind 4 + React Router + TanStack Query + `vite-plugin-svgr`; proxy de dev para o Django; ESLint, Prettier, Vitest e Playwright configurados
-- [ ] `src/lib/api`: cliente HTTP único com CSRF e tratamento de 401, tipado por `openapi-typescript`
-- [ ] `Dockerfile` multi-stage (`node:26-slim` → `python:3.15-slim`), `entrypoint.sh` (wait_for_db + migrate com advisory lock + collectstatic) e `docker-compose.yml` (app + db + frontend)
-- [ ] `pyproject.toml`, `.pre-commit-config.yaml` e `pre-commit install`
-- [ ] `.github/workflows/ci.yml` com o pipeline completo da seção 8.1 (PostgreSQL 18 de serviço)
-- [ ] `scripts/check_svg_only.py` (RNF13)
-- [ ] `.env.example` completo (seção 14.5) e `.env` local
-- [ ] README: pré-requisitos, preparação do ambiente, modos A e B, ordem de criação do superusuário `SIGP01`, testes e ferramentas de qualidade
-- [ ] **Testes:** timestamps do `BaseModel`; `for_user` filtra por dono; códigos `SIGP01`/`SIGP02`/`SIGP100` (CA-02.1, CA-02.2); concorrência (CA-02.3); imutabilidade (CA-02.4); sem reaproveitamento (CA-02.5); primeiro superusuário (CA-02.7); `/health/` (CA-RNF.3); rotas sem `AllowAny` respondem 401 (CA-RNF.9); tipos do OpenAPI sem diferença (CA-RNF.8); Vitest de fumaça do app; E2E de fumaça (a SPA abre e mostra `/entrar`)
+- [ ] Executar a preparação do ambiente (seção 0) e registrar ferramentas, versões e instalações feitas — **Pendente:** tudo verificado e registrado abaixo, menos Docker + Compose (não instalado; instalar exige `sudo`, sem autorização nesta execução).
+- [x] `git init`, `.gitignore` (Python, Django, Node, `.env`, `.venv`, `node_modules/`, `frontend/dist/`, `media/`, `staticfiles/`, `.coverage`, caches) e `.dockerignore` — repositório já existia; arquivos de ignore criados.
+- [x] `.venv` com Python 3.15, `requirements.txt` (seção 8) e `requirements-dev.txt` (seção 8.1) com versões fixas — Python 3.15.3; `pip check` sem conflitos.
+- [ ] Confirmar a instalação de todas as dependências Python na imagem `python:3.15-slim` (wheels `cp315`) e registrar o resultado — **Pendente:** sem Docker. Há wheels `cp315` para todas (instalação simulada em `manylinux_2_36` só com binários); o job "Build da imagem" do CI faz a confirmação real.
+- [x] `django-admin startproject core .` e um único `settings.py` lendo `.env` e `*_FILE`
+- [x] `LANGUAGE_CODE="pt-br"`, `TIME_ZONE="America/Sao_Paulo"`, `USE_TZ=True`
+- [x] DRF configurado: `SessionAuthentication`, `IsAuthenticated` por padrão, paginação de 20, formato único de erro (§11.2); `drf-spectacular` gerando `schema.yml`
+- [x] App `base` com `BaseModel`, `OwnedModel`, `OwnedQuerySet.for_user()`, `OwnedViewSet`, comandos `wait_for_db` e `check_first_user`, `/health/` e a view `spa_shell`
+- [x] App `accounts` com `User` (`username=None`, `code`, `user_uuid`, `email`, `full_name`, `theme`, campos de LGPD e onboarding) e `AUTH_USER_MODEL` definido **antes** da primeira migration
+- [x] Migration com `RunSQL` criando `accounts_user_code_seq` e `accounts.services.create_user_with_code()` usando `nextval`
+- [x] `UserManager.create_user`/`create_superuser` passando pelo service de código; no banco local, `createsuperuser` com a conta do autor como primeira criação (D-07) — `SIGP01` criado no banco local sem senha; o autor a define com `manage.py changepassword SIGP01`.
+- [x] `frontend/` com Vite 8 + React 19 + TypeScript 6.0.3 (`strict`) + Tailwind 4 + React Router + TanStack Query + `vite-plugin-svgr`; proxy de dev para o Django; ESLint, Prettier, Vitest e Playwright configurados
+- [x] `src/lib/api`: cliente HTTP único com CSRF e tratamento de 401, tipado por `openapi-typescript`
+- [ ] `Dockerfile` multi-stage (`node:26-slim` → `python:3.15-slim`), `entrypoint.sh` (wait_for_db + migrate com advisory lock + collectstatic) e `docker-compose.yml` (app + db + frontend) — **Pendente:** arquivos escritos, mas nunca construídos nem executados (sem Docker). O `entrypoint.sh` foi exercitado no host, com gunicorn em `127.0.0.1` e `DEBUG=False`.
+- [x] `pyproject.toml`, `.pre-commit-config.yaml` e `pre-commit install`
+- [ ] `.github/workflows/ci.yml` com o pipeline completo da seção 8.1 (PostgreSQL 18 de serviço) — **Pendente:** escrito e validado com `actionlint`; nunca executado no GitHub (nada foi enviado).
+- [x] `scripts/check_svg_only.py` (RNF13)
+- [x] `.env.example` completo (seção 14.5) e `.env` local
+- [x] README: pré-requisitos, preparação do ambiente, modos A e B, ordem de criação do superusuário `SIGP01`, testes e ferramentas de qualidade
+- [x] **Testes:** timestamps do `BaseModel`; `for_user` filtra por dono; códigos `SIGP01`/`SIGP02`/`SIGP100` (CA-02.1, CA-02.2); concorrência (CA-02.3); imutabilidade (CA-02.4); sem reaproveitamento (CA-02.5); primeiro superusuário (CA-02.7); `/health/` (CA-RNF.3); rotas sem `AllowAny` respondem 401 (CA-RNF.9); tipos do OpenAPI sem diferença (CA-RNF.8); Vitest de fumaça do app; E2E de fumaça (a SPA abre e mostra `/entrar`) — 64 testes no Django, 19 no Vitest e 9 no Playwright, rodados localmente.
 
-**Entrega:** `docker compose up` sobe app, banco e frontend. O pipeline de qualidade passa no CI.
+**Entrega:** `docker compose up` sobe app, banco e frontend. O pipeline de qualidade passa no CI. **Ainda não atendida:** depende de Docker e do primeiro push.
+
+**Decisões da execução (Sprint 0):** executada em 2026-12-22 numa VPS Linux (Ubuntu 26.04, x86_64, 2 vCPU, 7,7 GB).
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.14.9 no sistema | `uv` 0.14.0 instalado em `~/.local/bin`; CPython 3.15.3 pelo `uv` (em `~/.local/share/uv`); `.venv` criada com ele. O Python do sistema não foi alterado. |
+| Node.js / npm | 26.12.1 / 11.20.0 | Mantidos. **Desvio:** o PRD pede npm 12; o npm global não foi trocado. O CI usa npm 12.2.3, e o `package-lock.json` foi testado com `npx npm@12.2.3 ci`. |
+| Git / GitHub CLI | 2.53.0 / 2.108.0 | Nenhuma. Sem push nem PR. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Usado o banco `sigp` (role `sigp` com `CREATEDB`, já existentes); os testes criam `test_sigp`. O banco `ai_usage` não foi tocado. |
+| Docker + Compose | ausentes | **Pendente de autorização.** Nenhum `sudo`, `apt` ou `docker`. |
+| Chromium (Playwright 1.66.0) | — | `playwright install chromium`, em `~/.cache`, sem `--with-deps`. |
+| pre-commit | 4.7.0 na `.venv` | `pre-commit install` e `run --all-files` sem falhas; gitleaks v8.30.1. |
+
+*Adaptações ao host*
+
+- Os caminhos `/Users/leandro` e as convenções de Homebrew não se aplicam; a raiz é `/home/leandro/Projetos/SIGP_HOMOLOG`.
+- Todos os servidores de desenvolvimento escutam só em `127.0.0.1` (Django 8000, Vite 5173). O host também roda serviços de produção (443, 8787, 8642, 5432), que não foram alterados.
+- O `db` do Compose publica `127.0.0.1:5433:5432`, porque a 5432 é do PostgreSQL do sistema.
+
+*Ambiguidades resolvidas*
+
+- **401 sem sessão:** a `SessionAuthentication` do DRF responde 403; `base.authentication` a estende para responder 401 (CA-RNF.9).
+- **Código imutável:** além do `save()`, um trigger no PostgreSQL cobre `QuerySet.update` e SQL direto, e uma `CheckConstraint` impede usuário sem código válido. Os dados são validados antes do `nextval`, para um erro não consumir um número.
+- **`User`:** `first_name` e `last_name` removidos junto com `username` (há `full_name`); o validador de senha parecida com os dados passou a olhar `code`, `full_name` e `email`.
+- **`createsuperuser`:** comando próprio em `accounts`, que pede e-mail e nome, nunca o código.
+- **`SectionEnabled`:** nega sempre até a Sprint 4 criar as preferências de seção. **`RecentReauth`** fica para a Sprint 10.
+- **Esquema OpenAPI:** ainda sem caminhos (não há endpoint de negócio). O envelope de erro entra como componente `ApiError`. `/api/v1/schema/` só existe com `DEBUG=True` e exige sessão. O `drf-spectacular` 0.30.0 gera o esquema no Django 6.1.4 com `--validate --fail-on-warn` sem avisos.
+- **Admin:** instalado em `ADMIN_URL`, com `Group` removido; nenhuma model registrada até a Sprint 11F.
+- **`spa_shell`:** `data-theme` e CSP ficam para a Sprint 1, como ela descreve. Fora `/entrar`, toda rota da SPA redireciona para `/entrar` até a Sprint 2.
+- **Comando novo `migrate_with_lock`:** o `entrypoint.sh` precisa do `pg_advisory_lock` na mesma conexão do `migrate`.
+- **Variáveis novas:** `POSTGRES_HOST` e `POSTGRES_PORT` (montam a `DATABASE_URL` a partir do secret) e `SECURE_HSTS_INCLUDE_SUBDOMAINS` e `SECURE_HSTS_PRELOAD`. As duas últimas ligam por padrão com `DEBUG=False`, para o `check --deploy` sair sem avisos; **confirmar antes da Sprint 13**, porque `includeSubDomains` vale para todos os subdomínios.
+- **E2E no CI:** roda contra a stack do Compose (seção 8.1). Localmente o Playwright sobe Django e Vite.
+
+*Dependências além das seções 8 e 8.1, ou diferentes delas*
+
+- `djangorestframework-stubs` 3.18.2 (tipos do DRF no `mypy`).
+- Frontend de apoio: `@eslint/js` 10.0.1, `eslint-plugin-react-hooks` 7.1.1, `eslint-plugin-tsdoc` 0.5.4, `globals` 17.15.1, `@testing-library/dom` 10.4.2, `@vitest/coverage-v8` 5.1.2, `@types/*` e `playwright-core` 1.66.0 (evita duas versões do Playwright).
+- `overrides` no `package.json`: o `openapi-typescript` 7.13.0 declara `typescript ^5`; funciona com o 6.0.3.
+- Ficam para a sprint que as usa: `pillow-heif` (5), `lucide-react` (1), `pdfjs-dist` (9D), extras do `django-allauth` (3), cliente do Hermes (9C).
+
+*Riscos e pendências*
+
+- **Pillow 13.0.0, CVE-2026-137940** (GHSA-rr9w-vmjp-9cg9): falha em `ImageMath`, que o SIGP não usa, sem versão corrigida nesta data. O `pip-audit` ignora **só esse ID**; rever na Sprint 5.
+- `npm audit` acusa 4 achados moderados em dependências de desenvolvimento (`minimatch` dentro do `eslint-plugin-tsdoc`); `npm audit --omit=dev` dá zero.
+- O admin fica sem limite de tentativas e sem 2FA até as Sprints 10B e 11F. Não expor antes disso.
+- No modo A, o container `app` roda como root e pode criar `staticfiles/` do root no host.
+- Pendentes: `docker compose up`, build das imagens, primeira execução do CI (push pelo operador).
+- Revisão da sprint (`lf-code-review` e `lf-security-review`, pelo próprio agente, sem revisor independente): corrigidos o validador de senha, a resposta 200 não JSON no cliente e a ordem do `npm ci` no job de E2E. `lf-design` fica para a Sprint 1 (a tela `/entrar` é provisória).
 
 ---
 
