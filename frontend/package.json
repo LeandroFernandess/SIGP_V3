@@ -18,6 +18,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "design:build": "node scripts/design-system.mjs",
+    "design:check": "node scripts/design-system.mjs --check",
     "api:types": "openapi-typescript ../schema.yml -o src/lib/api/schema.d.ts",
     "api:check": "openapi-typescript ../schema.yml -o src/lib/api/schema.d.ts --check"
   },
