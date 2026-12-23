@@ -2263,13 +2263,25 @@ Capturas de páginas públicas, sem login, feitas em 2026-12-22. São padrões d
 
 Na revisão de segurança não houve achado explorável: o cookie de tema não é repassado ao HTML, o `next` não sai da origem e a sessão fictícia não existe no build de produção.
 
+*Revisão independente (pós-implementação, 2026-12-23)*
+
+Subagente somente leitura sobre `git diff c41c782..0808a88`, no mesmo escopo do `lf-code-review` e do `lf-security-review`, em cópia extraída do commit para `/tmp`. Rodou 73 testes Django, 242 Vitest, linters e typecheckers limpos, E2E + axe 36/36 em portas alternativas e probes de `safeNextPath` (30+ payloads), do `data-theme` (cookie e HTML maliciosos caem em `light`) e do build de produção (sem botão de demonstração nem sessão fictícia). Nenhum achado explorável novo. Achados novos e destino:
+
+- **Contraste de borda no tema escuro (médio):** `--color-border-strong` `#69625C` sobre `--color-surface` `#1F1B1A` dava 2,85:1 (WCAG 1.4.11 exige 3:1); o teste de contraste excluía esse par com o comentário de que campos usam `bg`, mas `ConfirmModal` (dentro de `Modal`) e `Switch` (dentro de `Card`) colocam controle sobre `surface`. Corrigido: no tema escuro o token passou a `#877D74` (20 Cinza taupe, da paleta: 4,24:1 sobre `surface`, 4,54:1 sobre `surface-soft`, 4,78:1 sobre `bg`), §12.2 atualizada, `contrast.test.ts` agora cobre `border-strong` sobre `surface` e `surface-soft` nos dois temas e o `design-system.html` foi regerado.
+- **`check_svg_only` e Google Fonts (baixo):** URL de fonte de ícone do Google (`Material+Icons`/`Material+Symbols`) não era barrada; regex `_GOOGLE_ICON_FONT` acrescentada, com teste que aceita fonte de texto (Inter).
+- **Cores literais em CSS (baixo):** a checagem não pegava atalhos (`border: 1px solid ...`) nem maiúsculas (`WHITE`, `RGB(`) e o README dizia que o ESLint pegava CSS (ele só varre TS/TSX). `literalColors.ts` ampliado (case-insensitive, propriedades de atalho), testes novos e README corrigido.
+- **`npm audit` (baixo, supply chain):** em 2026-12-23 aponta 8 achados (6 moderados e 2 altos: `css-select` e `domutils`, pela cadeia `@svgr/plugin-svgo` → `svgo` → `css-select`/`domutils`), todos em dependências de desenvolvimento; `npm audit --omit=dev` dá zero e `npm audit fix` não altera nada (a correção pediria `--force`, `eslint-plugin-tsdoc` 0.4.0). Registrado nos riscos abaixo; não corrigido nesta rodada.
+- **CSP em 404/400 padrão (não reproduzido):** o revisor relatou ausência do cabeçalho `Content-Security-Policy-Report-Only` em `/static/nope.js` e `/accounts/nope/`. A conferência do operador com `DEBUG=False` mostrou o cabeçalho presente em 200, 404, 400 (host inválido) e 302, inclusive nesses dois caminhos; sem mudança.
+
+Depois das correções: 152 testes Django na suíte (74 da Sprint 1), 293 no Vitest e os mesmos 36 E2E. Os pontos que o revisor reconfirmou como já registrados (tema de quem tem sessão, CSP em report-only sem coletor, botão de fechar dos avisos com modal aberto, marcos repetidos no `design-system.html`, verificação só em Chromium) seguem nas pendências abaixo.
+
 *Riscos e pendências*
 
 - **Tema de quem tem sessão:** a troca vale na hora, mas não grava `User.theme`; ao recarregar volta o valor salvo (hoje só há sessão pelo admin). Gravar no usuário é da Sprint 5.
 - **Sprint 2:** trocar a sessão fictícia por `/api/v1/auth/session/` e citar o cookie `sigp_theme` na política de privacidade.
 - **CSP:** em report-only e sem coletor, as violações só aparecem no console de quem usa; o `frame-ancestors` é ignorado nesse modo (o `X-Frame-Options: DENY` cobre). Antes de aplicar na Sprint 12, decidir se haverá coleta.
 - **Acessibilidade, para a auditoria da Sprint 12:** com um modal aberto, o teclado não alcança o botão de fechar dos avisos; `design-system.html` repete marcos entre os dois temas (axe `landmark-unique`, moderado).
-- `npm audit` acusa 7 achados moderados só em dependências de desenvolvimento: `css-what` (pelo `svgo` 3, que processa apenas os SVGs do projeto) e o `minimatch` já registrado na Sprint 0.
+- **`npm audit` (2026-12-23):** 8 achados (6 moderados e 2 altos: `css-select` e `domutils`) só em dependências de desenvolvimento; `npm audit --omit=dev` dá zero. `npm audit fix` não altera nada; a correção pediria salto de versão (`eslint-plugin-tsdoc` 0.4.0 e a cadeia `svgo`). O `minimatch` já vinha da Sprint 0.
 - Verificação em navegador emulado (Chromium). Não houve teste em aparelho real, Safari/iOS, Firefox nem leitor de tela.
 - **Push, CI e validação visual:** feitos em 2026-12-22 (run 51074247969, 7/7 jobs verdes, incluindo a GitHub Action do gitleaks; validação visual do autor pelo túnel local).
 
@@ -2880,7 +2892,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub; as Sprints 0 e 2 tiveram revisão independente e a da Sprint 1 está em curso. A Sprint 1 foi validada visualmente pelo autor; a Sprint 2 aguarda essa validação. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas três. A Sprint 1 foi validada visualmente pelo autor; a Sprint 2 aguarda essa validação. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
