@@ -7,6 +7,8 @@ from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path, re_path
 from drf_spectacular.views import SpectacularAPIView
 
+from accounts import google_simulator
+from accounts.providers import google_callback
 from base.views import api_not_found, health, spa_shell
 
 # Prefixos que a SPA nunca captura.
@@ -18,6 +20,15 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("health/", health, name="health"),
     path(settings.ADMIN_URL, admin.site.urls),
     path("api/v1/auth/", include("accounts.urls")),
+    path("_allauth/", include("allauth.headless.urls")),
+    # Antes de allauth.urls: o callback do SIGP substitui o do provedor.
+    path("accounts/google/login/callback/", google_callback, name="google_callback"),
+    path(
+        "accounts/google/simulado/autorizar/",
+        google_simulator.authorize,
+        name="google-simulado-autorizar",
+    ),
+    path("accounts/", include("allauth.urls")),
 ]
 if settings.SERVE_API_SCHEMA:
     urlpatterns.append(path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"))

@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/auth/code/seen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Não mostrar o código de novo. */
+        post: operations["auth_code_seen_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/consent/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Grava a versão e a data e devolve a sessão atualizada. */
+        post: operations["auth_consent_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login/": {
         parameters: {
             query?: never;
@@ -66,6 +100,23 @@ export interface paths {
         put?: never;
         /** @description Redefine a senha; não abre sessão. */
         post: operations["auth_password_reset_confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/set/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Exige confirmação recente de identidade. */
+        post: operations["auth_password_set_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -135,6 +186,10 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** @description Aceite da política depois do primeiro login pelo Google (RF17.1). */
+        Consent: {
+            accept_privacy: boolean;
+        };
         /** @description Mensagem para a pessoa. */
         Detail: {
             readonly detail: string;
@@ -156,6 +211,11 @@ export interface components {
             new_password: string;
             new_password_confirm: string;
         };
+        /** @description A primeira senha de uma conta do Google. */
+        PasswordSet: {
+            new_password: string;
+            new_password_confirm: string;
+        };
         /** @description Senha atual de quem já está logado. */
         Reauth: {
             password: string;
@@ -164,6 +224,9 @@ export interface components {
         Session: {
             readonly user: components["schemas"]["SessionUser"] | null;
             readonly consent_required: boolean;
+            readonly has_password: boolean;
+            readonly reauth_recent: boolean;
+            readonly show_code: boolean;
             readonly build_version: string;
         };
         /** @description Dados do usuário da sessão. */
@@ -198,6 +261,49 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    auth_code_seen_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_consent_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Consent"];
+                "application/x-www-form-urlencoded": components["schemas"]["Consent"];
+                "multipart/form-data": components["schemas"]["Consent"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
     auth_login_create: {
         parameters: {
             query?: never;
@@ -278,6 +384,30 @@ export interface operations {
                 "application/json": components["schemas"]["PasswordResetConfirm"];
                 "application/x-www-form-urlencoded": components["schemas"]["PasswordResetConfirm"];
                 "multipart/form-data": components["schemas"]["PasswordResetConfirm"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_password_set_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordSet"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordSet"];
+                "multipart/form-data": components["schemas"]["PasswordSet"];
             };
         };
         responses: {

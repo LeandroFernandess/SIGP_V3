@@ -4,6 +4,44 @@ info:
   version: 1.0.0
   description: API do Sistema Inteligente de Gestão Pessoal.
 paths:
+  /api/v1/auth/code/seen/:
+    post:
+      operationId: auth_code_seen_create
+      description: Não mostrar o código de novo.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/consent/:
+    post:
+      operationId: auth_consent_create
+      description: Grava a versão e a data e devolve a sessão atualizada.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Consent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Consent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Consent'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
   /api/v1/auth/login/:
     post:
       operationId: auth_login_create
@@ -95,6 +133,29 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/auth/password/set/:
+    post:
+      operationId: auth_password_set_create
+      description: Exige confirmação recente de identidade.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordSet'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordSet'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordSet'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/auth/reauth/:
     post:
       operationId: auth_reauth_create
@@ -182,6 +243,15 @@ components:
       - code
       - detail
       - fields
+    Consent:
+      type: object
+      description: Aceite da política depois do primeiro login pelo Google (RF17.1).
+      properties:
+        accept_privacy:
+          type: boolean
+          writeOnly: true
+      required:
+      - accept_privacy
     Detail:
       type: object
       description: Mensagem para a pessoa.
@@ -233,6 +303,19 @@ components:
       - new_password_confirm
       - token
       - uid
+    PasswordSet:
+      type: object
+      description: A primeira senha de uma conta do Google.
+      properties:
+        new_password:
+          type: string
+          writeOnly: true
+        new_password_confirm:
+          type: string
+          writeOnly: true
+      required:
+      - new_password
+      - new_password_confirm
     Reauth:
       type: object
       description: Senha atual de quem já está logado.
@@ -254,12 +337,24 @@ components:
         consent_required:
           type: boolean
           readOnly: true
+        has_password:
+          type: boolean
+          readOnly: true
+        reauth_recent:
+          type: boolean
+          readOnly: true
+        show_code:
+          type: boolean
+          readOnly: true
         build_version:
           type: string
           readOnly: true
       required:
       - build_version
       - consent_required
+      - has_password
+      - reauth_recent
+      - show_code
       - user
     SessionUser:
       type: object

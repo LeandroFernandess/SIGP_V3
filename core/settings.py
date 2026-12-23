@@ -41,17 +41,26 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "drf_spectacular",
+    # django-allauth só para o Google, no modo headless (PRD §15.2, D-04).
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
+    "allauth.headless",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    # Das rotas do allauth, só as que a SPA usa respondem.
+    "accounts.middleware.AllauthSurfaceMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -98,7 +107,11 @@ CACHES = {
 
 # Autenticação
 AUTH_USER_MODEL = "accounts.User"
-AUTHENTICATION_BACKENDS = ["accounts.backends.CodeBackend"]
+AUTHENTICATION_BACKENDS = [
+    "accounts.backends.CodeBackend",
+    # Sessões abertas pelo allauth (login com Google); não aceita senha.
+    "accounts.backends.AllauthBackend",
+]
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
@@ -174,6 +187,59 @@ FRONTEND_BASE_URL = env_value("FRONTEND_BASE_URL", "http://localhost:5173")
 PRIVACY_POLICY_VERSION = env_value("PRIVACY_POLICY_VERSION", "2026-12")
 # Versão do build, informada por session/ (a imagem a recebe como build-arg).
 BUILD_VERSION = env_value("BUILD_VERSION", "dev")
+
+# Google (PRD RF01.5 e §15.2). O django-allauth entra só para isto, no modo headless.
+GOOGLE_OAUTH_CLIENT_ID = env_value("GOOGLE_OAUTH_CLIENT_ID")
+GOOGLE_OAUTH_CLIENT_SECRET = env_value("GOOGLE_OAUTH_CLIENT_SECRET")
+# Troca o lado externo do Google por um falso, sem rede. Só para testes e E2E: quem
+# controla o navegador escolhe quem "o Google" diz que é.
+GOOGLE_OAUTH_SIMULATED = env_bool("GOOGLE_OAUTH_SIMULATED", False)
+if GOOGLE_OAUTH_SIMULATED and not DEBUG:
+    raise ImproperlyConfigured(
+        "GOOGLE_OAUTH_SIMULATED é só para desenvolvimento e testes (DEBUG=True): "
+        "ligado, qualquer pessoa entraria como quem quisesse."
+    )
+
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {"client_id": GOOGLE_OAUTH_CLIENT_ID, "secret": GOOGLE_OAUTH_CLIENT_SECRET},
+        "SCOPE": ["profile", "email"],
+        "AUTH_PARAMS": {"access_type": "online"},
+        "OAUTH_PKCE_ENABLED": True,
+        # Com True, o login social entraria na conta local de mesmo e-mail.
+        "EMAIL_AUTHENTICATION": False,
+        "provider_class": "accounts.providers.SigpGoogleProvider",
+    }
+}
+SOCIALACCOUNT_ADAPTER = "accounts.adapters.SigpSocialAccountAdapter"
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = False
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_QUERY_EMAIL = True
+SOCIALACCOUNT_STORE_TOKENS = False
+SOCIALACCOUNT_ONLY = False
+
+ACCOUNT_ADAPTER = "accounts.adapters.SigpAccountAdapter"
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_USER_MODEL_EMAIL_FIELD = "email"
+# Exigidos pelos checks do allauth. Cadastro e login por senha são os do SIGP.
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*"]
+# O Google já entrega o e-mail verificado: o allauth não envia e-mail nenhum.
+ACCOUNT_EMAIL_VERIFICATION = "none"
+
+HEADLESS_ONLY = True
+HEADLESS_CLIENTS = ("browser",)
+_SPA = FRONTEND_BASE_URL.rstrip("/")
+HEADLESS_FRONTEND_URLS = {
+    "socialaccount_login_error": f"{_SPA}/retorno-google",
+    # Os demais pertencem a fluxos do allauth que o SIGP mantém fechados; sem eles,
+    # o modo HEADLESS_ONLY levantaria ImproperlyConfigured se um dia fossem usados.
+    "account_signup": f"{_SPA}/cadastro",
+    "account_reset_password": f"{_SPA}/recuperar-senha",
+    "account_reset_password_from_key": f"{_SPA}/recuperar-senha?key={{key}}",
+    "account_confirm_email": f"{_SPA}/entrar?key={{key}}",
+}
 
 # Segurança HTTP (RNF07). Os padrões endurecem tudo quando DEBUG=False.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

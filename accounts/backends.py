@@ -2,7 +2,9 @@
 
 from typing import Any
 
+from allauth.account.auth_backends import AuthenticationBackend
 from django.contrib.auth.backends import ModelBackend
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.http import HttpRequest
 
 from accounts.models import User
@@ -39,4 +41,19 @@ class CodeBackend(ModelBackend):
             return None
         if user.check_password(password) and self.user_can_authenticate(user):
             return user
+        return None
+
+
+class AllauthBackend(AuthenticationBackend):
+    """Backend do allauth sem login por senha.
+
+    O allauth o usa para abrir a sessão de quem entra pelo Google. Como veio,
+    aceitaria e-mail e senha em qualquer ``authenticate`` (inclusive o do admin),
+    contra a D-03.
+    """
+
+    def authenticate(
+        self, request: HttpRequest | None, **credentials: Any
+    ) -> AbstractBaseUser | None:
+        """Nunca autentica: senha é só com o :class:`CodeBackend`."""
         return None

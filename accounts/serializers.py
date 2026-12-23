@@ -9,6 +9,7 @@ from rest_framework import serializers
 from accounts.models import EMAIL_TAKEN_MESSAGE, User
 
 CONSENT_MESSAGE = "Aceite a política de privacidade para criar a conta."
+CONTINUE_CONSENT_MESSAGE = "Aceite a política de privacidade para continuar."
 MISMATCH_MESSAGE = "As senhas não conferem."
 
 
@@ -42,6 +43,9 @@ class SessionSerializer(serializers.Serializer[Any]):
 
     user = SessionUserSerializer(read_only=True, allow_null=True)
     consent_required = serializers.BooleanField(read_only=True)
+    has_password = serializers.BooleanField(read_only=True)
+    reauth_recent = serializers.BooleanField(read_only=True)
+    show_code = serializers.BooleanField(read_only=True)
     build_version = serializers.CharField(read_only=True)
 
 
@@ -91,6 +95,27 @@ class ReauthSerializer(serializers.Serializer[Any]):
     """Senha atual de quem já está logado."""
 
     password = _password_field()
+
+
+class ConsentSerializer(serializers.Serializer[Any]):
+    """Aceite da política depois do primeiro login pelo Google (RF17.1)."""
+
+    accept_privacy = serializers.BooleanField(
+        write_only=True, error_messages={"required": CONTINUE_CONSENT_MESSAGE}
+    )
+
+    def validate_accept_privacy(self, value: bool) -> bool:
+        """O aceite é obrigatório."""
+        if not value:
+            raise serializers.ValidationError(CONTINUE_CONSENT_MESSAGE)
+        return value
+
+
+class PasswordSetSerializer(serializers.Serializer[Any]):
+    """A primeira senha de uma conta do Google."""
+
+    new_password = _password_field()
+    new_password_confirm = _password_field()
 
 
 class PasswordResetSerializer(serializers.Serializer[Any]):

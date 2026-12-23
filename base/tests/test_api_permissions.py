@@ -155,7 +155,14 @@ class PrivateRouteTests(TestCase):
             and route not in PUBLIC_API_ROUTES
         ]
         self.assertLessEqual(
-            {"api/v1/auth/logout/", "api/v1/auth/reauth/"}, {route for route, _ in private}
+            {
+                "api/v1/auth/logout/",
+                "api/v1/auth/reauth/",
+                "api/v1/auth/consent/",
+                "api/v1/auth/password/set/",
+                "api/v1/auth/code/seen/",
+            },
+            {route for route, _ in private},
         )
         for route, view in private:
             for method in implemented_methods(view, view.view_class):

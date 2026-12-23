@@ -4,7 +4,7 @@ import time
 from typing import Any, cast
 
 from django.conf import settings
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, update_session_auth_hash
 from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
@@ -13,16 +13,68 @@ from django.db import DEFAULT_DB_ALIAS, IntegrityError, connections, transaction
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.http import urlsafe_base64_decode
+from rest_framework.exceptions import APIException
 
 from accounts.attempts import client_ip, start_attempt
 from accounts.backends import normalize_code
 from accounts.models import EMAIL_CONSTRAINT, EMAIL_TAKEN_MESSAGE, User
 
 USER_CODE_SEQUENCE = "accounts_user_code_seq"
-# Momento da última confirmação de senha, em segundos desde 1970 (§15.3).
+# Momento da última confirmação de identidade (senha ou Google), em segundos desde
+# 1970. O login de outra conta esvazia a sessão, e a confirmação junto.
 REAUTH_SESSION_KEY = "reauth_at"
+# Por quanto tempo a confirmação vale (PRD §15.3, [A VALIDAR]).
+REAUTH_TIMEOUT_SECONDS = 5 * 60
+# Conta criada pelo Google cujo código a pessoa ainda não confirmou ter visto.
+NEW_ACCOUNT_SESSION_KEY = "sigp_new_account"
 INVALID_CREDENTIALS_MESSAGE = "Usuário ou senha incorretos."
 INVALID_LINK_MESSAGE = "Este link é inválido ou expirou. Peça um novo."
+
+
+class ReauthRequired(APIException):
+    """A ação exige confirmação recente de identidade (RF01.10)."""
+
+    status_code = 403
+    default_code = "reauth_required"
+    default_detail = "Confirme a sua identidade para continuar."
+
+
+def record_reauth(request: HttpRequest) -> None:
+    """Marca que a pessoa acabou de confirmar a identidade."""
+    request.session[REAUTH_SESSION_KEY] = int(time.time())
+
+
+def has_recent_reauth(request: HttpRequest) -> bool:
+    """Se a confirmação ainda vale."""
+    at = request.session.get(REAUTH_SESSION_KEY)
+    return isinstance(at, int) and time.time() - at < REAUTH_TIMEOUT_SECONDS
+
+
+def mark_new_account(request: HttpRequest, user: User) -> None:
+    """Pede que a SPA mostre o código desta conta recém-criada."""
+    request.session[NEW_ACCOUNT_SESSION_KEY] = user.pk
+
+
+def is_new_account(request: HttpRequest, user: User) -> bool:
+    """Se o código de ``user`` ainda não foi visto nesta sessão."""
+    return bool(request.session.get(NEW_ACCOUNT_SESSION_KEY) == user.pk)
+
+
+def clear_new_account(request: HttpRequest) -> None:
+    """Esquece a marca: a pessoa viu o código."""
+    request.session.pop(NEW_ACCOUNT_SESSION_KEY, None)
+
+
+def accept_privacy(user: User) -> None:
+    """Grava o aceite da versão atual da política (RF17.1).
+
+    Aceitar de novo a mesma versão mantém a data do primeiro aceite.
+    """
+    if user.privacy_policy_version == settings.PRIVACY_POLICY_VERSION:
+        return
+    user.privacy_policy_version = settings.PRIVACY_POLICY_VERSION
+    user.privacy_consented_at = timezone.now()
+    user.save(update_fields=["privacy_policy_version", "privacy_consented_at", "updated_at"])
 
 
 def next_user_code(using: str = DEFAULT_DB_ALIAS) -> str:
@@ -147,7 +199,7 @@ def reauthenticate(request: HttpRequest, *, password: str) -> None:
         attempt.commit()
         raise ValidationError({"password": ["Senha incorreta."]})
     attempt.release()
-    request.session[REAUTH_SESSION_KEY] = int(time.time())
+    record_reauth(request)
 
 
 def request_password_reset(request: HttpRequest, *, identifier: str) -> None:
@@ -190,6 +242,29 @@ def reset_password(*, uid: str, token: str, new_password: str, new_password_conf
     user = _user_from_reset_link(uid, token)
     if user is None:
         raise ValidationError({"token": [INVALID_LINK_MESSAGE]})
+    _save_new_password(user, new_password, new_password_confirm)
+
+
+def set_password(request: HttpRequest, *, new_password: str, new_password_confirm: str) -> None:
+    """Define a primeira senha de uma conta do Google (RF01.5a).
+
+    Raises:
+        ValidationError: a conta já tem senha, ou a senha foi recusada, por campo.
+        ReauthRequired: sem confirmação recente de identidade.
+
+    """
+    user = cast(User, request.user)
+    if user.has_usable_password():
+        raise ValidationError("Esta conta já tem uma senha.", code="password_already_set")
+    if not has_recent_reauth(request):
+        raise ReauthRequired
+    _save_new_password(user, new_password, new_password_confirm)
+    # Trocar a senha muda o hash da sessão: sem isto, a pessoa sairia.
+    update_session_auth_hash(request, user)
+
+
+def _save_new_password(user: User, new_password: str, new_password_confirm: str) -> None:
+    """``SetPasswordForm`` com os erros nos campos da API."""
     form: SetPasswordForm[User] = SetPasswordForm(
         user, {"new_password1": new_password, "new_password2": new_password_confirm}
     )

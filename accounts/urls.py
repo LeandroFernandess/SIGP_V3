@@ -16,4 +16,7 @@ urlpatterns = [
         name="auth-password-reset-confirm",
     ),
     path("reauth/", views.ReauthView.as_view(), name="auth-reauth"),
+    path("consent/", views.ConsentView.as_view(), name="auth-consent"),
+    path("code/seen/", views.CodeSeenView.as_view(), name="auth-code-seen"),
+    path("password/set/", views.PasswordSetView.as_view(), name="auth-password-set"),
 ]

@@ -8,6 +8,7 @@ from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.auth import login, logout
+from django.http import HttpRequest
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -20,10 +21,12 @@ from rest_framework.views import APIView
 from accounts import services
 from accounts.models import User
 from accounts.serializers import (
+    ConsentSerializer,
     DetailSerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
+    PasswordSetSerializer,
     ReauthSerializer,
     SessionSerializer,
     SignupSerializer,
@@ -35,16 +38,23 @@ RESET_REQUESTED_DETAIL = (
 )
 
 
-def _session_data(user: object) -> Any:
+def _session_data(request: HttpRequest, user: object) -> Any:
     current = user if isinstance(user, User) else None
-    outdated = (
-        current is not None and current.privacy_policy_version != settings.PRIVACY_POLICY_VERSION
-    )
-    payload = {
+    payload: dict[str, object] = {
         "user": current,
-        "consent_required": outdated,
+        "consent_required": False,
+        "has_password": False,
+        "reauth_recent": False,
+        "show_code": False,
         "build_version": settings.BUILD_VERSION,
     }
+    if current is not None:
+        payload |= {
+            "consent_required": current.privacy_policy_version != settings.PRIVACY_POLICY_VERSION,
+            "has_password": current.has_usable_password(),
+            "reauth_recent": services.has_recent_reauth(request),
+            "show_code": services.is_new_account(request, current),
+        }
     return SessionSerializer(payload).data
 
 
@@ -63,7 +73,7 @@ class SessionView(APIView):
     @extend_schema(responses=SessionSerializer)
     def get(self, request: Request) -> Response:
         """Estado da sessão; define o cookie ``csrftoken``."""
-        return Response(_session_data(request.user))
+        return Response(_session_data(request._request, request.user))
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -79,8 +89,8 @@ class SignupView(APIView):
         user = services.register_account(
             full_name=data["full_name"], email=data["email"], password=data["password"]
         )
-        login(request._request, user)
-        return Response(_session_data(user), status=201)
+        login(request._request, user, backend="accounts.backends.CodeBackend")
+        return Response(_session_data(request._request, user), status=201)
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -94,7 +104,7 @@ class LoginView(APIView):
         """Abre a sessão."""
         data = _valid(LoginSerializer, request)
         user = services.log_in(request._request, **data)
-        return Response(_session_data(user))
+        return Response(_session_data(request._request, user))
 
 
 class LogoutView(APIView):
@@ -115,6 +125,39 @@ class ReauthView(APIView):
         """Grava ``reauth_at`` na sessão."""
         data = _valid(ReauthSerializer, request)
         services.reauthenticate(request._request, password=data["password"])
+        return Response(status=204)
+
+
+class ConsentView(APIView):
+    """Aceite da política por quem já está logado (RF17.1)."""
+
+    @extend_schema(request=ConsentSerializer, responses=SessionSerializer)
+    def post(self, request: Request) -> Response:
+        """Grava a versão e a data e devolve a sessão atualizada."""
+        _valid(ConsentSerializer, request)
+        user = cast(User, request.user)
+        services.accept_privacy(user)
+        return Response(_session_data(request._request, user))
+
+
+class CodeSeenView(APIView):
+    """A pessoa viu o código da conta recém-criada pelo Google."""
+
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request: Request) -> Response:
+        """Não mostrar o código de novo."""
+        services.clear_new_account(request._request)
+        return Response(status=204)
+
+
+class PasswordSetView(APIView):
+    """Primeira senha de uma conta do Google (RF01.5a)."""
+
+    @extend_schema(request=PasswordSetSerializer, responses={204: None})
+    def post(self, request: Request) -> Response:
+        """Exige confirmação recente de identidade."""
+        data = _valid(PasswordSetSerializer, request)
+        services.set_password(request._request, **data)
         return Response(status=204)
 
 

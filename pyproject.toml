@@ -49,7 +49,7 @@ strict_equality = true
 implicit_reexport = false
 
 [[tool.mypy.overrides]]
-module = ["environ"]
+module = ["environ", "allauth.*"]
 ignore_missing_imports = true
 
 # Os testes são checados, sem exigir anotações.

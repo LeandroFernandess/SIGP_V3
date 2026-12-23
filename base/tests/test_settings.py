@@ -10,16 +10,20 @@ from django.test import SimpleTestCase
 FILE_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
 
 
-def load_settings(**env: str) -> subprocess.CompletedProcess[str]:
+def load_settings(code: str = "EMAIL_FILE_PATH", **env: str) -> subprocess.CompletedProcess[str]:
     """Importa ``core.settings`` com o ambiente dado (o ``.env`` não o sobrescreve)."""
     base = {
         "DJANGO_SECRET_KEY": "teste-sem-valor",
         "DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db",
     }
     return subprocess.run(
-        [sys.executable, "-c", "import core.settings as s; print(s.EMAIL_FILE_PATH)"],
+        [
+            sys.executable,
+            "-c",
+            "import os, core.settings as s; print(getattr(s, os.environ['SHOW']))",
+        ],
         cwd=settings.BASE_DIR,
-        env={**os.environ, **base, **env},
+        env={**os.environ, **base, **env, "SHOW": code},
         capture_output=True,
         text=True,
         check=False,
@@ -38,3 +42,24 @@ class DevelopmentMailTests(SimpleTestCase):
         result = load_settings(DEBUG="False", EMAIL_BACKEND=FILE_BACKEND)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("só para desenvolvimento", result.stderr)
+
+
+class GoogleSimulatorGateTests(SimpleTestCase):
+    """O Google simulado é só para testes: fora de DEBUG o processo não sobe."""
+
+    def test_it_is_off_by_default(self) -> None:
+        result = load_settings(
+            DEBUG="True", GOOGLE_OAUTH_SIMULATED="", code="GOOGLE_OAUTH_SIMULATED"
+        )
+        self.assertEqual(result.stdout.strip(), "False", result.stderr)
+
+    def test_it_is_accepted_with_debug(self) -> None:
+        result = load_settings(
+            DEBUG="True", GOOGLE_OAUTH_SIMULATED="true", code="GOOGLE_OAUTH_SIMULATED"
+        )
+        self.assertEqual(result.stdout.strip(), "True", result.stderr)
+
+    def test_the_process_does_not_start_without_debug(self) -> None:
+        result = load_settings(DEBUG="False", GOOGLE_OAUTH_SIMULATED="true")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("GOOGLE_OAUTH_SIMULATED", result.stderr)

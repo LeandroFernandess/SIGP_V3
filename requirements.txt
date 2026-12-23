@@ -4,6 +4,8 @@ djangorestframework==3.18.3
 drf-spectacular==0.30.0
 psycopg[binary]==3.3.10
 django-allauth==65.23.1
+# O provedor Google do allauth importa requests, que ele não declara sem extras.
+requests==2.34.2
 cryptography==51.0.1
 Pillow==13.0.0
 pypdf==7.4.0

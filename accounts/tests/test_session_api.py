@@ -28,7 +28,14 @@ class SessionEndpointTests(AuthApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
-            {"user": None, "consent_required": False, "build_version": "abc123"},
+            {
+                "user": None,
+                "consent_required": False,
+                "has_password": False,
+                "reauth_recent": False,
+                "show_code": False,
+                "build_version": "abc123",
+            },
         )
         self.assertIn("csrftoken", response.cookies)
         self.assertIn("no-store", response["Cache-Control"])
