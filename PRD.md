@@ -404,12 +404,12 @@ Cada RF tem ID estável. Os critérios de aceite estão na seção 17, e as spri
 4. **Limite de tentativas:** após 5 falhas para o mesmo código ou o mesmo IP em 15 minutos, novas tentativas ficam bloqueadas por 15 minutos `[A VALIDAR valores]`. O contador fica no cache do banco (`DatabaseCache`, nativo), para funcionar com várias réplicas.
 5. **Google (D-04, decidida):** feito com `django-allauth` no **modo headless** (`allauth.headless`, cliente `browser`, `HEADLESS_ONLY = True`), só com o provedor Google. O SIGP **não pede senha** para quem cria a conta ou entra pelo Google: a verificação de identidade (senha do Google, verificação em duas etapas, SMS, chave de acesso) acontece inteira do lado do Google, e o SIGP não implementa SMS nem código próprio. O botão "Continuar com Google" envia um formulário comum (não XHR) para `POST /_allauth/browser/v1/auth/provider/redirect` com `process=login`. O Google devolve para o callback do backend, que redireciona para a tela de retorno da SPA, e a SPA consulta a sessão. O primeiro login com Google cria a conta: nome e e-mail verificado vêm do Google, a senha local fica inutilizável (`set_unusable_password()`), o código é gerado e mostrado ao usuário, e ele vai para o aceite da política e o onboarding.
    - **5a. Definir senha (conta criada pelo Google):** se quiser entrar também pelo usuário (código SIGP), a pessoa define uma senha em Configurações → Segurança → "Definir senha" (`SetPasswordForm` nativo, com os mesmos validadores). Essa ação exige confirmação recente de identidade no Google (seção 15.2), para que uma sessão esquecida aberta não permita criar uma senha. Depois disso, os dois caminhos funcionam. Enquanto a senha não for definida, o login por código dessa conta sempre falha com a mesma mensagem genérica.
-   - **5b. Vincular o Google (D-05, decidida):** quem criou a conta com usuário e senha pode vincular o Google em Configurações → Segurança (`process=connect`). Também pode desvincular, desde que tenha senha definida; o próprio allauth recusa o desvínculo que deixaria a conta sem forma de entrar.
+   - **5b. Vincular o Google (D-05, decidida):** quem criou a conta com usuário e senha pode vincular o Google em Configurações → Segurança (`process=connect`). Também pode desvincular, desde que tenha senha definida; o próprio allauth recusa o desvínculo que deixaria a conta sem forma de entrar. Vincular e desvincular exigem confirmação recente com a senha atual (RF01.10): uma sessão esquecida aberta não basta para ligar outro Google à conta.
 6. **Conflito de e-mail:** se o e-mail do Google já pertence a uma conta local, o sistema **não** vincula nem entra automaticamente (`SOCIALACCOUNT_EMAIL_AUTHENTICATION = False`). A tela mostra "Já existe uma conta com este e-mail. Entre com seu usuário e senha e vincule o Google em Configurações → Segurança." Isso evita que alguém tome uma conta cadastrando antes o e-mail da vítima.
 7. **Recuperação de senha:** formulário nativo (`PasswordResetForm`) pela API. A tela aceita código ou e-mail e sempre mostra a mesma resposta, exista a conta ou não. O e-mail traz um link para a tela da SPA `/redefinir-senha/<uid>/<token>/`, que envia a nova senha para a API (`SetPasswordForm` + `default_token_generator`). Contas sem senha definida não recebem link (comportamento padrão do `PasswordResetForm`), e a tela explica que quem criou a conta pelo Google deve entrar pelo Google e, se quiser, definir uma senha em Configurações.
 8. **Logout:** `POST /api/v1/auth/logout/` com CSRF. Encerra a sessão em todas as guias.
 9. **Sessão única (D-12, decidida):** a pessoa faz login **uma vez** e a sessão vale para todas as telas, guias internas (RF18) e abas do navegador, até sair ou a sessão expirar. Nenhuma tela pede login de novo. Cada chamada à API confere a sessão em silêncio: com sessão válida, a resposta vem direto; sem sessão, a API responde 401 e a SPA leva ao login e depois volta à tela onde a pessoa estava. Os dados de cada tela vêm do usuário da sessão, identificado pelo código SIGP na interface e pela FK `owner` no banco (§11.1).
-10. **Confirmação só em ações sensíveis:** fora do login, o sistema só volta a pedir a identidade em três ações: revelar ou copiar uma senha do cofre (RF13), definir senha numa conta criada pelo Google (RF01.5a) e excluir a conta ou exportar o cofre (RF17). Navegar, abrir guias, listar, criar e editar registros nunca pedem confirmação.
+10. **Confirmação só em ações sensíveis:** fora do login, o sistema só volta a pedir a identidade em cinco ações: revelar ou copiar uma senha do cofre (RF13), definir senha numa conta criada pelo Google (RF01.5a), excluir a conta ou exportar o cofre (RF17), vincular o Google e desvincular o Google (RF01.5b). Nas contas com senha, a confirmação é a senha atual; nas contas criadas pelo Google que ainda não têm senha, é a confirmação no Google (§15.2). Navegar, abrir guias, listar, criar e editar registros nunca pedem confirmação.
 
 ### RF02 — Código sequencial do usuário
 
@@ -1516,7 +1516,7 @@ Esta seção trata os seis pontos críticos do prompt refinado e os riscos próp
 
 - **Tensão com "autenticação nativa", resolvida (D-04):** o Django não tem OAuth nativo. Login local, cadastro, troca, definição e recuperação de senha usam o `django.contrib.auth` nativo dentro da API. O `django-allauth` entra **só** para o Google, no modo headless (`allauth`, `allauth.account`, `allauth.socialaccount`, `allauth.socialaccount.providers.google`, `allauth.headless`; `HEADLESS_ONLY = True`, que desliga as telas do allauth).
 - **Configuração:** escopos `profile` e `email`, `access_type=online` (sem refresh token), PKCE ligado (`OAUTH_PKCE_ENABLED`), `EMAIL_AUTHENTICATION=False` (fato da documentação do allauth: com `True`, o login social entra numa conta local que tenha o mesmo e-mail, o que permite tomada de conta). As credenciais vêm de variável de ambiente, não do model `SocialApp`; misturar os dois gera `MultipleObjectsReturned`, segundo a documentação.
-- **Fluxo (documentação do allauth headless):** a SPA envia um formulário comum (não XHR) para `/_allauth/browser/v1/auth/provider/redirect` com `provider=google`, `callback_url=/retorno-google` e `process=login` (entrar) ou `connect` (vincular). O Google devolve para o callback do backend, que redireciona para a SPA, e a SPA consulta a sessão. Desvincular usa `DELETE /_allauth/browser/v1/account/providers`, que o allauth recusa quando a conta ficaria sem forma de entrar.
+- **Fluxo (documentação do allauth headless):** a SPA envia um formulário comum (não XHR) para `/_allauth/browser/v1/auth/provider/redirect` com `provider=google`, `callback_url=/retorno-google` e `process=login` (entrar) ou `connect` (vincular). O Google devolve para o callback do backend, que redireciona para a SPA, e a SPA consulta a sessão. Desvincular usa `DELETE /_allauth/browser/v1/account/providers`, que o allauth recusa quando a conta ficaria sem forma de entrar. Vincular e desvincular exigem `reauth_at` recente (RF01.5b): o adapter recusa o vínculo sem ele (`?erro=confirmacao_necessaria`) e o `ReauthGuardMiddleware` recusa o desvínculo (403 `reauth_required`, no envelope do allauth).
 - **Adapter customizado** (`accounts/adapters.py`): cria a conta com código SIGP e nome, sem senha; recusa e-mail não verificado e e-mail já usado; com sessão aberta, só confirma identidade ou vincula. O aceite e o onboarding são conduzidos pela SPA a partir de `session/`.
 - **Confirmação de identidade no Google** (para definir senha e, em contas sem senha, revelar senha do cofre ou excluir a conta): a SPA refaz o fluxo do provedor com `process=login` estando logada. O retorno só vale se for a mesma conta Google vinculada à sessão, e grava `reauth_at`, válido por 5 minutos. O SIGP pede `prompt=login` e `auth_time`, mas **o Google não garante que a senha seja pedida de novo**: com a sessão do Google aberta no navegador, a confirmação passa sem digitar nada. Detalhes nas decisões da Sprint 3.
 
@@ -1826,9 +1826,11 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 | CA-01.12 | uma conta criada pelo Google sem senha definida | alguém tenta login com o código dela e qualquer senha | falha com a mesma mensagem genérica | API |
 | CA-01.13 | uma conta criada pelo Google | tenta definir senha sem confirmação recente no Google | a API recusa (403) e a tela pede a confirmação | API + Vitest |
 | CA-01.14 | uma conta criada pelo Google com confirmação recente | define uma senha válida | passa a entrar com código + senha e continua entrando pelo Google | API |
-| CA-01.15 | uma conta local logada | vincula o Google (`process=connect`, provedor simulado) | o vínculo aparece em Segurança e o login pelo Google entra nessa conta | API + E2E com provedor simulado |
+| CA-01.15 | uma conta local logada, com a senha atual confirmada há pouco | vincula o Google (`process=connect`, provedor simulado) | o vínculo aparece em Segurança e o login pelo Google entra nessa conta | API + E2E com provedor simulado |
 | CA-01.16 | uma conta criada pelo Google sem senha | tenta desvincular o Google | a ação é recusada | API |
 | CA-01.17 | um usuário logado | abre três guias e duas abas do navegador | nenhuma tela pede login de novo | E2E |
+| CA-01.18 | uma conta com senha logada, sem confirmação recente | tenta vincular o Google | a API recusa e nenhum vínculo é criado | API + Vitest + E2E |
+| CA-01.19 | uma conta com senha e Google vinculado, sem confirmação recente | tenta desvincular o Google | a API recusa (403) e o vínculo continua | API + Vitest + E2E |
 
 ### RF02 — Código sequencial
 
@@ -2447,7 +2449,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 
 - **E-mail não verificado pelo Google:** recusado (`?erro=email_nao_verificado`).
 - **Nome:** `name`; senão nome e sobrenome; senão o trecho antes do `@`.
-- **Vínculo com e-mail diferente:** permitido, pois o vínculo é pela conta logada. Vincular e desvincular não pedem confirmação (a RF01.10 não os lista).
+- **Vínculo com e-mail diferente:** permitido, pois o vínculo é pela conta logada. Vincular e desvincular passaram a exigir a senha atual confirmada há pouco no ajuste pós-entrega (abaixo).
 - **Aviso do código:** a sessão guarda que a conta acabou de ser criada (`show_code`); `POST /api/v1/auth/code/seen/` encerra o aviso.
 - **Rotas e campos novos:** `consent/`, `code/seen/` e `password/set/`; `has_password`, `reauth_recent` e `show_code` em `session/`; telas `/aceite`, `/seu-codigo` e `/configuracoes/seguranca`.
 
@@ -2471,17 +2473,24 @@ Revisão somente leitura sobre `git diff 90a63f6..HEAD`, no mesmo escopo do `lf-
 Registrados, sem correção:
 
 - Dois `connect` concorrentes na mesma sessão podem deixar dois vínculos Google (checa e depois grava; não reproduzido). Pendência para a Sprint 4 ou 5.
-- O `reauth_at` da confirmação pelo Google continua valendo por até 5 minutos depois de definida a senha. Quem exigir confirmação na Sprint 10 deve pedir a senha quando a conta tiver senha.
+- O `reauth_at` da confirmação pelo Google continua valendo por até 5 minutos depois de definida a senha. Quem exigir confirmação na Sprint 10 deve pedir a senha quando a conta tiver senha. *(Corrigido no ajuste pós-entrega: definir a senha apaga a confirmação.)*
 - A assinatura do `id_token` não é conferida. Ele só fornece o `auth_time` (o perfil vem do `userinfo`); não foi encontrada exploração prática.
 - O `auth_time` só vem do Google real com o app publicado e verificado e *Session age claims* ligado.
 - Um `EmailAddress` gravado com maiúsculas não seria encontrado na checagem de e-mail em uso; os fluxos atuais não chegam a esse estado.
 
 O revisor não executou o E2E nem o Google real. Depois das correções: 230 testes Django (97%), 347 Vitest e 57 no Playwright + axe (19 por largura, no host com o Google simulado), com `ruff`, `mypy`, `check`, `check --deploy`, drift do contrato, ESLint, Prettier, `tsc`, build, `design:check`, `check_svg_only` e `npm audit --omit=dev` limpos.
 
+*Ajuste pós-entrega (decisão do autor, 2026-12-23)*
+
+- **Vincular e desvincular o Google exigem a senha atual confirmada há pouco** (RF01.5b, RF01.10): fecha o risco de a sessão esquecida aberta servir para ligar outro Google à conta.
+- **Backend:** `accounts/adapters.py::_authorize_connect` recusa o `process=connect` sem `reauth_at` recente (`?erro=confirmacao_necessaria`), depois de já recusar o segundo vínculo; contas sem senha não passam por essa checagem (não têm o que confirmar, e o allauth recusa o desvínculo que sobraria único). O novo `accounts.middleware.ReauthGuardMiddleware` (depois do `AuthenticationMiddleware`) recusa `DELETE /_allauth/browser/v1/account/providers` sem `reauth_at` recente com 403 `reauth_required` no envelope do allauth. `services.clear_reauth` apaga a confirmação do Google ao definir a primeira senha: depois disso, só a senha confirma.
+- **Frontend:** `features/auth/ReauthModal.tsx` (senha atual → `POST /api/v1/auth/reauth/` → renova a sessão); em Configurações → Segurança, "Vincular Google" e "Desvincular Google" pedem a senha quando a conta tem senha e a confirmação não está recente; o desvínculo segue depois para a confirmação final. Nova mensagem para `confirmacao_necessaria` e para a recusa `reauth_required`.
+- **Testes e verificação:** 237 testes Django (97% de cobertura; 7 novos em `test_google_connect.py::ConnectReauthTests`, `test_password_set_api.py` e `test_google_surface.py`), 354 no Vitest (7 novos), 57 no Playwright + axe (19 por largura; J3c passa pela senha antes de vincular e de desvincular), `ruff`, `ruff format`, `mypy`, ESLint, Prettier, `tsc`, build, `design:check`, `check_svg_only` e drift do contrato limpos. CI do push (commit d7e79a2): run 51466988192 (2026-12-23, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51466988192).
+
 *Riscos e pendências*
 
 - **Confirmação pelo Google não é reautenticação** (ver acima). Vale para definir senha agora e para o cofre e a exclusão de conta depois, nas contas sem senha. Saídas possíveis, a decidir pelo autor: publicar e verificar o app com *Session age claims*; exigir um segundo passo (link por e-mail ou o 2FA da Sprint 10B); ou aceitar o risco.
-- **Sessão esquecida em conta com senha sem Google vinculado:** quem a encontrar vincula o próprio Google e passa a entrar na conta. Exigir a senha antes de vincular fecharia isso, mas acrescenta uma confirmação que a RF01.10 não prevê.
+- **Sessão esquecida (fechado no ajuste pós-entrega):** vincular e desvincular o Google passam a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10).
 - **Fluxo real não percorrido:** falta entrar com uma conta Google verdadeira em `localhost`, inclusive a tela de consentimento, a conta de teste e a confirmação.
 - **Aceite sem guarda global:** até a Sprint 11, uma conta nova pode digitar outra rota e usar o app sem aceitar; o `/retorno-google` volta a pedir a cada login pelo Google.
 - **E-mail duplicado em `EmailAddress`:** o allauth guarda o e-mail também nessa tabela. A troca de e-mail da Sprint 4 (RF05) precisa atualizá-la.
@@ -2937,7 +2946,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 | D-02 | Seção IA na V1 | **Revista em 2026-12-16:** a seção IA entra na V1 com chat e histórico, assistente em todas as seções e melhorias pelo `SIGP01` | RF16, RF19, RF20 |
 | D-03 | Identificador do login local | Usuário (código SIGP) + senha. Conta Google não pede senha (a verificação é do Google) e pode definir uma senha depois | RF01.3, RF01.5a |
 | D-04 | Biblioteca do login Google | `django-allauth`, no modo headless (SPA) | RF01.5, §15.2 |
-| D-05 | Vincular o Google a uma conta local | Permitido, com desvínculo só para quem tem senha | RF01.5b |
+| D-05 | Vincular o Google a uma conta local | Permitido, com desvínculo só para quem tem senha; vincular e desvincular pedem a senha atual confirmada há pouco (decisão do autor em 2026-12-23) | RF01.5b, RF01.10 |
 | D-06 | Formato depois do `SIGP99` | A contagem continua (`SIGP100`…) | RF02.1 |
 | D-07 | Superusuário e código | Conta do autor, `SIGP01`, criada antes de qualquer outro usuário | RF02.7, §16.6 |
 | D-08 | HTTPS e o Caddy | A: certificado de origem do Cloudflare no Traefik, só conexões do Cloudflare (AOP), Caddy desligado | §16.4 |
@@ -2980,7 +2989,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1, 2 e 3 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas quatro. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1, 2 e 3 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas quatro. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
