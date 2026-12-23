@@ -35,6 +35,9 @@ describe("cores só em tokens.css (PRD §12.3)", () => {
     ['<path fill="white"/>', 'fill="white"'],
     ['<path stroke="red"/>', 'stroke="red"'],
     ["color: white;", "color: white"],
+    ["border: 1px solid white;", "border: 1px solid white"],
+    ["color: WHITE;", "color: WHITE"],
+    ["background: RGB(17 14 12 / 0.5)", "RGB("],
   ])("detecta %s", (source, found) => {
     expect(findLiteralColors(source)).toContain(found);
   });

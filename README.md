@@ -229,9 +229,9 @@ arquivo.
 removidos. Raios, sombras, fontes, curvas e durações vêm do EngendrarSystem; use as durações como
 `duration-(--duration-hover)`.
 
-Cor literal fora de `tokens.css` falha no ESLint e no Vitest. Outros testes calculam o contraste
-dos pares e comparam os valores com as tabelas da PRD. O ajuste de cor é feito na PRD e no
-`tokens.css`, juntos.
+Cor literal fora de `tokens.css` falha no ESLint (TS/TSX) e no Vitest (CSS, TS/TSX e SVG).
+Outros testes calculam o contraste dos pares e comparam os valores com as tabelas da PRD. O
+ajuste de cor é feito na PRD e no `tokens.css`, juntos.
 
 As cores de estado (`danger`, `success`, `warning`) vão sempre com ícone e texto, sobre `bg` ou
 `surface`: o alerta não atinge 4,5:1 sobre `surface-soft`.
