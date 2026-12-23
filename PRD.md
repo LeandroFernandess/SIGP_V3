@@ -1216,7 +1216,7 @@ Contraste calculado pela fórmula WCAG 2.1 em 2026-12-16. Texto exige ≥ 4,5:1 
 | `--color-surface` | 04 Carvão aquecido | `#1F1B1A` | Cartões, modais | — |
 | `--color-surface-soft` | 02 Preto carbonizado | `#181412` | Sidebar, barra de guias, hover | — |
 | `--color-border` | 07 Cinza carvão | `#312D2A` | Divisores decorativos | 1,41:1 (decorativo) |
-| `--color-border-strong` | 15 Cinza fumaça | `#69625C` | Borda de input, checkbox | 3,21:1 |
+| `--color-border-strong` | 20 Cinza taupe | `#877D74` | Borda de input, checkbox | 4,24:1 (surface) · 4,78:1 (fundo) |
 | `--color-fg` | 32 Marfim luminoso | `#FDF7DA` | Texto principal e ícones | 17,85:1 (fundo) · 15,85:1 (surface) |
 | `--color-fg-soft` | 28 Bege claro | `#C8B9A6` | Texto secundário | 10,02:1 |
 | `--color-muted` | 23 Cinza quente | `#958B81` | Legendas, placeholders, ícones secundários | 5,76:1 (fundo) · 5,11:1 (surface) |

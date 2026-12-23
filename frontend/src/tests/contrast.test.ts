@@ -45,8 +45,8 @@ const COMMON: Pair[] = [
 
 const PAIRS: Record<keyof ThemeTokens, Pair[]> = {
   light: [...COMMON, ["border-strong", "surface-soft", UI]],
-  // No escuro, campos usam fundo `bg`: a borda não é avaliada sobre `surface`.
-  dark: COMMON,
+  // No escuro, campos também aparecem dentro de cartões e modais (surface e surface-soft).
+  dark: [...COMMON, ["border-strong", "surface", UI], ["border-strong", "surface-soft", UI]],
 };
 
 describe.each(["light", "dark"] as const)("contraste do tema %s", (theme) => {
