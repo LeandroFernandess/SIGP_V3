@@ -1,30 +1,18 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { expectAccessible, expectNoOverflow } from "./axe";
+import { expectAccessible } from "./axe";
 import {
+  checkScreen,
   createAccount,
   fillLogin,
   fillSignup,
   PASSWORD,
   resetLinkFor,
+  signOut,
   uniqueEmail,
 } from "./support";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
-
-/** Título da tela, sem violações graves e sem rolagem horizontal. */
-async function checkScreen(page: Page, heading: string | RegExp) {
-  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-  await expectNoOverflow(page);
-  await expectAccessible(page);
-}
-
-async function signOut(page: Page) {
-  if ((page.viewportSize()?.width ?? 0) < 1024) {
-    await page.getByRole("button", { name: "Abrir menu" }).click();
-  }
-  await page.getByRole("button", { name: "Sair" }).click();
-}
 
 test("J1: cadastro, tela do código e onboarding", async ({ page }) => {
   await page.goto("/entrar");

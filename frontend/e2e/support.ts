@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, type Page } from "@playwright/test";
 
+import { expectAccessible, expectNoOverflow } from "./axe";
+
 /** Senha das contas descartáveis dos testes. */
 export const PASSWORD = "Senha-forte-de-E2E-2026"; // gitleaks:allow - senha fictícia de teste
 
@@ -38,6 +40,20 @@ export async function createAccount(page: Page): Promise<Account> {
   expect(response.status(), await response.text()).toBe(201);
   const body = (await response.json()) as { user: { code: string } };
   return { code: body.user.code, email };
+}
+
+/** Título da tela, sem violações graves e sem rolagem horizontal. */
+export async function checkScreen(page: Page, heading: string | RegExp): Promise<void> {
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  await expectNoOverflow(page);
+  await expectAccessible(page);
+}
+
+export async function signOut(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await page.getByRole("button", { name: "Abrir menu" }).click();
+  }
+  await page.getByRole("button", { name: "Sair" }).click();
 }
 
 export async function fillLogin(page: Page, code: string, password = PASSWORD): Promise<void> {
