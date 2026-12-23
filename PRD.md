@@ -305,7 +305,7 @@ O SIGP tem **um único perfil funcional: o titular da conta**. Não há papéis,
 | Skills `lf-design`, `lf-security-review`, `lf-qa-security`, `lf-code-review` | Disponíveis, mas servem para revisar interface e código, que ainda não existem. | Entram como tarefa obrigatória nas sprints (Definition of Done, seção 18.1). Nesta fase usei `lf-project-planning` (matriz de cobertura, separação entre fato e proposta, validação mecânica), `lf-design` (paleta padrão do LF) e `writing-for-agents` (prompt refinado). |
 | Custos de infraestrutura | Não há cotação nem fatura no material analisado. | Itens de custo listados com valor `[A VALIDAR]` (seção 16.9). Nenhum valor foi inventado. |
 | Wheels do Python 3.15 | `psycopg[binary]`, `cryptography` e `Pillow` declaram suporte, mas não conferi se há wheel pronta para `cp315` em Linux. | Validar com `pip install` dentro da imagem na Sprint 0 `[A VALIDAR]`. |
-| Detalhes do allauth headless | Confirmei na documentação: endpoints do navegador, fluxo de redirecionamento ao provedor (`process` = `login` ou `connect`), desvínculo bloqueado quando a conta ficaria sem forma de entrar, `HEADLESS_ONLY` e `HEADLESS_FRONTEND_URLS`. **Não confirmei** como fazer a reautenticação no Google pelo modo headless. | Mecanismo próprio de reautenticação proposto na seção 15.2 e validado na Sprint 3 `[A VALIDAR]`. |
+| Detalhes do allauth headless | Confirmei na documentação: endpoints do navegador, fluxo de redirecionamento ao provedor (`process` = `login` ou `connect`), desvínculo bloqueado quando a conta ficaria sem forma de entrar, `HEADLESS_ONLY` e `HEADLESS_FRONTEND_URLS`. Na Sprint 3 (2026-12-23) confirmei que **o Google não oferece reautenticação forçada**: `prompt=login` não está entre os valores documentados e `auth_time` só chega a apps publicados e verificados. | Mecanismo implementado na seção 15.2, com essa limitação registrada como risco nas decisões da Sprint 3. |
 | `drf-spectacular` com Django 6.1 | O PyPI declara suporte até Django 6.0. | Validar na Sprint 0. Se falhar, o DRF continua (D-25 decidida) e só a ferramenta que gera o OpenAPI é trocada, com registro em "Decisões da execução" `[A VALIDAR]`. |
 | Imagens HEIC (fotos de iPhone) | O Pillow lê JPEG, PNG, WebP, GIF e AVIF sozinho (documentação do Pillow). HEIC/HEIF não está na lista e exige o plugin `pillow-heif` (1.9.0 no PyPI, licença BSD-3). Não confirmei se o iPhone já converte para JPEG no upload pelo navegador. | HEIC fica como proposta na D-14, com o plugin registrado como dependência nova na Sprint 5 `[A VALIDAR]`. |
 | Macros em planilhas XLS | O formato antigo do Excel (`.xls`) pode conter macros, e detectá-las exige biblioteca nova. | O `.xls` é aceito, servido só como download para o próprio dono (seção 15.4). Risco registrado (R21). |
@@ -931,10 +931,10 @@ Nomes que evitam conflito: `todos` (e não `tasks`, para não confundir com `dja
 | Tipo | Rota | Observação |
 |---|---|---|
 | SPA pública | `/entrar`, `/cadastro`, `/recuperar-senha`, `/redefinir-senha/:uid/:token`, `/retorno-google`, `/privacidade` | — |
-| SPA privada | `/` (Início), `/boas-vindas/secoes`, `/tarefas`, `/compras`, `/renda`, `/exames`, `/documentos`, `/links`, `/senhas`, `/desejos`, `/lembretes`, `/estudos`, `/estudos/:id/ler`, `/ia`, `/ia/:conversa`, `/ia/melhorias` (só `SIGP01`), `/configuracoes/*` | Abertas dentro das guias |
+| SPA privada | `/` (Início), `/boas-vindas/secoes`, `/tarefas`, `/compras`, `/renda`, `/exames`, `/documentos`, `/links`, `/senhas`, `/desejos`, `/lembretes`, `/estudos`, `/estudos/:id/ler`, `/ia`, `/ia/:conversa`, `/ia/melhorias` (só `SIGP01`), `/configuracoes/*`, `/aceite`, `/seu-codigo` | Abertas dentro das guias, menos `/aceite` e `/seu-codigo`, que são passos anteriores ao app |
 | API | `/api/v1/auth/*`, `/api/v1/me/*`, `/api/v1/sections/*`, `/api/v1/dashboard/`, `/api/v1/<secao>/*` (inclui `studies` e `ai`) | DRF, sessão + CSRF |
 | API do agente do autor | `/api/v1/admin/metrics/` | Só leitura, `SIGP_METRICS_TOKEN` (RF23.6) |
-| allauth | `/_allauth/browser/v1/*` (headless) e `/accounts/google/login/callback/` (callback do provedor) | `HEADLESS_ONLY = True` |
+| allauth | `/_allauth/browser/v1/auth/provider/redirect`, `/_allauth/browser/v1/account/providers` e `/accounts/google/login/callback/` (callback do provedor) | `HEADLESS_ONLY = True`; o resto de `/_allauth/` e `/accounts/` responde 404 |
 | Técnicas | `/health/`, `ADMIN_URL` (≠ `/admin/` em produção), `/api/v1/schema/` (só em dev) | — |
 
 ## 10. Modelo de dados
@@ -1440,7 +1440,7 @@ O caminho do volume no `postgres:18` mudou em relação às versões anteriores 
 
 ### 14.4 Login com Google em desenvolvimento
 
-Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redirecionamento autorizada é o **callback do backend**, acessado pela origem do Vite: `http://localhost:5173/accounts/google/login/callback/` (URI aceita pelo Google em 2026-12-23; o proxy do Vite já repassa `/accounts/` ao Django). Copiar o client ID e o secret para o `.env`. `HEADLESS_FRONTEND_URLS` aponta para as telas da SPA (`/redefinir-senha/{key}`, `/retorno-google`). O e-mail em desenvolvimento usa `console.EmailBackend`.
+Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redirecionamento autorizada é o **callback do backend**, acessado pela origem do Vite: `http://localhost:5173/accounts/google/login/callback/` (URI aceita pelo Google em 2026-12-23; o proxy do Vite já repassa `/accounts/` ao Django). Copiar o client ID e o secret para o `.env`. `HEADLESS_FRONTEND_URLS` aponta para as telas da SPA (erro do login social em `/retorno-google`; as demais chaves, que o SIGP não usa, para `/cadastro`, `/recuperar-senha` e `/entrar`). Para testes e E2E há um Google simulado (`GOOGLE_OAUTH_SIMULATED`), descrito no README. O e-mail em desenvolvimento usa `console.EmailBackend`.
 
 ### 14.5 Variáveis de ambiente
 
@@ -1456,6 +1456,7 @@ Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redi
 | `POSTGRES_PASSWORD` | Senha do banco | `<POSTGRES_PASSWORD>` | Sim | env / secret (`POSTGRES_PASSWORD_FILE`) |
 | `GOOGLE_OAUTH_CLIENT_ID` | Client ID do Google | `<GOOGLE_OAUTH_CLIENT_ID>` | Sim | env |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Secret do Google | `<GOOGLE_OAUTH_CLIENT_SECRET>` | Sim | env / secret |
+| `GOOGLE_OAUTH_SIMULATED` | Google de mentira, só para testes e E2E; o Django não sobe com ele se `DEBUG=False` | `false` | Não | só dev e CI |
 | `FRONTEND_BASE_URL` | Origem da SPA, usada nos links de e-mail e no `HEADLESS_FRONTEND_URLS` | `http://localhost:5173` / `https://<DOMAIN>` | Sim | env |
 | `VAULT_ENCRYPTION_KEYS` | Chaves Fernet do cofre separadas por vírgula; a primeira é a ativa | `<FERNET_KEY_ATIVA>,<FERNET_KEY_ANTIGA>` | Sim | env / secret |
 | `EMAIL_BACKEND` | Backend de e-mail | `django.core.mail.backends.console.EmailBackend` | Sim | env |
@@ -1516,8 +1517,8 @@ Esta seção trata os seis pontos críticos do prompt refinado e os riscos próp
 - **Tensão com "autenticação nativa", resolvida (D-04):** o Django não tem OAuth nativo. Login local, cadastro, troca, definição e recuperação de senha usam o `django.contrib.auth` nativo dentro da API. O `django-allauth` entra **só** para o Google, no modo headless (`allauth`, `allauth.account`, `allauth.socialaccount`, `allauth.socialaccount.providers.google`, `allauth.headless`; `HEADLESS_ONLY = True`, que desliga as telas do allauth).
 - **Configuração:** escopos `profile` e `email`, `access_type=online` (sem refresh token), PKCE ligado (`OAUTH_PKCE_ENABLED`), `EMAIL_AUTHENTICATION=False` (fato da documentação do allauth: com `True`, o login social entra numa conta local que tenha o mesmo e-mail, o que permite tomada de conta). As credenciais vêm de variável de ambiente, não do model `SocialApp`; misturar os dois gera `MultipleObjectsReturned`, segundo a documentação.
 - **Fluxo (documentação do allauth headless):** a SPA envia um formulário comum (não XHR) para `/_allauth/browser/v1/auth/provider/redirect` com `provider=google`, `callback_url=/retorno-google` e `process=login` (entrar) ou `connect` (vincular). O Google devolve para o callback do backend, que redireciona para a SPA, e a SPA consulta a sessão. Desvincular usa `DELETE /_allauth/browser/v1/account/providers`, que o allauth recusa quando a conta ficaria sem forma de entrar.
-- **Adapter customizado** (`accounts/adapters.py`): gera o código SIGP, grava o nome, marca `consent_required` até o aceite e manda para o onboarding.
-- **Confirmação de identidade no Google** (para definir senha e, em contas sem senha, revelar senha do cofre ou excluir a conta): proposta de refazer o fluxo do provedor com `process=login` estando logado e, no retorno, o adapter conferir que a conta Google é a mesma da sessão e gravar `reauth_at` na sessão. O mecanismo exato no modo headless (inclusive forçar o Google a pedir a senha de novo com `prompt=login`) é validado na Sprint 3 `[A VALIDAR]`.
+- **Adapter customizado** (`accounts/adapters.py`): cria a conta com código SIGP e nome, sem senha; recusa e-mail não verificado e e-mail já usado; com sessão aberta, só confirma identidade ou vincula. O aceite e o onboarding são conduzidos pela SPA a partir de `session/`.
+- **Confirmação de identidade no Google** (para definir senha e, em contas sem senha, revelar senha do cofre ou excluir a conta): a SPA refaz o fluxo do provedor com `process=login` estando logada. O retorno só vale se for a mesma conta Google vinculada à sessão, e grava `reauth_at`, válido por 5 minutos. O SIGP pede `prompt=login` e `auth_time`, mas **o Google não garante que a senha seja pedida de novo**: com a sessão do Google aberta no navegador, a confirmação passa sem digitar nada. Detalhes nas decisões da Sprint 3.
 
 ### 15.3 Cofre de senhas (ponto crítico 1)
 
@@ -2389,18 +2390,84 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 **Requisitos:** RF01 (Google, 5a, 5b), RF02 (código para contas Google), RF17 (aceite no primeiro login Google).
 **Bloqueios:** nenhum (D-04 e D-05 decididas).
 
-- [ ] Instalar `django-allauth` com `allauth.headless` (`HEADLESS_ONLY = True`), `HEADLESS_FRONTEND_URLS` e só o provedor Google
-- [ ] `SOCIALACCOUNT_PROVIDERS["google"]`: escopos `profile` e `email`, PKCE, `access_type=online`, `EMAIL_AUTHENTICATION=False`, credenciais vindas de env
-- [ ] `accounts/adapters.py`: gerar o código, gravar o nome, marcar `consent_required` e mandar para o onboarding
-- [ ] Tratar o e-mail que já existe em conta local (CA-01.8)
-- [ ] Botão "Continuar com Google" (formulário comum, não XHR) nas telas de login e cadastro, e tela `/retorno-google`
-- [ ] Validar e implementar a confirmação de identidade no Google (§15.2) e registrar o mecanismo em "Decisões da execução"
-- [ ] "Definir senha" para contas sem senha, exigindo confirmação recente (RF01.5a)
-- [ ] "Vincular Google" e "Desvincular Google" em Configurações → Segurança (RF01.5b)
-- [ ] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado
-- [ ] README: como criar o OAuth Client no Google Cloud e as variáveis necessárias
+- [x] Instalar `django-allauth` com `allauth.headless` (`HEADLESS_ONLY = True`), `HEADLESS_FRONTEND_URLS` e só o provedor Google — `core/settings.py`; só o redirecionamento ao provedor, `account/providers` e o callback ficam expostos (`test_google_surface.py`).
+- [x] `SOCIALACCOUNT_PROVIDERS["google"]`: escopos `profile` e `email`, PKCE, `access_type=online`, `EMAIL_AUTHENTICATION=False`, credenciais vindas de env — `test_google_login.py` confere os parâmetros enviados ao Google; o simulador recusa a troca do código sem o verificador PKCE.
+- [x] `accounts/adapters.py`: gerar o código, gravar o nome, marcar `consent_required` e mandar para o onboarding — conta criada pelo mesmo `create_user_with_code` do cadastro; `session/` informa `consent_required` e a SPA leva ao aceite, ao código e ao onboarding.
+- [x] Tratar o e-mail que já existe em conta local (CA-01.8) — sem login nem vínculo, com a mensagem da RF01.6 em `/retorno-google` (API, Vitest e E2E).
+- [x] Botão "Continuar com Google" (formulário comum, não XHR) nas telas de login e cadastro, e tela `/retorno-google` — `google-pages.test.tsx` confere método, destino e campos.
+- [x] Validar e implementar a confirmação de identidade no Google (§15.2) e registrar o mecanismo em "Decisões da execução" — validado na documentação (o Google não força nova autenticação) e implementado; `test_google_reauth.py`.
+- [x] "Definir senha" para contas sem senha, exigindo confirmação recente (RF01.5a) — `POST /api/v1/auth/password/set/`, 403 `reauth_required` sem confirmação (`test_password_set_api.py`, E2E J3b).
+- [x] "Vincular Google" e "Desvincular Google" em Configurações → Segurança (RF01.5b) — `test_google_connect.py`, `security-page.test.tsx`, E2E J3b (recusa) e J3c.
+- [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 222 testes no Django (cobertura 97%), 342 no Vitest (98,31% das instruções e 91,66% dos ramos) e 57 no Playwright + axe (19 por largura).
+- [x] README: como criar o OAuth Client no Google Cloud e as variáveis necessárias — seções "Login com Google" e "Variáveis de ambiente".
 
-**Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`.
+**Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado.** O login com o Google real, a validação visual do autor, o push e o CI estão pendentes.
+
+**Decisões da execução (Sprint 3):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores.
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `pip check` sem conflitos. |
+| Node.js / npm | 26.12.1 / 11.20.0 | Mantidos. O `package-lock.json` não mudou. |
+| PostgreSQL | 18 do sistema, em `127.0.0.1:5432` | Testes em `test_sigp`; E2E do host em `test_sigp_e2e`. |
+| Docker + Compose | 29.10.2 / v5.8.1 | Usados com `sg docker`. Projeto descartável `sigp_e2e_s3` e imagem de teste removidos. A stack principal foi parada e religada uma vez para o E2E do host; ao religar, o `entrypoint` aplicou as migrações do allauth ao banco de desenvolvimento do Compose. |
+| Chromium (Playwright 1.66.0) | instalado | Nenhuma. |
+| pre-commit | 4.7.0 | `run --all-files` sem falhas. |
+
+*Confirmação de identidade no Google (§15.2)*
+
+- **Disparo:** o mesmo formulário do login (`process=login`, `callback_url=/configuracoes/seguranca`), enviado com a sessão aberta. O provider (`accounts/providers.py`) acrescenta `prompt=login` e `claims={"id_token":{"auth_time":{"essential":true}}}` e guarda no estado do OAuth quem abriu o fluxo.
+- **Retorno:** o adapter decide antes de o allauth mexer na sessão. Conta Google diferente, ou desconhecida: `?erro=outra_conta`, e a sessão fica como estava. Fluxo aberto antes do login, ou conta que já tem senha: volta sem confirmar. `auth_time` com mais de 300 s: `?erro=confirmacao_antiga`. Nos demais casos grava `reauth_at` na sessão e volta com `?reauth=ok`. Nunca cria, abre ou troca de conta.
+- **Validade:** 300 s (`REAUTH_TIMEOUT_SECONDS`). É o mesmo marcador de `POST /api/v1/auth/reauth/` (senha). `session/` informa só o booleano `reauth_recent`.
+- **O que o Google garante:** os valores documentados de `prompt` são `none`, `consent` e `select_account`; a [página de segurança](https://developers.google.com/identity/siwg/security-bundle) diz que não há pedido de reautenticação. O `auth_time` exige app publicado, verificado e com *Session age claims* ligado ([referência](https://developers.google.com/identity/openid-connect/reference)). Portanto, **quem tiver o navegador com a sessão do Google aberta confirma sem digitar a senha**.
+- **Sonda no Google (2026-12-23, sem login):** o endpoint de autorização aceitou `prompt=login` com o pedido de `auth_time` e mostrou a tela de login; um valor inventado de `prompt` voltou com `invalid_request`. Não verificado: o que acontece com uma sessão Google já aberta.
+
+*Adaptações*
+
+- **Superfície do allauth:** o pacote headless publica também cadastro, login e redefinição de senha, troca de senha sem confirmação e o login por token. `AllauthSurfaceMiddleware` só deixa passar as três rotas usadas e a do simulador.
+- **Admin:** o backend do allauth permitiria entrar por e-mail (contra a D-03). Foi trocado por `accounts.backends.AllauthBackend`, que não autentica ninguém. `Group`, `EmailAddress` e os models sociais saíram do admin.
+- **Perfil pelo `userinfo`:** a decodificação padrão do `id_token` pede PyJWT, que não está instalado. O perfil vem do `userinfo`; o `id_token` só fornece o `auth_time`, sem conferir a assinatura (vem do Google por TLS na troca do código).
+- **Uma conta Google por usuário** (`?erro=google_ja_vinculado`).
+- **Google simulado:** `GOOGLE_OAUTH_SIMULATED=true`, identidade escolhida pelo cookie `sigp_google_simulado`, sem rede e com o fluxo real do allauth. Recusado com `DEBUG=False`. O `docker-compose.yml` repassa a variável; o CI a liga no passo de testes e no `.env` do E2E.
+- **Ordem no primeiro acesso:** a sessão abre antes do aceite (o diagrama da §13.1 mostra o aceite antes). Depois vêm o aceite, o código e o onboarding.
+- **Ícone do Google:** desenhado no registry, numa cor só, porque a §12.2 não admite cor literal.
+- **`ComingSoonPage`** ficou sem uso e foi removida.
+
+*Verificações*
+
+- Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check`, testes com cobertura, `check --deploy` com `DEBUG=False`, recusa do simulador com `DEBUG=False`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato. A suíte também passou com as variáveis do CI e sem credenciais do Google.
+- Frontend: ESLint, `prettier --check`, `tsc`, Vitest, build (JavaScript inicial de 111,62 kB comprimido), `design:check`, `check_svg_only` e `npm audit --omit=dev` (zero). O `npm audit` completo segue com os 8 achados de desenvolvimento da Sprint 1.
+- E2E: 57/57 no host (`testserver`) e em stack Compose descartável, inclusive com o `.env` do job do CI e credenciais vazias. A última rodada, no Compose, é posterior à correção da confirmação em conta com senha.
+- A imagem de produção (`--target backend`) carrega as rotas com o `requirements.txt` novo.
+
+*Ambiguidades resolvidas*
+
+- **E-mail não verificado pelo Google:** recusado (`?erro=email_nao_verificado`).
+- **Nome:** `name`; senão nome e sobrenome; senão o trecho antes do `@`.
+- **Vínculo com e-mail diferente:** permitido, pois o vínculo é pela conta logada. Vincular e desvincular não pedem confirmação (a RF01.10 não os lista).
+- **Aviso do código:** a sessão guarda que a conta acabou de ser criada (`show_code`); `POST /api/v1/auth/code/seen/` encerra o aviso.
+- **Rotas e campos novos:** `consent/`, `code/seen/` e `password/set/`; `has_password`, `reauth_recent` e `show_code` em `session/`; telas `/aceite`, `/seu-codigo` e `/configuracoes/seguranca`.
+
+*Dependências*
+
+- `requests==2.34.2` em `requirements.txt`: o provedor Google do allauth o importa sem declarar. Ele só existia na `.venv` por causa do `pip-audit`, e a imagem de produção não subiria. A alternativa do próprio allauth é o extra `django-allauth[socialaccount]`, que traz também o PyJWT.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente, **sem revisor independente**. Testes escritos antes do código no backend e nas telas. Corrigido, com teste falhando antes: a confirmação pelo Google valia também para conta com senha. Capturas das telas novas em 375 e 1280 px, sem corte nem sobreposição.
+
+*Riscos e pendências*
+
+- **Confirmação pelo Google não é reautenticação** (ver acima). Vale para definir senha agora e para o cofre e a exclusão de conta depois, nas contas sem senha. Saídas possíveis, a decidir pelo autor: publicar e verificar o app com *Session age claims*; exigir um segundo passo (link por e-mail ou o 2FA da Sprint 10B); ou aceitar o risco.
+- **Sessão esquecida em conta com senha sem Google vinculado:** quem a encontrar vincula o próprio Google e passa a entrar na conta. Exigir a senha antes de vincular fecharia isso, mas acrescenta uma confirmação que a RF01.10 não prevê.
+- **Fluxo real não percorrido:** falta entrar com uma conta Google verdadeira em `localhost`, inclusive a tela de consentimento, a conta de teste e a confirmação.
+- **Aceite sem guarda global:** até a Sprint 11, uma conta nova pode digitar outra rota e usar o app sem aceitar; o `/retorno-google` volta a pedir a cada login pelo Google.
+- **E-mail duplicado em `EmailAddress`:** o allauth guarda o e-mail também nessa tabela. A troca de e-mail da Sprint 4 (RF05) precisa atualizá-la.
+- **Marca do Google:** o botão usa um "G" de uma cor, diferente das diretrizes de marca; a verificação do app no Google pode exigir o logotipo oficial.
+- **Senha definida não troca:** "Trocar senha" é de outra sprint.
+- Verificação em navegador emulado (Chromium). Sem aparelho real, Safari/iOS, Firefox nem leitor de tela; o redirecionamento por formulário com CSRF não foi testado nesses navegadores.
 
 ---
 
@@ -2893,7 +2960,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas três. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as credenciais do Google já estão configuradas para a Sprint 3. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas três. A Sprint 3 está implementada em commits locais, ainda sem push, CI nem revisão independente, e aguarda a validação do autor. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
