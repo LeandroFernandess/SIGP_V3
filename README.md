@@ -180,7 +180,8 @@ pede `prompt=login` e o horário da autenticação (`auth_time`), mas o Google
 e [não oferece reautenticação forçada](https://developers.google.com/identity/siwg/security-bundle).
 **Quem tiver o navegador com a sessão do Google aberta confirma sem digitar a senha.** O
 `auth_time` só vem de app publicado e verificado com *Session age claims* ligado; quando vem com
-mais de 5 minutos, a confirmação é recusada.
+mais de 5 minutos, ou mais de 60 segundos no futuro, a confirmação é recusada. Vincular o Google
+não envia nenhum dos dois pedidos.
 
 ### Google simulado (somente testes e E2E)
 
