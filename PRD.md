@@ -2401,7 +2401,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 - [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 230 testes no Django (cobertura 97%), 347 no Vitest (98,33% das instruções e 92,39% dos ramos) e 57 no Playwright + axe (19 por largura; refeitos depois das correções da revisão independente).
 - [x] README: como criar o OAuth Client no Google Cloud e as variáveis necessárias — seções "Login com Google" e "Variáveis de ambiente".
 
-**Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado.** O login com o Google real, a validação visual do autor, o push e o CI estão pendentes.
+**Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado** e no CI (run 51457999693, 2026-12-23, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51457999693). O login com o Google real e a validação visual do autor estão pendentes.
 
 **Decisões da execução (Sprint 3):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores.
 
@@ -2440,6 +2440,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 - Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check`, testes com cobertura, `check --deploy` com `DEBUG=False`, recusa do simulador com `DEBUG=False`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato. A suíte também passou com as variáveis do CI e sem credenciais do Google.
 - Frontend: ESLint, `prettier --check`, `tsc`, Vitest, build (JavaScript inicial de 111,62 kB comprimido), `design:check`, `check_svg_only` e `npm audit --omit=dev` (zero). O `npm audit` completo segue com os 8 achados de desenvolvimento da Sprint 1.
 - E2E: 57/57 no host (`testserver`) e em stack Compose descartável, inclusive com o `.env` do job do CI e credenciais vazias. A última rodada, no host e com o Google simulado em 2026-12-23, é posterior às correções da revisão independente.
+- CI: run 51457999693 (2026-12-23, 7 jobs verdes, incluindo o E2E contra a stack do Compose e a imagem).
 - A imagem de produção (`--target backend`) carrega as rotas com o `requirements.txt` novo.
 
 *Ambiguidades resolvidas*
@@ -2979,7 +2980,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas três. A Sprint 3 está implementada em commits locais, ainda sem push, CI nem revisão independente, e aguarda a validação do autor. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1, 2 e 3 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas quatro. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
