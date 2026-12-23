@@ -1,0 +1,244 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+
+import { Button } from "../components/Button";
+import { Card } from "../components/Card";
+import { ConfirmModal } from "../components/ConfirmModal";
+import { Input } from "../components/Input";
+import { Spinner } from "../components/Spinner";
+import { fieldError, formError, textValue, useFocusOnError } from "../features/auth/forms";
+import { returnNotice } from "../features/auth/google";
+import { GoogleForm } from "../features/auth/GoogleForm";
+import { useSession, type AccountState } from "../features/auth/sessionContext";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { Icon } from "../icons/Icon";
+import { api, ApiError } from "../lib/api";
+import {
+  listProviderAccounts,
+  unlinkProviderAccount,
+  type ProviderAccount,
+} from "../lib/api/allauth";
+import type { components } from "../lib/api/schema";
+import { LINK_CLASS } from "./auth/AuthLayout";
+
+const PATH = "/configuracoes/seguranca";
+
+const UNLINK_REFUSALS: Record<string, string> = {
+  no_password: "Defina uma senha antes de desvincular o Google.",
+  disconnect_last: "Defina uma senha antes de desvincular o Google.",
+  account_not_found: "Este vínculo não existe mais. Recarregue a página.",
+};
+
+/** Resultado de uma ação. A região fica na tela para o leitor de tela anunciar. */
+function Notice({ tone, message }: { tone: "error" | "success"; message: string | undefined }) {
+  const error = tone === "error";
+  return (
+    <div role={error ? "alert" : "status"}>
+      {message && (
+        <p
+          className={`status-enter mb-3 flex items-start gap-2 ${error ? "text-danger" : "text-fg"}`}
+        >
+          <Icon name={error ? "alert-circle" : "check-circle"} className="mt-0.5" />
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** "Definir senha" para quem entrou pelo Google (RF01.5a). */
+function PasswordCard({ account, code }: { account: AccountState; code: string }) {
+  const { refresh } = useSession();
+  const save = useMutation({
+    mutationFn: (body: components["schemas"]["PasswordSet"]) =>
+      api.post("/api/v1/auth/password/set/", { body }),
+    onSuccess: refresh,
+    onError: (error) => {
+      // A confirmação venceu (ou a senha já existe): a sessão diz o que mostrar.
+      if (error instanceof ApiError && Object.keys(error.fields).length === 0) refresh();
+    },
+  });
+  const form = useFocusOnError(save.error);
+
+  return (
+    <Card title="Senha">
+      <Notice
+        tone="success"
+        message={
+          save.isSuccess
+            ? `Senha definida. Agora você também entra com o código ${code} e a senha.`
+            : undefined
+        }
+      />
+      <Notice tone="error" message={formError(save.error)} />
+      {!save.isSuccess &&
+        (account.hasPassword ? (
+          <p className="text-fg-soft">
+            Esta conta já tem uma senha. A troca de senha chega em uma próxima etapa.
+          </p>
+        ) : !account.reauthRecent ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-fg-soft">
+              Antes de criar a senha, confirme no Google que é você mesmo. A confirmação vale por 5
+              minutos.
+            </p>
+            <GoogleForm
+              process="login"
+              callbackUrl={PATH}
+              label="Confirmar com o Google"
+              variant="primary"
+            />
+          </div>
+        ) : (
+          <form
+            ref={form}
+            noValidate
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              save.mutate({
+                new_password: textValue(data, "new_password"),
+                new_password_confirm: textValue(data, "new_password_confirm"),
+              });
+            }}
+          >
+            <Input
+              label="Nova senha"
+              name="new_password"
+              type="password"
+              autoComplete="new-password"
+              hint="Pelo menos 8 caracteres. Evite senhas comuns ou só números."
+              required
+              error={fieldError(save.error, "new_password")}
+            />
+            <Input
+              label="Confirme a nova senha"
+              name="new_password_confirm"
+              type="password"
+              autoComplete="new-password"
+              required
+              error={fieldError(save.error, "new_password_confirm")}
+            />
+            <Button type="submit" loading={save.isPending}>
+              Definir senha
+            </Button>
+          </form>
+        ))}
+    </Card>
+  );
+}
+
+/** Vincular e desvincular o Google (RF01.5b). */
+function GoogleCard() {
+  const queryClient = useQueryClient();
+  const queryKey = ["google-accounts"];
+  const accounts = useQuery({
+    queryKey,
+    queryFn: listProviderAccounts,
+    // A própria tela oferece "Tentar de novo".
+    retry: false,
+  });
+  const [chosen, setChosen] = useState<ProviderAccount>();
+  const unlink = useMutation({
+    mutationFn: unlinkProviderAccount,
+    onSettled: () => {
+      setChosen(undefined);
+      return queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  const google = accounts.data?.find((item) => item.provider.id === "google");
+  const refusal =
+    unlink.error &&
+    ((unlink.error instanceof ApiError ? UNLINK_REFUSALS[unlink.error.code] : undefined) ??
+      "Não foi possível desvincular o Google. Tente novamente.");
+
+  return (
+    <Card title="Google">
+      <Notice tone="success" message={unlink.isSuccess ? "Google desvinculado." : undefined} />
+      <Notice tone="error" message={refusal ?? undefined} />
+      {accounts.isPending ? (
+        <Spinner size={24} />
+      ) : accounts.isError ? (
+        <div className="flex flex-col gap-3">
+          <p role="alert">Não foi possível consultar o vínculo com o Google.</p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void accounts.refetch();
+            }}
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      ) : google ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-fg-soft">Conta vinculada:</p>
+          <p className="font-semibold break-all">{google.display}</p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              unlink.reset();
+              setChosen(google);
+            }}
+          >
+            Desvincular Google
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p className="text-fg-soft">
+            Vincule a sua conta Google para entrar sem digitar a senha.
+          </p>
+          <GoogleForm process="connect" callbackUrl={PATH} label="Vincular Google" />
+        </div>
+      )}
+      <ConfirmModal
+        open={chosen !== undefined}
+        title="Desvincular Google?"
+        description="Você deixa de entrar com esta conta Google. O código e a senha continuam valendo."
+        confirmLabel="Desvincular"
+        loading={unlink.isPending}
+        onConfirm={() => {
+          if (chosen) unlink.mutate(chosen);
+        }}
+        onCancel={() => {
+          setChosen(undefined);
+        }}
+      />
+    </Card>
+  );
+}
+
+/** Tela `/configuracoes/seguranca`. */
+export function SecurityPage() {
+  const { session } = useSession();
+  const [params, setParams] = useSearchParams();
+  // Guarda a mensagem da volta do Google antes de limpar o endereço.
+  const [arrival] = useState(() => returnNotice(params));
+  useEffect(() => {
+    if (params.size > 0) setParams({}, { replace: true });
+  }, [params, setParams]);
+  useDocumentTitle("Segurança");
+
+  // A rota já é privada (`RequireSession`).
+  if (session.status !== "authenticated") return null;
+  const { account, user } = session;
+
+  return (
+    <div className="max-w-md">
+      <Link to="/configuracoes" className={`${LINK_CLASS} gap-1`}>
+        <Icon name="chevron-left" size={16} />
+        Configurações
+      </Link>
+      <h1 className="text-2xl font-semibold">Segurança</h1>
+      <p className="mb-4 text-muted">Código {user.code}</p>
+      {arrival && <Notice {...arrival} />}
+      <div className="flex flex-col gap-4">
+        <PasswordCard account={account} code={user.code} />
+        <GoogleCard />
+      </div>
+    </div>
+  );
+}

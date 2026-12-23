@@ -17,8 +17,15 @@ export const USER = {
   onboarding_completed: false,
 };
 
-export const anonymous = { user: null, consent_required: false, build_version: "teste" };
-export const signedIn = { ...anonymous, user: USER };
+export const anonymous = {
+  user: null,
+  consent_required: false,
+  has_password: false,
+  reauth_recent: false,
+  show_code: false,
+  build_version: "teste",
+};
+export const signedIn = { ...anonymous, user: USER, has_password: true };
 
 export interface Call {
   method: string;

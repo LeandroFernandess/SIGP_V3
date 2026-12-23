@@ -7,34 +7,14 @@ import { BUTTON_BASE, BUTTON_VARIANTS } from "../../components/buttonStyles";
 import { Checkbox } from "../../components/Checkbox";
 import { Input } from "../../components/Input";
 import { fieldError, formError, textValue, useFocusOnError } from "../../features/auth/forms";
+import { GoogleForm } from "../../features/auth/GoogleForm";
 import { useSession } from "../../features/auth/sessionContext";
 import { api } from "../../lib/api";
 import type { components } from "../../lib/api/schema";
 import { cx } from "../../lib/cx";
 import { LoadingScreen } from "../LoadingScreen";
 import { AuthLayout, FooterLink, FormError, LINK_CLASS } from "./AuthLayout";
-
-/** O código recém-gerado, para a pessoa anotar (RF01.2). */
-function CodeScreen({ code }: { code: string }) {
-  return (
-    <AuthLayout title="Conta criada" documentTitle="Seu código" focusTitle>
-      <p>O seu código SIGP é:</p>
-      <p data-testid="codigo" className="text-center font-mono text-4xl font-bold break-all">
-        {code}
-      </p>
-      <p className="text-fg-soft">
-        Anote este código: é com ele, junto com a senha, que você entra. O e-mail não serve para
-        entrar, só para recuperar a senha.
-      </p>
-      <Link
-        to="/boas-vindas/secoes"
-        className={cx(BUTTON_BASE, BUTTON_VARIANTS.primary, "px-5 hover:bg-primary-hover")}
-      >
-        Continuar
-      </Link>
-    </AuthLayout>
-  );
-}
+import { CodeScreen } from "./CodeScreen";
 
 /** Tela `/cadastro`: cadastro local com o aceite da política (RF01.1, RF17.1). */
 export function SignupPage() {
@@ -50,7 +30,22 @@ export function SignupPage() {
   });
   const form = useFocusOnError(signup.error);
 
-  if (code) return <CodeScreen code={code} />;
+  if (code) {
+    return (
+      <CodeScreen code={code}>
+        <p className="text-fg-soft">
+          Anote este código: é com ele, junto com a senha, que você entra. O e-mail não serve para
+          entrar, só para recuperar a senha.
+        </p>
+        <Link
+          to="/boas-vindas/secoes"
+          className={cx(BUTTON_BASE, BUTTON_VARIANTS.primary, "px-5 hover:bg-primary-hover")}
+        >
+          Continuar
+        </Link>
+      </CodeScreen>
+    );
+  }
   if (session.status === "loading") return <LoadingScreen />;
   if (session.status === "authenticated") return <Navigate to="/" replace />;
 
@@ -119,6 +114,7 @@ export function SignupPage() {
           Criar conta
         </Button>
       </form>
+      <GoogleForm process="login" callbackUrl="/retorno-google" label="Continuar com Google" />
     </AuthLayout>
   );
 }

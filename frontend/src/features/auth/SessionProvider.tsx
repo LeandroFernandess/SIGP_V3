@@ -37,6 +37,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return {
         status: "authenticated",
         user: { name: data.user.full_name, code: data.user.code },
+        account: {
+          consentRequired: data.consent_required,
+          hasPassword: data.has_password,
+          reauthRecent: data.reauth_recent,
+          showCode: data.show_code,
+          onboardingCompleted: data.user.onboarding_completed,
+        },
       };
     }
     if (data) return { status: "anonymous", signedOut };

@@ -5,12 +5,13 @@ import { Button } from "../../components/Button";
 import { Input } from "../../components/Input";
 import { fieldError, formError, textValue, useFocusOnError } from "../../features/auth/forms";
 import { safeNextPath } from "../../features/auth/redirects";
+import { GoogleForm } from "../../features/auth/GoogleForm";
 import { useSession } from "../../features/auth/sessionContext";
 import { api } from "../../lib/api";
 import { LoadingScreen } from "../LoadingScreen";
 import { AuthLayout, FooterLink, FormError } from "./AuthLayout";
 
-/** Tela `/entrar`: código SIGP e senha (D-03). */
+/** Tela `/entrar`: código SIGP e senha (D-03), ou a conta Google (RF01.5). */
 export function LoginPage() {
   const { session, signIn } = useSession();
   const [params] = useSearchParams();
@@ -21,11 +22,15 @@ export function LoginPage() {
   });
   const form = useFocusOnError(login.error);
 
+  const next = safeNextPath(params.get("next"));
+  const googleReturn =
+    next === "/" ? "/retorno-google" : `/retorno-google?next=${encodeURIComponent(next)}`;
+
   // A sessão traz o cookie CSRF: antes dela o envio seria recusado.
   if (session.status === "loading") return <LoadingScreen />;
   // Vale depois do login e para quem já estava logado (CA-01.17).
   if (session.status === "authenticated") {
-    return <Navigate to={safeNextPath(params.get("next"))} replace />;
+    return <Navigate to={next} replace />;
   }
 
   return (
@@ -74,6 +79,7 @@ export function LoginPage() {
           Entrar
         </Button>
       </form>
+      <GoogleForm process="login" callbackUrl={googleReturn} label="Continuar com Google" />
       <div className="text-center">
         <FooterLink to="/recuperar-senha">Esqueceu a senha?</FooterLink>
       </div>

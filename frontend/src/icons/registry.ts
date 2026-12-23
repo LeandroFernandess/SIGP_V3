@@ -38,6 +38,8 @@ import {
   X,
 } from "lucide-react";
 
+import { Google } from "./google";
+
 export const ICONS = {
   "alert-circle": CircleAlert,
   "alert-triangle": TriangleAlert,
@@ -51,6 +53,7 @@ export const ICONS = {
   "chevron-right": ChevronRight,
   close: X,
   folder: Folder,
+  google: Google,
   heart: Heart,
   home: House,
   info: Info,

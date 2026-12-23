@@ -98,7 +98,7 @@ describe("/entrar", () => {
     expect(document.activeElement).toBe(field(/^Usuário/));
   });
 
-  it("leva às telas de cadastro, recuperação e privacidade, sem Google", async () => {
+  it("leva às telas de cadastro, recuperação e privacidade", async () => {
     fakeApi();
     renderAt("/entrar");
 
@@ -108,7 +108,6 @@ describe("/entrar", () => {
     expect(link("Criar conta")).toBe("/cadastro");
     expect(link("Esqueceu a senha?")).toBe("/recuperar-senha");
     expect(link("Política de privacidade")).toBe("/privacidade");
-    expect(screen.queryByText(/Google/)).toBeNull();
   });
 });
 

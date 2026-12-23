@@ -210,13 +210,6 @@ describe("título do documento (WCAG 2.4.2)", () => {
 });
 
 describe("rotas públicas e desconhecidas", () => {
-  it("o retorno do Google ainda não existe", async () => {
-    fakeApi();
-    renderAt("/retorno-google");
-
-    expect(await screen.findByText("Disponível em breve.")).toBeDefined();
-  });
-
   it("endereço desconhecido mostra o 404 com ilustração", async () => {
     fakeApi();
     const { container } = renderAt("/rota-desconhecida");

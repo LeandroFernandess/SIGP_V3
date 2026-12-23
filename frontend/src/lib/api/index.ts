@@ -17,5 +17,10 @@ export function setUnauthorizedHandler(handler: () => void): () => void {
   };
 }
 
+/** Para as chamadas que não passam pelo {@link api} (allauth headless). */
+export function notifyUnauthorized(): void {
+  unauthorizedHandler?.();
+}
+
 /** Único cliente HTTP do app, tipado pelo OpenAPI. */
 export const api = createApiClient<paths>({ onUnauthorized: () => unauthorizedHandler?.() });
