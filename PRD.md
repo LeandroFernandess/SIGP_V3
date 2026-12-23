@@ -2273,7 +2273,7 @@ Subagente somente leitura sobre `git diff c41c782..0808a88`, no mesmo escopo do 
 - **`npm audit` (baixo, supply chain):** em 2026-12-23 aponta 8 achados (6 moderados e 2 altos: `css-select` e `domutils`, pela cadeia `@svgr/plugin-svgo` → `svgo` → `css-select`/`domutils`), todos em dependências de desenvolvimento; `npm audit --omit=dev` dá zero e `npm audit fix` não altera nada (a correção pediria `--force`, `eslint-plugin-tsdoc` 0.4.0). Registrado nos riscos abaixo; não corrigido nesta rodada.
 - **CSP em 404/400 padrão (não reproduzido):** o revisor relatou ausência do cabeçalho `Content-Security-Policy-Report-Only` em `/static/nope.js` e `/accounts/nope/`. A conferência do operador com `DEBUG=False` mostrou o cabeçalho presente em 200, 404, 400 (host inválido) e 302, inclusive nesses dois caminhos; sem mudança.
 
-Depois das correções: 152 testes Django na suíte (74 da Sprint 1), 293 no Vitest e os mesmos 36 E2E. Os pontos que o revisor reconfirmou como já registrados (tema de quem tem sessão, CSP em report-only sem coletor, botão de fechar dos avisos com modal aberto, marcos repetidos no `design-system.html`, verificação só em Chromium) seguem nas pendências abaixo.
+Depois das correções: 152 testes Django na suíte (74 da Sprint 1), 293 no Vitest e os mesmos 36 E2E. Os pontos que o revisor reconfirmou como já registrados (tema de quem tem sessão, CSP em report-only sem coletor, botão de fechar dos avisos com modal aberto, marcos repetidos no `design-system.html`, verificação só em Chromium) seguem nas pendências abaixo. CI da revisão: run 51426569600 (2026-12-23), 7/7 jobs verdes.
 
 *Riscos e pendências*
 
