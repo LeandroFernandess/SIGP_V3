@@ -116,8 +116,10 @@ class SigpSocialAccountAdapter(DefaultSocialAccountAdapter):
         """Fluxo com sessão aberta: só confirma que é a mesma conta (§15.2)."""
         if not (sociallogin.is_existing and sociallogin.user.pk == request.user.pk):
             _leave(next_url, erro=OTHER_ACCOUNT)
-        # Fluxo aberto antes do login não pediu a autenticação de novo.
-        if sociallogin.state.get(REAUTH_STATE_KEY) != request.user.pk:
+        # Fluxo aberto antes do login não pediu a autenticação de novo. E quem tem senha
+        # confirma com ela (§15.3): o Google aceita a sessão que já está aberta.
+        user = cast(User, request.user)
+        if sociallogin.state.get(REAUTH_STATE_KEY) != user.pk or user.has_usable_password():
             _leave(next_url)
         auth_time = sociallogin.account.extra_data.get("auth_time")
         if auth_time is not None and time.time() - auth_time > services.REAUTH_TIMEOUT_SECONDS:

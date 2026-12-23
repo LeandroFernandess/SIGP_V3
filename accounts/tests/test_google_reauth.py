@@ -86,6 +86,18 @@ class SameAccountTests(ReauthTestCase):
         self.assertEqual(self.current_code(), self.user.code)
         self.assertFalse(self.session_data()["reauth_recent"])
 
+    def test_an_account_with_a_password_is_not_confirmed_by_google(self) -> None:
+        # Quem tem senha confirma com ela (§15.3): o Google não exige digitar nada.
+        self.user.set_password(TEST_PASSWORD)
+        self.user.save()
+        self.client.force_login(self.user)
+
+        destination = self.confirm(identity("maria@example.com"))
+
+        self.assertEqual(destination, SECURITY)
+        self.assertEqual(self.current_code(), self.user.code)
+        self.assertFalse(self.session_data()["reauth_recent"])
+
     def test_cancelling_keeps_the_session(self) -> None:
         url = self.start(callback_url=SECURITY)
         self.client.cookies[COOKIE] = "error=access_denied"
