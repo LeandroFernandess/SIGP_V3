@@ -14,6 +14,8 @@ services:
       # recusa este backend com DEBUG=False.
       EMAIL_BACKEND: django.core.mail.backends.filebased.EmailBackend
       EMAIL_FILE_PATH: /app/.mail
+      # Google de mentira, só para o E2E (README). Vem do ambiente ou do .env; o padrão é desligado.
+      GOOGLE_OAUTH_SIMULATED: ${GOOGLE_OAUTH_SIMULATED:-false}
     volumes:
       - .:/app
       - media_data:/app/media
