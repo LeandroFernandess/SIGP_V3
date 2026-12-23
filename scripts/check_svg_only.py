@@ -19,6 +19,12 @@ _ICON_FONT_IMPORT = re.compile(
     r"material-symbols|remixicon|boxicons|ionicons|icomoon|glyphicons)",
     re.IGNORECASE,
 )
+# Ícone servido como fonte pelo Google Fonts (Material Icons/Symbols), sem pacote npm.
+_GOOGLE_ICON_FONT = re.compile(
+    r"""fonts\.googleapis\.com/(?:icon|css2?)\?[^'"\s)]*"""
+    r"""material(?:\+|%20|\s)?(?:icons|symbols)""",
+    re.IGNORECASE,
+)
 _SVG_TAG = re.compile(r"<svg\b[^>]*>", re.IGNORECASE)
 
 
@@ -39,7 +45,8 @@ def find_violations(root: Path) -> list[str]:
             if tag is None or "viewBox" not in tag.group(0):
                 violations.append(f"{name}: SVG sem viewBox")
         elif suffix in SOURCE_SUFFIXES:
-            if _ICON_FONT_IMPORT.search(path.read_text(encoding="utf-8")):
+            content = path.read_text(encoding="utf-8")
+            if _ICON_FONT_IMPORT.search(content) or _GOOGLE_ICON_FONT.search(content):
                 violations.append(f"{name}: import de fonte de ícone")
     return violations
 

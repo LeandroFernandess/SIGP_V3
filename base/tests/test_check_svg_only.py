@@ -42,6 +42,21 @@ class CheckSvgOnlyTests(SimpleTestCase):
         self.write("a.ts", 'import { SECTION_ICONS } from "../app/sectionIcons";\n')
         self.assertEqual(find_violations(self.root), [])
 
+    def test_google_fonts_icon_families_are_reported(self) -> None:
+        self.write(
+            "icons.css",
+            '@import url("https://fonts.googleapis.com/icon?family=Material+Icons");\n',
+        )
+        self.write(
+            "symbols.css",
+            '@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined");\n',
+        )
+        self.write(
+            "text.css",
+            '@import url("https://fonts.googleapis.com/css2?family=Inter");\n',
+        )
+        self.assertEqual(len(find_violations(self.root)), 2)
+
     def test_prefixed_and_scoped_icon_font_packages_are_still_reported(self) -> None:
         self.write("a.ts", 'import "vue-material-icons/styles.css";\n')
         self.write("b.ts", 'import "ionicons/dist/css/ionicons.min.css";\n')
