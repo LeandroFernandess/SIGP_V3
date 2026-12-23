@@ -1,7 +1,7 @@
 """Provedor Google do SIGP (PRD §15.2): o do allauth, com três diferenças.
 
-1. Com a sessão aberta, o fluxo é uma confirmação de identidade: pede o login de
-   novo e marca no estado quem pediu.
+1. Com a sessão aberta, o fluxo de login é uma confirmação de identidade: pede o
+   login de novo e marca no estado quem pediu. Vincular não pede nada disso.
 2. O perfil vem do endpoint ``userinfo``, na conexão direta com o Google. O
    ``id_token`` só fornece o ``auth_time``, sem precisar do PyJWT.
 3. Em testes e no E2E, o lado externo é o Google simulado.
@@ -75,13 +75,20 @@ class SigpGoogleProvider(GoogleProvider):
             adapter.authorize_url = reverse("google-simulado-autorizar")
         return adapter
 
-    def get_auth_params(self) -> dict[str, str]:
-        """Só quem já está logado recebe o pedido de autenticação recente."""
-        params: dict[str, str] = super().get_auth_params()
-        if self.request.user.is_authenticated:
-            params["prompt"] = "login"
-            params["claims"] = AUTH_TIME_CLAIMS
-        return params
+    def redirect(
+        self,
+        request: HttpRequest,
+        process: str,
+        next_url: str | None = None,
+        data: Any = None,
+        **kwargs: Any,
+    ) -> HttpResponse:
+        """Só a confirmação de identidade pede a autenticação de novo ao Google."""
+        if request.user.is_authenticated and process == AuthProcess.LOGIN:
+            params = kwargs.get("auth_params") or self.get_auth_params()
+            kwargs["auth_params"] = params | {"prompt": "login", "claims": AUTH_TIME_CLAIMS}
+        response: HttpResponse = super().redirect(request, process, next_url, data, **kwargs)
+        return response
 
     def stash_redirect_state(
         self,

@@ -32,6 +32,12 @@ class ReauthRedirectTests(ReauthTestCase):
             json.loads(params["claims"]), {"id_token": {"auth_time": {"essential": True}}}
         )
 
+    def test_linking_an_account_asks_for_no_new_authentication(self) -> None:
+        params = query(self.start(process="connect", callback_url=SECURITY))
+
+        self.assertNotIn("prompt", params)
+        self.assertNotIn("claims", params)
+
 
 class SameAccountTests(ReauthTestCase):
     def test_the_same_google_account_records_the_confirmation(self) -> None:
