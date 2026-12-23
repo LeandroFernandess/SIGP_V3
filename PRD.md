@@ -2880,7 +2880,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-21:** nenhuma sprint tem decisão bloqueando. O próximo passo é o autor aprovar este PRD para começar a Sprint 0. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub; as Sprints 0 e 2 tiveram revisão independente e a da Sprint 1 está em curso. A Sprint 1 foi validada visualmente pelo autor; a Sprint 2 aguarda essa validação. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
