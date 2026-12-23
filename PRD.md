@@ -1440,7 +1440,7 @@ O caminho do volume no `postgres:18` mudou em relação às versões anteriores 
 
 ### 14.4 Login com Google em desenvolvimento
 
-Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redirecionamento autorizada é o **callback do backend**, acessado pela origem do Vite: `http://localhost:5173/accounts/google/login/callback/` `[A VALIDAR caminho exato e funcionamento através do proxy do Vite]`. Copiar o client ID e o secret para o `.env`. `HEADLESS_FRONTEND_URLS` aponta para as telas da SPA (`/redefinir-senha/{key}`, `/retorno-google`). O e-mail em desenvolvimento usa `console.EmailBackend`.
+Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redirecionamento autorizada é o **callback do backend**, acessado pela origem do Vite: `http://localhost:5173/accounts/google/login/callback/` (URI aceita pelo Google em 2026-12-23; o proxy do Vite já repassa `/accounts/` ao Django). Copiar o client ID e o secret para o `.env`. `HEADLESS_FRONTEND_URLS` aponta para as telas da SPA (`/redefinir-senha/{key}`, `/retorno-google`). O e-mail em desenvolvimento usa `console.EmailBackend`.
 
 ### 14.5 Variáveis de ambiente
 
@@ -2367,7 +2367,8 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 *Riscos e pendências*
 
 - **Banco local `sigp`:** o operador rodou `python manage.py migrate_with_lock` em 2026-12-22, que chama `createcachetable`; a tabela `sigp_cache` existe e `check_first_user` segue passando.
-- **Do autor:** push e CI feitos em 2026-12-22 (run 51104932265, 7/7 jobs verdes, E2E contra a stack do Compose incluída). Falta a validação visual das telas novas.
+- **Do autor:** push e CI feitos em 2026-12-22 (run 51104932265, 7/7 jobs verdes, E2E contra a stack do Compose incluída). Validação visual aprovada pelo autor em 2026-12-23 (login, cadastro com tela do código e redefinição de senha, pelo túnel do Vite).
+- **Credenciais do Google (pré-requisito da Sprint 3):** configuradas pelo autor no `.env` em 2026-12-23 (`GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET`, fora do versionamento). Probado no mesmo dia, sem expor os valores: o endpoint de autorização aceitou o client e a URI registrada (com `prompt=none`, respondeu `access_denied`/`interaction_required`, sem `invalid_client` nem `redirect_uri_mismatch`, redirecionando para `http://localhost:5173/accounts/google/login/callback/`, que ainda responde 404 até a Sprint 3); o endpoint de token aceitou o par client ID/secret (código inválido devolveu `invalid_grant`, não `invalid_client`). O fluxo real pelo proxy do Vite é verificado na Sprint 3.
 - **Antes da Sprint 13, `NUM_PROXIES`:** atrás do Traefik ou da Cloudflare, sem ajustá-lo todos dividem um endereço, e 5 falhas de qualquer pessoa bloqueiam o login de todas.
 - **Admin sem limite de tentativas:** usa as mesmas credenciais, e portanto contorna o limite. Já previsto para as Sprints 10B e 11F; não expor antes disso.
 - **Bloqueio do `SIGP01` por terceiros:** o código é previsível, e 5 senhas erradas bloqueiam a conta por 15 minutos. É o que a RF01.4 pede; o segundo fator e um limite diferente seriam mudança de escopo.
@@ -2892,7 +2893,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas três. A Sprint 1 foi validada visualmente pelo autor; a Sprint 2 aguarda essa validação. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1 e 2 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas três. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as credenciais do Google já estão configuradas para a Sprint 3. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
