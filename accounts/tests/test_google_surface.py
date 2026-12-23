@@ -15,6 +15,7 @@ from accounts.tests.google import (
     SIMULATOR_PATH,
     GoogleTestCase,
 )
+from base.exceptions import CSRF_DETAIL
 from base.tests.utils import TEST_PASSWORD, make_user
 
 ALLOWED = {REDIRECT_URL, PROVIDERS_URL, CALLBACK_PATH, SIMULATOR_PATH}
@@ -126,6 +127,37 @@ class RedirectFormTests(GoogleTestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertNotIn("outro.example.net", response["Location"])
+
+
+class CsrfEnvelopeTests(TestCase):
+    """As rotas do allauth recusam CSRF no mesmo formato da API (PRD §11.2)."""
+
+    def setUp(self) -> None:
+        self.client = self.client_class(enforce_csrf_checks=True)
+
+    def assert_csrf_failed(self, response) -> None:
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response["Content-Type"], "application/json")
+        body = response.json()
+        self.assertEqual(body["code"], "csrf_failed")
+        self.assertEqual(body["detail"], CSRF_DETAIL)
+        self.assertEqual(body["fields"], {})
+
+    def test_unlinking_without_the_token(self) -> None:
+        self.client.force_login(make_user("ana@example.com"))
+
+        response = self.client.delete(
+            PROVIDERS_URL,
+            {"provider": "google", "account": "1"},
+            content_type="application/json",
+        )
+
+        self.assert_csrf_failed(response)
+
+    def test_the_redirect_form_without_the_token(self) -> None:
+        data = {"provider": "google", "process": "login", "callback_url": "/retorno-google"}
+
+        self.assert_csrf_failed(self.client.post(REDIRECT_URL, data))
 
 
 class ConfigurationTests(TestCase):

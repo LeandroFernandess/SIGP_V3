@@ -77,8 +77,8 @@ def api_not_found(request: HttpRequest) -> JsonResponse:
 
 
 def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
-    """``CSRF_FAILURE_VIEW``: nas rotas da API, devolve o envelope de erro."""
-    if request.path.startswith("/api/"):
+    """``CSRF_FAILURE_VIEW``: nas rotas da API e do allauth, devolve o envelope de erro."""
+    if request.path.startswith(("/api/", "/_allauth/")):
         return JsonResponse(error_body("csrf_failed", CSRF_DETAIL), status=403)
     return django_csrf_failure(request, reason=reason)
 

@@ -90,7 +90,8 @@ function buildUrl(template: string, path: unknown, query: unknown): string {
   return search.size > 0 ? `${url}?${search.toString()}` : url;
 }
 
-function isErrorBody(body: unknown): body is ApiErrorBody {
+/** Se o corpo está no envelope de erro da API. */
+export function isErrorBody(body: unknown): body is ApiErrorBody {
   return (
     typeof body === "object" &&
     body !== null &&
