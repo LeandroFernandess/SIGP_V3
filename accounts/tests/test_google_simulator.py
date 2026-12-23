@@ -14,16 +14,31 @@ from accounts.tests.google import COOKIE, SIMULATOR_PATH
 @override_settings(GOOGLE_OAUTH_SIMULATED=False)
 class SimulatorOffTests(TestCase):
     def test_the_authorization_page_does_not_exist(self) -> None:
-        self.client.cookies[COOKIE] = "email=intruso%40example.com"
+        # Com o CSRF conferido, como em produção.
+        client = self.client_class(enforce_csrf_checks=True)
+        client.cookies[COOKIE] = "email=intruso%40example.com"
 
-        response = self.client.get(SIMULATOR_PATH, {"state": "x"})
+        for method in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
+            with self.subTest(method=method):
+                response = client.generic(method, f"{SIMULATOR_PATH}?state=x")
 
-        self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.status_code, 404)
 
     def test_the_connection_to_google_is_a_real_one(self) -> None:
         session = SigpSocialAccountAdapter().get_requests_session()
 
         self.assertNotIsInstance(session, SimulatedGoogleSession)
+
+
+@override_settings(GOOGLE_OAUTH_SIMULATED=True)
+class SimulatorOnTests(TestCase):
+    def test_the_authorization_page_only_takes_get(self) -> None:
+        client = self.client_class(enforce_csrf_checks=True)
+
+        response = client.post(SIMULATOR_PATH)
+
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response["Allow"], "GET")
 
 
 class SimulatorExchangeTests(SimpleTestCase):

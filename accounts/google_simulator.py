@@ -15,9 +15,15 @@ from urllib.parse import parse_qsl, urlencode
 
 from django.conf import settings
 from django.core import signing
-from django.http import Http404, HttpRequest, HttpResponseRedirect
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseNotAllowed,
+    HttpResponseRedirect,
+)
 from django.urls import reverse
-from django.views.decorators.http import require_GET
+from django.views.decorators.csrf import csrf_exempt
 
 IDENTITY_COOKIE = "sigp_google_simulado"
 DEFAULT_EMAIL = "pessoa.simulada@example.com"
@@ -25,11 +31,15 @@ _SALT = "accounts.google_simulator"
 _CODE_MAX_AGE = 300
 
 
-@require_GET
-def authorize(request: HttpRequest) -> HttpResponseRedirect:
+# Não altera nada. Sem a isenção, o CSRF responderia 403 antes do 404.
+@csrf_exempt
+def authorize(request: HttpRequest) -> HttpResponse:
     """No lugar da tela do Google: volta na hora para o callback."""
+    # Desligado, a rota não existe, qualquer que seja o método.
     if not settings.GOOGLE_OAUTH_SIMULATED:
         raise Http404
+    if request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
     cookie = request.COOKIES.get(IDENTITY_COOKIE, "")
     identity = dict(parse_qsl(cookie, keep_blank_values=True))
     params = {"state": request.GET.get("state", "")}
