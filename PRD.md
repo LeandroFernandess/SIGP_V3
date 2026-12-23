@@ -934,7 +934,7 @@ Nomes que evitam conflito: `todos` (e não `tasks`, para não confundir com `dja
 | SPA privada | `/` (Início), `/boas-vindas/secoes`, `/tarefas`, `/compras`, `/renda`, `/exames`, `/documentos`, `/links`, `/senhas`, `/desejos`, `/lembretes`, `/estudos`, `/estudos/:id/ler`, `/ia`, `/ia/:conversa`, `/ia/melhorias` (só `SIGP01`), `/configuracoes/*`, `/aceite`, `/seu-codigo` | Abertas dentro das guias, menos `/aceite` e `/seu-codigo`, que são passos anteriores ao app |
 | API | `/api/v1/auth/*`, `/api/v1/me/*`, `/api/v1/sections/*`, `/api/v1/dashboard/`, `/api/v1/<secao>/*` (inclui `studies` e `ai`) | DRF, sessão + CSRF |
 | API do agente do autor | `/api/v1/admin/metrics/` | Só leitura, `SIGP_METRICS_TOKEN` (RF23.6) |
-| allauth | `/_allauth/browser/v1/auth/provider/redirect`, `/_allauth/browser/v1/account/providers` e `/accounts/google/login/callback/` (callback do provedor) | `HEADLESS_ONLY = True`; o resto de `/_allauth/` e `/accounts/` responde 404 |
+| allauth | `/_allauth/browser/v1/auth/provider/redirect`, `/_allauth/browser/v1/account/providers`, `/accounts/google/login/callback/` (callback do provedor) e `/accounts/google/simulado/autorizar/` (só do Google simulado; desligado, responde 404) | `HEADLESS_ONLY = True`; o resto de `/_allauth/` e `/accounts/` responde 404 |
 | Técnicas | `/health/`, `ADMIN_URL` (≠ `/admin/` em produção), `/api/v1/schema/` (só em dev) | — |
 
 ## 10. Modelo de dados
@@ -2390,7 +2390,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 **Requisitos:** RF01 (Google, 5a, 5b), RF02 (código para contas Google), RF17 (aceite no primeiro login Google).
 **Bloqueios:** nenhum (D-04 e D-05 decididas).
 
-- [x] Instalar `django-allauth` com `allauth.headless` (`HEADLESS_ONLY = True`), `HEADLESS_FRONTEND_URLS` e só o provedor Google — `core/settings.py`; só o redirecionamento ao provedor, `account/providers` e o callback ficam expostos (`test_google_surface.py`).
+- [x] Instalar `django-allauth` com `allauth.headless` (`HEADLESS_ONLY = True`), `HEADLESS_FRONTEND_URLS` e só o provedor Google — `core/settings.py`; só o redirecionamento ao provedor, `account/providers`, o callback e a rota do Google simulado (404 quando desligado) ficam expostos (`test_google_surface.py`, `test_google_simulator.py`).
 - [x] `SOCIALACCOUNT_PROVIDERS["google"]`: escopos `profile` e `email`, PKCE, `access_type=online`, `EMAIL_AUTHENTICATION=False`, credenciais vindas de env — `test_google_login.py` confere os parâmetros enviados ao Google; o simulador recusa a troca do código sem o verificador PKCE.
 - [x] `accounts/adapters.py`: gerar o código, gravar o nome, marcar `consent_required` e mandar para o onboarding — conta criada pelo mesmo `create_user_with_code` do cadastro; `session/` informa `consent_required` e a SPA leva ao aceite, ao código e ao onboarding.
 - [x] Tratar o e-mail que já existe em conta local (CA-01.8) — sem login nem vínculo, com a mensagem da RF01.6 em `/retorno-google` (API, Vitest e E2E).
@@ -2398,7 +2398,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 - [x] Validar e implementar a confirmação de identidade no Google (§15.2) e registrar o mecanismo em "Decisões da execução" — validado na documentação (o Google não força nova autenticação) e implementado; `test_google_reauth.py`.
 - [x] "Definir senha" para contas sem senha, exigindo confirmação recente (RF01.5a) — `POST /api/v1/auth/password/set/`, 403 `reauth_required` sem confirmação (`test_password_set_api.py`, E2E J3b).
 - [x] "Vincular Google" e "Desvincular Google" em Configurações → Segurança (RF01.5b) — `test_google_connect.py`, `security-page.test.tsx`, E2E J3b (recusa) e J3c.
-- [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 222 testes no Django (cobertura 97%), 342 no Vitest (98,31% das instruções e 91,66% dos ramos) e 57 no Playwright + axe (19 por largura).
+- [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 230 testes no Django (cobertura 97%), 347 no Vitest (98,33% das instruções e 92,39% dos ramos) e 57 no Playwright + axe (19 por largura; rodados antes das correções da revisão independente).
 - [x] README: como criar o OAuth Client no Google Cloud e as variáveis necessárias — seções "Login com Google" e "Variáveis de ambiente".
 
 **Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado.** O login com o Google real, a validação visual do autor, o push e o CI estão pendentes.
@@ -2418,9 +2418,9 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 
 *Confirmação de identidade no Google (§15.2)*
 
-- **Disparo:** o mesmo formulário do login (`process=login`, `callback_url=/configuracoes/seguranca`), enviado com a sessão aberta. O provider (`accounts/providers.py`) acrescenta `prompt=login` e `claims={"id_token":{"auth_time":{"essential":true}}}` e guarda no estado do OAuth quem abriu o fluxo.
-- **Retorno:** o adapter decide antes de o allauth mexer na sessão. Conta Google diferente, ou desconhecida: `?erro=outra_conta`, e a sessão fica como estava. Fluxo aberto antes do login, ou conta que já tem senha: volta sem confirmar. `auth_time` com mais de 300 s: `?erro=confirmacao_antiga`. Nos demais casos grava `reauth_at` na sessão e volta com `?reauth=ok`. Nunca cria, abre ou troca de conta.
-- **Validade:** 300 s (`REAUTH_TIMEOUT_SECONDS`). É o mesmo marcador de `POST /api/v1/auth/reauth/` (senha). `session/` informa só o booleano `reauth_recent`.
+- **Disparo:** o mesmo formulário do login (`process=login`, `callback_url=/configuracoes/seguranca`), enviado com a sessão aberta. O provider (`accounts/providers.py`) acrescenta `prompt=login` e `claims={"id_token":{"auth_time":{"essential":true}}}` e guarda no estado do OAuth quem abriu o fluxo. Com `process=connect` (vincular), nada disso é enviado.
+- **Retorno:** o adapter decide antes de o allauth mexer na sessão. Conta Google diferente, ou desconhecida: `?erro=outra_conta`, e a sessão fica como estava. Fluxo aberto antes do login, ou conta que já tem senha: volta sem confirmar. `auth_time` com mais de 300 s, mais de 60 s no futuro (folga de relógio) ou que não seja inteiro: `?erro=confirmacao_antiga`. Nos demais casos grava `reauth_at` na sessão e volta com `?reauth=ok`. Nunca cria, abre ou troca de conta.
+- **Validade:** 300 s (`REAUTH_TIMEOUT_SECONDS`). É o mesmo marcador de `POST /api/v1/auth/reauth/` (senha). Um marcador no futuro não vale. `session/` informa só o booleano `reauth_recent`.
 - **O que o Google garante:** os valores documentados de `prompt` são `none`, `consent` e `select_account`; a [página de segurança](https://developers.google.com/identity/siwg/security-bundle) diz que não há pedido de reautenticação. O `auth_time` exige app publicado, verificado e com *Session age claims* ligado ([referência](https://developers.google.com/identity/openid-connect/reference)). Portanto, **quem tiver o navegador com a sessão do Google aberta confirma sem digitar a senha**.
 - **Sonda no Google (2026-12-23, sem login):** o endpoint de autorização aceitou `prompt=login` com o pedido de `auth_time` e mostrou a tela de login; um valor inventado de `prompt` voltou com `invalid_request`. Não verificado: o que acontece com uma sessão Google já aberta.
 
@@ -2456,7 +2456,26 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 
 *Revisão da sprint*
 
-Auto-revisão pelo próprio agente, **sem revisor independente**. Testes escritos antes do código no backend e nas telas. Corrigido, com teste falhando antes: a confirmação pelo Google valia também para conta com senha. Capturas das telas novas em 375 e 1280 px, sem corte nem sobreposição.
+Auto-revisão pelo próprio agente; a revisão independente veio depois (abaixo). Testes escritos antes do código no backend e nas telas. Corrigido, com teste falhando antes: a confirmação pelo Google valia também para conta com senha. Capturas das telas novas em 375 e 1280 px, sem corte nem sobreposição.
+
+*Revisão independente (pós-implementação, 2026-12-23)*
+
+Revisão somente leitura sobre `git diff 90a63f6..HEAD`, no mesmo escopo do `lf-code-review` e do `lf-security-review`. Rodou 222 testes Django (97%) e 342 Vitest, com os checks limpos. Nenhum achado crítico, alto ou médio e nenhum bypass de autenticação nem da superfície do allauth: as rotas fechadas respondem 404, o `AllauthBackend` nunca autentica, o CSRF é efetivo e o callback rejeita `state` de outra sessão, replay e URL externa. Quatro achados baixos, confirmados e corrigidos, cada um com teste falhando antes:
+
+- **`auth_time` e `reauth_at` no futuro ou de outro tipo:** eram aceitos, e um `auth_time` em texto causaria 500. Agora o `auth_time` precisa ser inteiro (não booleano) e estar entre 300 s atrás e 60 s à frente; `reauth_at` no futuro não conta (`test_google_reauth.py`, `test_google_simulator.py`, `test_password_set_api.py`).
+- **`prompt=login` e `claims` no vínculo:** iam também com `process=connect`. Agora só na confirmação (`test_google_reauth.py`; o login sem sessão já era coberto por `test_google_login.py`).
+- **CSRF nas rotas do allauth:** saía o HTML 403 do Django. Agora `/_allauth/` usa o envelope `{"code":"csrf_failed",...}`, e `lib/api/allauth.ts` lê os dois envelopes (`test_google_surface.py`, `allauth.test.ts`). O formulário "Continuar com Google" é uma navegação comum: nele, a falha de CSRF mostra esse JSON em vez da página do Django.
+- **Google simulado desligado:** respondia 405 fora do GET e, com o CSRF conferido, 403. Agora é 404 em qualquer método; a view ficou isenta de CSRF, pois não altera nada (`test_google_simulator.py`).
+
+Registrados, sem correção:
+
+- Dois `connect` concorrentes na mesma sessão podem deixar dois vínculos Google (checa e depois grava; não reproduzido). Pendência para a Sprint 4 ou 5.
+- O `reauth_at` da confirmação pelo Google continua valendo por até 5 minutos depois de definida a senha. Quem exigir confirmação na Sprint 10 deve pedir a senha quando a conta tiver senha.
+- A assinatura do `id_token` não é conferida. Ele só fornece o `auth_time` (o perfil vem do `userinfo`); não foi encontrada exploração prática.
+- O `auth_time` só vem do Google real com o app publicado e verificado e *Session age claims* ligado.
+- Um `EmailAddress` gravado com maiúsculas não seria encontrado na checagem de e-mail em uso; os fluxos atuais não chegam a esse estado.
+
+O revisor não executou o E2E nem o Google real. Depois das correções: 230 testes Django (97%) e 347 Vitest, com `ruff`, `mypy`, `check`, `check --deploy`, drift do contrato, ESLint, Prettier, `tsc`, build, `design:check`, `check_svg_only` e `npm audit --omit=dev` limpos. O E2E não foi repetido nesta rodada.
 
 *Riscos e pendências*
 
