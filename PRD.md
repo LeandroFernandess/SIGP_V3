@@ -2398,7 +2398,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 - [x] Validar e implementar a confirmação de identidade no Google (§15.2) e registrar o mecanismo em "Decisões da execução" — validado na documentação (o Google não força nova autenticação) e implementado; `test_google_reauth.py`.
 - [x] "Definir senha" para contas sem senha, exigindo confirmação recente (RF01.5a) — `POST /api/v1/auth/password/set/`, 403 `reauth_required` sem confirmação (`test_password_set_api.py`, E2E J3b).
 - [x] "Vincular Google" e "Desvincular Google" em Configurações → Segurança (RF01.5b) — `test_google_connect.py`, `security-page.test.tsx`, E2E J3b (recusa) e J3c.
-- [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 230 testes no Django (cobertura 97%), 347 no Vitest (98,33% das instruções e 92,39% dos ramos) e 57 no Playwright + axe (19 por largura; rodados antes das correções da revisão independente).
+- [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 230 testes no Django (cobertura 97%), 347 no Vitest (98,33% das instruções e 92,39% dos ramos) e 57 no Playwright + axe (19 por largura; refeitos depois das correções da revisão independente).
 - [x] README: como criar o OAuth Client no Google Cloud e as variáveis necessárias — seções "Login com Google" e "Variáveis de ambiente".
 
 **Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado.** O login com o Google real, a validação visual do autor, o push e o CI estão pendentes.
@@ -2439,7 +2439,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 
 - Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check`, testes com cobertura, `check --deploy` com `DEBUG=False`, recusa do simulador com `DEBUG=False`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato. A suíte também passou com as variáveis do CI e sem credenciais do Google.
 - Frontend: ESLint, `prettier --check`, `tsc`, Vitest, build (JavaScript inicial de 111,62 kB comprimido), `design:check`, `check_svg_only` e `npm audit --omit=dev` (zero). O `npm audit` completo segue com os 8 achados de desenvolvimento da Sprint 1.
-- E2E: 57/57 no host (`testserver`) e em stack Compose descartável, inclusive com o `.env` do job do CI e credenciais vazias. A última rodada, no Compose, é posterior à correção da confirmação em conta com senha.
+- E2E: 57/57 no host (`testserver`) e em stack Compose descartável, inclusive com o `.env` do job do CI e credenciais vazias. A última rodada, no host e com o Google simulado em 2026-12-23, é posterior às correções da revisão independente.
 - A imagem de produção (`--target backend`) carrega as rotas com o `requirements.txt` novo.
 
 *Ambiguidades resolvidas*
@@ -2475,7 +2475,7 @@ Registrados, sem correção:
 - O `auth_time` só vem do Google real com o app publicado e verificado e *Session age claims* ligado.
 - Um `EmailAddress` gravado com maiúsculas não seria encontrado na checagem de e-mail em uso; os fluxos atuais não chegam a esse estado.
 
-O revisor não executou o E2E nem o Google real. Depois das correções: 230 testes Django (97%) e 347 Vitest, com `ruff`, `mypy`, `check`, `check --deploy`, drift do contrato, ESLint, Prettier, `tsc`, build, `design:check`, `check_svg_only` e `npm audit --omit=dev` limpos. O E2E não foi repetido nesta rodada.
+O revisor não executou o E2E nem o Google real. Depois das correções: 230 testes Django (97%), 347 Vitest e 57 no Playwright + axe (19 por largura, no host com o Google simulado), com `ruff`, `mypy`, `check`, `check --deploy`, drift do contrato, ESLint, Prettier, `tsc`, build, `design:check`, `check_svg_only` e `npm audit --omit=dev` limpos.
 
 *Riscos e pendências*
 
