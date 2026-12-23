@@ -57,6 +57,9 @@ jobs:
           python manage.py check
           python manage.py makemigrations --check --dry-run
       - name: Testes com cobertura
+        env:
+          # Google de mentira, sem rede. Fica fora do check --deploy, que roda como produção.
+          GOOGLE_OAUTH_SIMULATED: "true"
         run: |
           coverage run manage.py test
           coverage report
@@ -152,6 +155,7 @@ jobs:
           POSTGRES_DB=sigp
           POSTGRES_USER=sigp
           POSTGRES_PASSWORD=ci-password
+          GOOGLE_OAUTH_SIMULATED=true
           ENV
       # Antes do Compose: senão o Docker cria frontend/node_modules como root.
       - run: npm ci --prefix frontend
@@ -198,4 +202,4 @@ jobs:
       - name: Dependências importam na imagem python:3.15-slim
         run: >-
           docker run --rm --entrypoint python sigp:ci -c
-          "import cryptography.fernet, django, gunicorn, PIL.Image, psycopg; print('ok')"
+          "import cryptography.fernet, django, gunicorn, PIL.Image, psycopg, requests; print('ok')"
