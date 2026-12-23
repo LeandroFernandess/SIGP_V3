@@ -65,6 +65,17 @@ class GoogleAccountPasswordTests(PasswordSetTestCase):
         self.google(identity("maria@example.com"))
         self.assertEqual(self.current_code(), self.user.code)
 
+    def test_defining_the_password_clears_the_google_confirmation(self) -> None:
+        # A confirmação no Google valeu para criar a senha; daqui em diante, quem
+        # confirma a identidade é a senha (RF01.5b, RF01.10).
+        self.confirm_identity()
+        self.assertTrue(self.session_data()["reauth_recent"])
+
+        response = self.set_password()
+
+        self.assertEqual(response.status_code, 204, response.content)
+        self.assertFalse(self.session_data()["reauth_recent"])
+
     def test_native_validators_and_confirmation_apply_per_field(self) -> None:
         self.confirm_identity()
         cases = {

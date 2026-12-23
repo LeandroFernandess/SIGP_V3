@@ -1,5 +1,7 @@
 """O allauth só atende o que a SPA usa: sem segundo caminho de login (RF01.3, RF01.4)."""
 
+import time
+
 from allauth.socialaccount import app_settings as social_settings
 from django.conf import settings
 from django.contrib import admin
@@ -8,6 +10,7 @@ from django.test import TestCase
 from django.urls import URLPattern, URLResolver, get_resolver
 
 from accounts.models import User
+from accounts.services import REAUTH_SESSION_KEY
 from accounts.tests.google import (
     CALLBACK_PATH,
     PROVIDERS_URL,
@@ -145,6 +148,10 @@ class CsrfEnvelopeTests(TestCase):
 
     def test_unlinking_without_the_token(self) -> None:
         self.client.force_login(make_user("ana@example.com"))
+        # Com a confirmação recente (RF01.5b), a recusa que chega é a do CSRF.
+        session = self.client.session
+        session[REAUTH_SESSION_KEY] = int(time.time())
+        session.save()
 
         response = self.client.delete(
             PROVIDERS_URL,

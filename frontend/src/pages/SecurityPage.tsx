@@ -10,6 +10,7 @@ import { Spinner } from "../components/Spinner";
 import { fieldError, formError, textValue, useFocusOnError } from "../features/auth/forms";
 import { returnNotice } from "../features/auth/google";
 import { GoogleForm } from "../features/auth/GoogleForm";
+import { ReauthModal } from "../features/auth/ReauthModal";
 import { useSession, type AccountState } from "../features/auth/sessionContext";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Icon } from "../icons/Icon";
@@ -28,6 +29,7 @@ const UNLINK_REFUSALS: Record<string, string> = {
   no_password: "Defina uma senha antes de desvincular o Google.",
   disconnect_last: "Defina uma senha antes de desvincular o Google.",
   account_not_found: "Este vínculo não existe mais. Recarregue a página.",
+  reauth_required: "A confirmação venceu. Confirme a sua senha de novo para desvincular.",
 };
 
 /** Resultado de uma ação. A região fica na tela para o leitor de tela anunciar. */
@@ -130,8 +132,9 @@ function PasswordCard({ account, code }: { account: AccountState; code: string }
   );
 }
 
-/** Vincular e desvincular o Google (RF01.5b). */
-function GoogleCard() {
+/** Vincular e desvincular o Google (RF01.5b, RF01.10). */
+function GoogleCard({ account }: { account: AccountState }) {
+  const { refresh } = useSession();
   const queryClient = useQueryClient();
   const queryKey = ["google-accounts"];
   const accounts = useQuery({
@@ -141,14 +144,21 @@ function GoogleCard() {
     retry: false,
   });
   const [chosen, setChosen] = useState<ProviderAccount>();
+  const [reauthFor, setReauthFor] = useState<"link" | "unlink">();
   const unlink = useMutation({
     mutationFn: unlinkProviderAccount,
     onSettled: () => {
       setChosen(undefined);
       return queryClient.invalidateQueries({ queryKey });
     },
+    onError: (error) => {
+      // A confirmação venceu: a sessão volta a pedir a senha antes do desvínculo.
+      if (error instanceof ApiError && error.code === "reauth_required") refresh();
+    },
   });
   const google = accounts.data?.find((item) => item.provider.id === "google");
+  // Sem senha não há o que confirmar: o servidor recusa o desvínculo (CA-01.16).
+  const asksPassword = account.hasPassword && !account.reauthRecent;
   const refusal =
     unlink.error &&
     ((unlink.error instanceof ApiError ? UNLINK_REFUSALS[unlink.error.code] : undefined) ??
@@ -180,10 +190,27 @@ function GoogleCard() {
             variant="secondary"
             onClick={() => {
               unlink.reset();
-              setChosen(google);
+              if (asksPassword) setReauthFor("unlink");
+              else setChosen(google);
             }}
           >
             Desvincular Google
+          </Button>
+        </div>
+      ) : asksPassword ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-fg-soft">
+            Para vincular o Google, confirme a sua senha atual. A confirmação vale por 5 minutos.
+          </p>
+          <Button
+            variant="secondary"
+            icon="google"
+            onClick={() => {
+              unlink.reset();
+              setReauthFor("link");
+            }}
+          >
+            Vincular Google
           </Button>
         </div>
       ) : (
@@ -205,6 +232,23 @@ function GoogleCard() {
         }}
         onCancel={() => {
           setChosen(undefined);
+        }}
+      />
+      <ReauthModal
+        open={reauthFor !== undefined}
+        description={
+          reauthFor === "unlink"
+            ? "Para desvincular o Google, confirme a sua senha atual. A confirmação vale por 5 minutos."
+            : "Para vincular o Google, confirme a sua senha atual. A confirmação vale por 5 minutos."
+        }
+        onConfirmed={() => {
+          const action = reauthFor;
+          setReauthFor(undefined);
+          // A senha já foi confirmada: o desvínculo segue para a confirmação final.
+          if (action === "unlink" && google) setChosen(google);
+        }}
+        onCancel={() => {
+          setReauthFor(undefined);
         }}
       />
     </Card>
@@ -237,7 +281,7 @@ export function SecurityPage() {
       {arrival && <Notice {...arrival} />}
       <div className="flex flex-col gap-4">
         <PasswordCard account={account} code={user.code} />
-        <GoogleCard />
+        <GoogleCard account={account} />
       </div>
     </div>
   );

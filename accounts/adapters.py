@@ -27,6 +27,7 @@ EMAIL_NOT_VERIFIED = "email_nao_verificado"
 OTHER_ACCOUNT = "outra_conta"
 STALE_CONFIRMATION = "confirmacao_antiga"
 ALREADY_LINKED = "google_ja_vinculado"
+REAUTH_REQUIRED = "confirmacao_necessaria"
 
 # Quanto o relógio do Google pode estar adiantado em relação ao daqui.
 CLOCK_SKEW_SECONDS = 60
@@ -99,7 +100,7 @@ class SigpSocialAccountAdapter(DefaultSocialAccountAdapter):
         next_url = str(sociallogin.state.get("next") or return_url())
         if request.user.is_authenticated:
             if process == AuthProcess.CONNECT:
-                self._refuse_second_link(request, sociallogin, next_url)
+                self._authorize_connect(request, sociallogin, next_url)
                 return
             self._confirm_identity(request, sociallogin, next_url)
         if process == AuthProcess.CONNECT or sociallogin.is_existing:
@@ -111,11 +112,22 @@ class SigpSocialAccountAdapter(DefaultSocialAccountAdapter):
             # RF01.6: nunca vincula nem entra pelo e-mail.
             _leave(return_url(), erro=EMAIL_IN_USE)
 
+    def _authorize_connect(
+        self, request: HttpRequest, sociallogin: SocialLogin, next_url: str
+    ) -> None:
+        """Vincular o Google numa sessão aberta exige a senha atual (RF01.5b)."""
+        self._refuse_second_link(request, sociallogin, next_url)
+        # Sem a confirmação, numa sessão esquecida aberta alguém ligaria o próprio
+        # Google à conta e passaria a entrar sem a senha. Quem não tem senha não
+        # tem o que confirmar: o allauth já recusa o vínculo que sobraria único.
+        if cast(User, request.user).has_usable_password() and not services.has_recent_reauth(
+            request
+        ):
+            _leave(next_url, erro=REAUTH_REQUIRED)
+
     def _refuse_second_link(
         self, request: HttpRequest, sociallogin: SocialLogin, next_url: str
     ) -> None:
-        # Sem isto, numa sessão esquecida aberta alguém ligaria o próprio Google à
-        # conta e "confirmaria a identidade" com ele.
         linked = SocialAccount.objects.filter(
             user=cast(User, request.user), provider=sociallogin.account.provider
         )

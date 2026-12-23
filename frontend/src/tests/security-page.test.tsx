@@ -1,5 +1,5 @@
 /* Configurações → Segurança: definir senha e vincular o Google (RF01.5a, RF01.5b). */
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -7,12 +7,16 @@ import { address, fakeApi, heading, json, noContent, refusal, renderAt, signedIn
 
 const SESSION = "GET /api/v1/auth/session/";
 const SET = "POST /api/v1/auth/password/set/";
+const REAUTH = "POST /api/v1/auth/reauth/";
 const LIST = "GET /_allauth/browser/v1/account/providers";
 const UNLINK = "DELETE /_allauth/browser/v1/account/providers";
 const PATH = "/configuracoes/seguranca";
+const REDIRECT_FORM = 'form[action="/_allauth/browser/v1/auth/provider/redirect"]';
 
 const googleOnly = { ...signedIn, has_password: false };
 const confirmed = { ...googleOnly, reauth_recent: true };
+/** Conta com senha que acabou de confirmar a senha atual. */
+const confirmedPassword = { ...signedIn, reauth_recent: true };
 
 const account = {
   uid: "108",
@@ -35,6 +39,11 @@ async function submitPassword(password = "uma senha nova e longa", confirm = pas
   await userEvent.type(await screen.findByLabelText(/^Nova senha/), password);
   await userEvent.type(screen.getByLabelText(/^Confirme a nova senha/), confirm);
   await userEvent.click(await button("Definir senha"));
+}
+
+async function confirmCurrentPassword(password = "a senha atual bem longa") {
+  await userEvent.type(await screen.findByLabelText(/^Senha atual/), password);
+  await userEvent.click(await button("Confirmar"));
 }
 
 beforeEach(() => {
@@ -141,8 +150,8 @@ describe(PATH, () => {
   });
 
   describe("Google", () => {
-    it("sem vínculo, oferece vincular por formulário comum", async () => {
-      fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked() });
+    it("sem vínculo e com a senha confirmada, oferece vincular por formulário comum", async () => {
+      fakeApi({ [SESSION]: json(200, confirmedPassword), [LIST]: linked() });
       renderAt(PATH);
 
       const form = await fields("Vincular Google");
@@ -156,8 +165,77 @@ describe(PATH, () => {
       });
     });
 
-    it("com vínculo, mostra a conta e desvincula depois de confirmar", async () => {
-      const api = fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked(account) });
+    it("sem confirmação recente, pede a senha antes de vincular (CA-01.18)", async () => {
+      const api = fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(),
+        [REAUTH]: noContent,
+      });
+      renderAt(PATH);
+
+      await userEvent.click(await button("Vincular Google"));
+
+      const dialog = screen.getByRole("dialog");
+      expect(
+        within(dialog).getByText(/Para vincular o Google, confirme a sua senha atual/),
+      ).toBeDefined();
+      expect(document.querySelector(REDIRECT_FORM)).toBeNull();
+
+      api.on(SESSION, json(200, confirmedPassword));
+      await confirmCurrentPassword();
+
+      expect(api.last("POST", "/api/v1/auth/reauth/")?.body).toEqual({
+        password: "a senha atual bem longa",
+      });
+      const form = await fields("Vincular Google");
+      expect(form.values.process).toBe("connect");
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+    });
+
+    it("senha errada mostra o erro no campo e mantém o diálogo", async () => {
+      fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(),
+        [REAUTH]: refusal(400, "validation_error", "Verifique os campos informados.", {
+          password: ["Senha incorreta."],
+        }),
+      });
+      renderAt(PATH);
+
+      await userEvent.click(await button("Vincular Google"));
+      await confirmCurrentPassword("errada");
+
+      expect(await screen.findByText("Senha incorreta.")).toBeDefined();
+      expect(screen.getByRole("dialog")).toBeDefined();
+      expect(document.activeElement).toBe(screen.getByLabelText(/^Senha atual/));
+    });
+
+    it("cancelar o pedido de senha não mostra o formulário do Google", async () => {
+      fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked() });
+      renderAt(PATH);
+
+      await userEvent.click(await button("Vincular Google"));
+      await userEvent.click(await button("Cancelar"));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.querySelector(REDIRECT_FORM)).toBeNull();
+    });
+
+    it("fechar o pedido de senha também não vincula", async () => {
+      fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked() });
+      renderAt(PATH);
+
+      await userEvent.click(await button("Vincular Google"));
+      await userEvent.click(await button("Fechar"));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.querySelector(REDIRECT_FORM)).toBeNull();
+    });
+
+    it("com vínculo e a senha confirmada, desvincula depois de confirmar", async () => {
+      const api = fakeApi({ [SESSION]: json(200, confirmedPassword), [LIST]: linked(account) });
       renderAt(PATH);
       api.on(UNLINK, linked());
 
@@ -173,8 +251,40 @@ describe(PATH, () => {
       expect(call?.headers.get("X-CSRFToken")).toBe("abc123");
     });
 
+    it("sem confirmação recente, desvincular pede a senha antes (CA-01.19)", async () => {
+      const api = fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(account),
+        [REAUTH]: noContent,
+      });
+      renderAt(PATH);
+
+      await userEvent.click(await button("Desvincular Google"));
+
+      const dialog = screen.getByRole("dialog");
+      expect(
+        within(dialog).getByText(/Para desvincular o Google, confirme a sua senha atual/),
+      ).toBeDefined();
+      expect(api.last("DELETE", "/_allauth/browser/v1/account/providers")).toBeUndefined();
+
+      api.on(SESSION, json(200, confirmedPassword));
+      await confirmCurrentPassword();
+
+      // A senha confirmada, segue a confirmação final do desvínculo.
+      expect(await screen.findByText("Desvincular Google?")).toBeDefined();
+      api.on(UNLINK, linked());
+      api.on(LIST, linked());
+      await userEvent.click(await button("Desvincular"));
+
+      expect(await screen.findByText("Google desvinculado.")).toBeDefined();
+      expect(api.last("DELETE", "/_allauth/browser/v1/account/providers")?.body).toEqual({
+        provider: "google",
+        account: "108",
+      });
+    });
+
     it("cancelar a confirmação não desvincula", async () => {
-      const api = fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked(account) });
+      const api = fakeApi({ [SESSION]: json(200, confirmedPassword), [LIST]: linked(account) });
       renderAt(PATH);
 
       await userEvent.click(await button("Desvincular Google"));
@@ -188,6 +298,7 @@ describe(PATH, () => {
       ["no_password", "Defina uma senha antes de desvincular o Google."],
       ["disconnect_last", "Defina uma senha antes de desvincular o Google."],
       ["account_not_found", "Este vínculo não existe mais."],
+      ["reauth_required", "A confirmação venceu."],
       ["qualquer_outro", "Não foi possível desvincular o Google."],
     ])("recusa %s aparece em português (CA-01.16)", async (code, message) => {
       fakeApi({
@@ -235,6 +346,7 @@ describe(PATH, () => {
       ["google=vinculado&erro=google_ja_vinculado", "Desvincule-a antes de vincular outra."],
       ["erro=outra_conta", "Essa não é a conta Google vinculada a este usuário."],
       ["erro=confirmacao_antiga", "autenticação antiga"],
+      ["erro=confirmacao_necessaria", "Confirme a sua senha atual e vincule o Google de novo."],
     ])("o retorno %s vira uma mensagem", async (search, message) => {
       fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked(account) });
       renderAt(`${PATH}?${search}`);

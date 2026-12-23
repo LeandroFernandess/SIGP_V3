@@ -28,6 +28,15 @@ async function chooseGoogleAccount(page: Page, baseURL: string | undefined, emai
 const continueWithGoogle = (page: Page) =>
   page.getByRole("button", { name: "Continuar com Google" }).click();
 
+/** Confirma a senha atual no diálogo que antecede vincular ou desvincular (RF01.5b). */
+async function confirmCurrentPassword(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Confirme sua senha" });
+  await expect(dialog).toBeVisible();
+  await page.getByLabel(/^Senha atual/).fill(PASSWORD);
+  await dialog.getByRole("button", { name: "Confirmar", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 /** Primeiro acesso pelo Google: aceite e código. Termina na escolha de seções. */
 async function createGoogleAccount(page: Page): Promise<string> {
   await page.goto("/entrar");
@@ -136,7 +145,12 @@ test("J3c: conta local vincula o Google e depois entra por ele na mesma conta", 
   await checkScreen(page, "Segurança");
   await expect(page.getByText("Esta conta já tem uma senha.")).toBeVisible();
 
+  // RF01.5b: a senha atual é pedida antes de vincular; só depois aparece o formulário do Google.
   await page.getByRole("button", { name: "Vincular Google" }).click();
+  await confirmCurrentPassword(page);
+  const linkForm = page.locator('form[action="/_allauth/browser/v1/auth/provider/redirect"]');
+  await expect(linkForm).toBeVisible();
+  await linkForm.getByRole("button", { name: "Vincular Google" }).click();
 
   await expect(page.getByText("Google vinculado.")).toBeVisible();
   await expect(page.getByText(googleEmail)).toBeVisible();
@@ -151,9 +165,10 @@ test("J3c: conta local vincula o Google e depois entra por ele na mesma conta", 
   await page.goto("/");
   await expect(page.getByText(`Código ${code}`)).toBeVisible();
 
-  // Com senha definida, dá para desvincular.
+  // Com senha definida, dá para desvincular — também depois de confirmar a senha.
   await page.goto(SECURITY);
   await page.getByRole("button", { name: "Desvincular Google" }).click();
+  await confirmCurrentPassword(page);
   await page.getByRole("button", { name: "Desvincular", exact: true }).click();
   await expect(page.getByText("Google desvinculado.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Vincular Google" })).toBeVisible();

@@ -14,6 +14,8 @@ const MARKERS: Record<string, string> = {
   confirmacao_antiga:
     "O Google reaproveitou uma autenticação antiga. Saia da sua conta Google, entre de novo e confirme outra vez.",
   google_ja_vinculado: "Já há uma conta Google vinculada. Desvincule-a antes de vincular outra.",
+  confirmacao_necessaria:
+    "Confirme a sua senha atual e vincule o Google de novo. A confirmação vale por 5 minutos.",
 };
 
 /** Códigos `?error=` do allauth. */

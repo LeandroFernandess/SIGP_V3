@@ -51,6 +51,11 @@ def has_recent_reauth(request: HttpRequest) -> bool:
     return isinstance(at, int) and 0 <= time.time() - at < REAUTH_TIMEOUT_SECONDS
 
 
+def clear_reauth(request: HttpRequest) -> None:
+    """Esquece a confirmação: ela valia para antes desta mudança."""
+    request.session.pop(REAUTH_SESSION_KEY, None)
+
+
 def mark_new_account(request: HttpRequest, user: User) -> None:
     """Pede que a SPA mostre o código desta conta recém-criada."""
     request.session[NEW_ACCOUNT_SESSION_KEY] = user.pk
@@ -262,6 +267,9 @@ def set_password(request: HttpRequest, *, new_password: str, new_password_confir
     _save_new_password(user, new_password, new_password_confirm)
     # Trocar a senha muda o hash da sessão: sem isto, a pessoa sairia.
     update_session_auth_hash(request, user)
+    # A confirmação no Google que permitiu definir a senha não vale como
+    # confirmação da senha nova (RF01.5b, RF01.10).
+    clear_reauth(request)
 
 
 def _save_new_password(user: User, new_password: str, new_password_confirm: str) -> None:

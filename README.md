@@ -132,7 +132,8 @@ tabela `sigp_cache`, login e recuperação de senha respondem 500.
 - **Definir senha** (Configurações → Segurança, só em conta sem senha): pede antes uma confirmação
   no Google, válida por 5 minutos. Depois disso a conta também entra com código e senha.
 - **Vincular e desvincular** (mesma tela): uma conta Google por usuário. Só dá para desvincular
-  com senha definida.
+  com senha definida. As duas ações pedem a senha atual (a confirmação vale por 5 minutos), como
+  no cofre: uma sessão esquecida aberta não basta para ligar outro Google à conta.
 - **Admin:** o login em `ADMIN_URL` usa o mesmo código e senha, mas **não tem o limite de
   tentativas** nem 2FA (Sprints 10B e 11F). Não o exponha antes disso.
 
