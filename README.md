@@ -3,9 +3,10 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 2 (autenticação local). Há cadastro, login pelo código SIGP, logout,
-recuperação de senha e a política de privacidade, sobre o design system e o layout interno da
-Sprint 1. O login com Google chega na Sprint 3; a escolha de seções, na Sprint 4.
+**Estado:** Sprint 3 (login com Google). Há cadastro, login pelo código SIGP ou pelo Google,
+logout, recuperação de senha, definição de senha e vínculo do Google em Configurações → Segurança
+e a política de privacidade, sobre o design system e o layout interno da Sprint 1. A escolha de
+seções chega na Sprint 4.
 
 ## Pré-requisitos
 
@@ -63,15 +64,18 @@ Variáveis da autenticação:
 
 | Variável | Padrão | Para quê |
 |---|---|---|
-| `FRONTEND_BASE_URL` | `http://localhost:5173` | Base do link de redefinição de senha |
+| `GOOGLE_OAUTH_CLIENT_ID` | vazio | OAuth Client do Google ([Login com Google](#login-com-google)) |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | vazio | Secret do mesmo client |
+| `GOOGLE_OAUTH_SIMULATED` | `False` | **Só testes e E2E:** Google de mentira. Recusado com `DEBUG=False` |
+| `FRONTEND_BASE_URL` | `http://localhost:5173` | Base dos links para a SPA (e-mail de redefinição e retornos do allauth) |
 | `PRIVACY_POLICY_VERSION` | `2026-12` | Versão da política gravada no aceite |
 | `EMAIL_FILE_PATH` | `./.mail` | Pasta do backend de e-mail em arquivo (só com `DEBUG=True`) |
 | `NUM_PROXIES` | `0` | Proxies confiáveis na frente do Django, para achar o IP real no limite de tentativas. Atrás do Traefik, **precisa** ser ajustado, senão todos dividem o mesmo contador |
 | `BUILD_VERSION` | `dev` | Versão informada por `session/`; a imagem a recebe como `--build-arg` |
 | `TEST_DATABASE_NAME` | `test_<banco>` | Nome do banco de testes (o E2E usa `test_sigp_e2e`) |
 
-Credenciais externas (Google, Gmail, Hermes, GitHub) só são necessárias nas sprints que as
-usam. Qualquer variável aceita a forma `NOME_FILE`, apontando para um arquivo (Docker secret),
+Credenciais externas (Gmail, Hermes, GitHub) só são necessárias nas sprints que as usam. Sem as
+do Google, tudo funciona menos o botão "Continuar com Google". Qualquer variável aceita a forma `NOME_FILE`, apontando para um arquivo (Docker secret),
 que tem prioridade sobre `NOME`. O `.env` nunca é versionado.
 
 ## Como executar
@@ -121,6 +125,14 @@ tabela `sigp_cache`, login e recuperação de senha respondem 500.
   `python manage.py shell -c "from django.core.cache import cache; cache.clear()"`.
 - **Recuperação** (`/recuperar-senha`): código ou e-mail. A resposta é a mesma, exista a conta ou
   não. Conta sem senha definida não recebe link.
+- **Google** ("Continuar com Google", em `/entrar` e `/cadastro`): no primeiro acesso a conta é
+  criada sem senha; a pessoa aceita a política (`/aceite`), vê o código (`/seu-codigo`) e segue
+  para o onboarding. Nos acessos seguintes entra direto. Se o e-mail do Google já for de uma conta
+  local, **não entra nem vincula**: é preciso entrar com código e senha e vincular.
+- **Definir senha** (Configurações → Segurança, só em conta sem senha): pede antes uma confirmação
+  no Google, válida por 5 minutos. Depois disso a conta também entra com código e senha.
+- **Vincular e desvincular** (mesma tela): uma conta Google por usuário. Só dá para desvincular
+  com senha definida.
 - **Admin:** o login em `ADMIN_URL` usa o mesmo código e senha, mas **não tem o limite de
   tentativas** nem 2FA (Sprints 10B e 11F). Não o exponha antes disso.
 
@@ -135,6 +147,56 @@ O e-mail sai em *quoted-printable*: o link pode vir quebrado em duas linhas. Jun
 termina em `=` com a seguinte (sem o `=`) antes de abrir. O backend em arquivo grava links de
 redefinição em disco, por isso o Django **se recusa a subir** com ele quando `DEBUG=False`. A
 pasta `.mail/` não é versionada; apague os arquivos quando quiser.
+
+## Login com Google
+
+### Criar o OAuth Client
+
+No [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Crie (ou escolha) um projeto e abra **Google Auth Platform**.
+2. Em **Branding** e **Audience**, preencha o nome do app e o e-mail de contato e escolha o tipo
+   **External**. Em desenvolvimento basta deixar o app em **Testing** e adicionar a sua conta
+   Google em **Test users**.
+3. Em **Clients**, crie um client do tipo **Web application** com:
+   - **Authorized JavaScript origins:** `http://localhost:5173`
+   - **Authorized redirect URIs:** `http://localhost:5173/accounts/google/login/callback/`
+     (com a barra no fim)
+4. Copie o client ID e o secret para o `.env`, em `GOOGLE_OAUTH_CLIENT_ID` e
+   `GOOGLE_OAUTH_CLIENT_SECRET`, e reinicie o Django (no modo A:
+   `docker compose up -d --force-recreate app`).
+
+Em produção, acrescente ao client a origem e o callback do domínio
+(`https://<DOMAIN>/accounts/google/login/callback/`).
+
+Para testar, abra **`http://localhost:5173`** (não `127.0.0.1`: o Google compara o endereço
+literalmente), clique em "Continuar com Google" e use a conta cadastrada como test user.
+
+### Confirmação de identidade: o que o Google garante
+
+Para definir a senha, o SIGP manda a pessoa de volta ao Google e só aceita **a mesma** conta. Ele
+pede `prompt=login` e o horário da autenticação (`auth_time`), mas o Google
+[não documenta](https://developers.google.com/identity/openid-connect/reference) o `prompt=login`
+e [não oferece reautenticação forçada](https://developers.google.com/identity/siwg/security-bundle).
+**Quem tiver o navegador com a sessão do Google aberta confirma sem digitar a senha.** O
+`auth_time` só vem de app publicado e verificado com *Session age claims* ligado; quando vem com
+mais de 5 minutos, a confirmação é recusada.
+
+### Google simulado (somente testes e E2E)
+
+Com `GOOGLE_OAUTH_SIMULATED=true`, o fluxo do allauth é o mesmo, mas a tela do Google é uma view
+local e nada sai para a rede. **Qualquer pessoa entra como qualquer conta**: nunca ligue fora de
+testes. O Django se recusa a subir com ele quando `DEBUG=False`.
+
+A conta que o "Google" devolve vem do cookie `sigp_google_simulado`, em formato de query string:
+`email`, `name`, `given_name`, `family_name`, `sub` (por padrão, derivado do e-mail),
+`verified` (`false` simula e-mail não confirmado), `auth_time` (segundos Unix) e `error` (ex.:
+`access_denied` simula o cancelamento). Sem cookie, entra `pessoa.simulada@example.com`. No
+console do navegador:
+
+```js
+document.cookie = "sigp_google_simulado=email=ana@example.com&name=Ana; path=/";
+```
 
 ## Superusuário `SIGP01`
 
@@ -165,8 +227,9 @@ npm run test:e2e --prefix frontend                     # Playwright + axe em 375
 O E2E faz o build da SPA e sobe o Django e o Vite em `127.0.0.1:8000` e `:5173` (as portas
 precisam estar livres; pare a stack do Compose). O Django sobe com `testserver`, num banco
 descartável (`test_sigp_e2e`): as contas dos testes **não** entram no banco de desenvolvimento nem
-consomem códigos dele. As telas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a página
-servida pelo Django (tema e CSP).
+consomem códigos dele. Ele também liga o Google simulado, então o E2E não precisa de credenciais
+nem de internet. As telas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a página servida pelo
+Django (tema e CSP).
 
 Para testar uma stack já no ar, informe `E2E_BASE_URL=http://127.0.0.1:5173` (e, se o Django não
 estiver em `:8000`, `E2E_DJANGO_URL`). Nesse caso, rode `npm run build --prefix frontend` **antes**
@@ -177,7 +240,7 @@ projeto Compose descartável (com a stack principal parada) e apague-o depois:
 
 ```bash
 docker compose stop
-docker compose -p sigp_e2e up -d --build
+GOOGLE_OAUTH_SIMULATED=true docker compose -p sigp_e2e up -d --build
 E2E_BASE_URL=http://127.0.0.1:5173 npm run test:e2e --prefix frontend
 docker compose -p sigp_e2e down -v
 docker compose start
@@ -275,13 +338,13 @@ logado (`User.theme`) ou, sem sessão, o do cookie. Gravar o tema no usuário ch
 ```text
 core/      projeto Django (settings único, rotas)
 base/      models base, isolamento por dono, erros da API, health, página da SPA
-accounts/  usuário, código SIGP, login, limite de tentativas, /api/v1/auth/
+accounts/  usuário, código SIGP, login, Google (allauth e simulador), /api/v1/auth/
 frontend/  SPA (Vite)
   src/app/            rotas, layout interno e provedores
   src/components/     componentes do design system
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
-  src/features/       sessão
+  src/features/       sessão e fluxo do Google
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste
