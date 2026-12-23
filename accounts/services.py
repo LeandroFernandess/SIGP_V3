@@ -47,7 +47,8 @@ def record_reauth(request: HttpRequest) -> None:
 def has_recent_reauth(request: HttpRequest) -> bool:
     """Se a confirmação ainda vale."""
     at = request.session.get(REAUTH_SESSION_KEY)
-    return isinstance(at, int) and time.time() - at < REAUTH_TIMEOUT_SECONDS
+    # Um momento no futuro não vale: senão duraria mais que o prazo.
+    return isinstance(at, int) and 0 <= time.time() - at < REAUTH_TIMEOUT_SECONDS
 
 
 def mark_new_account(request: HttpRequest, user: User) -> None:

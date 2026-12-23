@@ -28,6 +28,9 @@ OTHER_ACCOUNT = "outra_conta"
 STALE_CONFIRMATION = "confirmacao_antiga"
 ALREADY_LINKED = "google_ja_vinculado"
 
+# Quanto o relógio do Google pode estar adiantado em relação ao daqui.
+CLOCK_SKEW_SECONDS = 60
+
 
 def return_url() -> str:
     """Tela de retorno da SPA."""
@@ -37,6 +40,15 @@ def return_url() -> str:
 def _leave(url: str, **params: str) -> Never:
     """Encerra o fluxo do allauth com um redirecionamento, sem tocar na sessão."""
     raise ImmediateHttpResponse(HttpResponseRedirect(add_query_params(url, params)))
+
+
+def _is_recent_authentication(auth_time: object) -> bool:
+    """Se o ``auth_time`` informado pelo Google vale como autenticação de agora."""
+    # Vem do ``extra_data``: o tipo se confere antes da conta.
+    if isinstance(auth_time, bool) or not isinstance(auth_time, int):
+        return False
+    now = time.time()
+    return now - services.REAUTH_TIMEOUT_SECONDS <= auth_time <= now + CLOCK_SKEW_SECONDS
 
 
 def _verified_email(sociallogin: SocialLogin) -> str:
@@ -122,7 +134,7 @@ class SigpSocialAccountAdapter(DefaultSocialAccountAdapter):
         if sociallogin.state.get(REAUTH_STATE_KEY) != user.pk or user.has_usable_password():
             _leave(next_url)
         auth_time = sociallogin.account.extra_data.get("auth_time")
-        if auth_time is not None and time.time() - auth_time > services.REAUTH_TIMEOUT_SECONDS:
+        if auth_time is not None and not _is_recent_authentication(auth_time):
             _leave(next_url, erro=STALE_CONFIRMATION)
         services.record_reauth(request)
         _leave(next_url, reauth="ok")

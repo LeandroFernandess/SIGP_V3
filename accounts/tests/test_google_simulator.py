@@ -49,4 +49,6 @@ class IdTokenTests(SimpleTestCase):
         for value in (None, "", "sem-pontos", token("não é json"), token("[1]"), token("{}")):
             with self.subTest(value=value):
                 self.assertIsNone(id_token_auth_time(value))
-        self.assertIsNone(id_token_auth_time(token('{"auth_time": "ontem"}')))
+        for claim in ('"ontem"', "123.5", "true", "false", "null"):
+            with self.subTest(claim=claim):
+                self.assertIsNone(id_token_auth_time(token(f'{{"auth_time": {claim}}}')))

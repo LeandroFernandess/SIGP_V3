@@ -42,7 +42,8 @@ def id_token_auth_time(id_token: object) -> int | None:
         value = claims["auth_time"]
     except IndexError, KeyError, TypeError, ValueError:
         return None
-    return value if isinstance(value, int) else None
+    # ``bool`` é subclasse de ``int``.
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 class SigpGoogleOAuth2Adapter(GoogleOAuth2Adapter):

@@ -6,7 +6,7 @@ from unittest import mock
 
 from allauth.socialaccount.models import SocialAccount
 
-from accounts import services
+from accounts import google_simulator, services
 from accounts.models import User
 from accounts.tests.google import COOKIE, GoogleTestCase, identity, query
 from base.tests.utils import TEST_PASSWORD, make_user
@@ -72,6 +72,39 @@ class SameAccountTests(ReauthTestCase):
         destination = self.confirm(identity("maria@example.com", auth_time=now))
 
         self.assertEqual(destination, f"{SECURITY}?reauth=ok")
+
+    def test_an_authentication_in_the_future_is_refused(self) -> None:
+        for seconds in (120, 3600):
+            with self.subTest(seconds=seconds):
+                future = str(int(time.time()) + seconds)
+
+                destination = self.confirm(identity("maria@example.com", auth_time=future))
+
+                self.assertEqual(destination, f"{SECURITY}?erro=confirmacao_antiga")
+                self.assertFalse(self.session_data()["reauth_recent"])
+
+    def test_a_small_clock_difference_is_tolerated(self) -> None:
+        ahead = str(int(time.time()) + 1)
+
+        destination = self.confirm(identity("maria@example.com", auth_time=ahead))
+
+        self.assertEqual(destination, f"{SECURITY}?reauth=ok")
+
+    def test_an_authentication_time_of_another_type_is_refused(self) -> None:
+        profile = google_simulator._profile
+        # O userinfo também vai para o extra_data: nada garante o tipo.
+        for value in ("ontem", str(int(time.time())), time.time()):
+            with (
+                self.subTest(value=value),
+                mock.patch(
+                    "accounts.google_simulator._profile",
+                    lambda who, value=value: {**profile(who), "auth_time": value},
+                ),
+            ):
+                destination = self.confirm(identity("maria@example.com"))
+
+                self.assertEqual(destination, f"{SECURITY}?erro=confirmacao_antiga")
+                self.assertFalse(self.session_data()["reauth_recent"])
 
     def test_a_flow_started_before_the_login_does_not_count(self) -> None:
         self.client.logout()

@@ -1,5 +1,8 @@
 """Definir senha em contas do Google: CA-01.13 e CA-01.14 (RF01.5a)."""
 
+import time
+
+from accounts import services
 from accounts.models import User
 from accounts.tests.google import GoogleTestCase, identity
 from base.tests.utils import TEST_PASSWORD, make_user
@@ -33,6 +36,14 @@ class GoogleAccountPasswordTests(PasswordSetTestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["code"], "reauth_required")
         self.assertFalse(User.objects.get(pk=self.user.pk).has_usable_password())
+
+    def test_a_confirmation_dated_in_the_future_does_not_count(self) -> None:
+        session = self.client.session
+        session[services.REAUTH_SESSION_KEY] = int(time.time()) + 3600
+        session.save()
+
+        self.assertFalse(self.session_data()["reauth_recent"])
+        self.assertEqual(self.set_password().json()["code"], "reauth_required")
 
     def test_after_confirming_both_ways_in_work(self) -> None:
         self.confirm_identity()
