@@ -43,16 +43,17 @@ const notify = () => {
 
 function onPopState(event: PopStateEvent) {
   const next = positionOf(event.state);
-  if (pending && next !== undefined) {
+  const undoing = pending;
+  pending = undefined;
+  if (undoing && next !== undefined) {
     // Outro voltar antes de a correção terminar: insiste no mesmo destino.
-    if (next !== pending.target) {
-      window.history.go(pending.target - next);
+    if (next !== undoing.target) {
+      pending = undoing;
+      window.history.go(undoing.target - next);
       return;
     }
-    const { step } = pending;
-    pending = undefined;
     position = next;
-    popHandler?.arrive(step);
+    popHandler?.arrive(undoing.step);
   } else {
     // Sem marca, a entrada não é do app: é nova, depois da atual (âncora digitada).
     const reached = next ?? position + 1;
