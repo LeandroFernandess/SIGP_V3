@@ -3,10 +3,11 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 4 (seções). Há cadastro, login pelo código SIGP ou pelo Google, logout,
+**Estado:** Sprint 4B (guias internas). Há cadastro, login pelo código SIGP ou pelo Google, logout,
 recuperação de senha, definição de senha, vínculo do Google, a política de privacidade, a escolha
-das seções, a sidebar que acompanha a escolha, o perfil e o Início, sobre o design system da
-Sprint 1. As telas de cada seção (tarefas, compras etc.) chegam a partir da Sprint 6.
+das seções, a sidebar que acompanha a escolha, o perfil, o Início e as guias internas, sobre o
+design system da Sprint 1. As telas de cada seção (tarefas, compras etc.) chegam a partir da
+Sprint 6.
 
 ## Pré-requisitos
 
@@ -236,6 +237,71 @@ são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indis
 `enabled` ou `confirm_delete`; e `confirm_delete_required`, quando há dados e falta a confirmação
 (nada é alterado).
 
+## Guias internas
+
+A área de conteúdo tem uma barra de guias (abaixo de 768 px, uma lista suspensa). Cada guia guarda a
+própria tela, rolagem, histórico e o que foi digitado, sem novo login.
+
+| Gesto | O que faz |
+|---|---|
+| Clique na sidebar | Abre na guia ativa. Se o item já estiver aberto em outra guia, vai para ela |
+| Ctrl/Cmd + clique ou clique do meio | Abre numa guia nova. Uma seção já aberta é focada; Início e Configurações ganham outra guia |
+| "+" ou Alt+T | Guia nova no Início |
+| × na guia, Delete na barra ou Alt+W | Fecha. Com formulário alterado, pede confirmação. A última volta ao Início |
+| Alt+1 … Alt+8 | Vai para a guia da posição |
+| Setas, Home e End (foco na barra) | Vai para a guia vizinha, a primeira ou a última; Enter ativa a focada |
+
+- **Limite:** 8 guias. A nona é recusada com um aviso.
+- **Atalhos:** funcionam também dentro dos campos e são ignorados com um modal ou a gaveta abertos.
+  Ctrl/Cmd+T e Ctrl/Cmd+W são do navegador e não são capturados. Alt+número e Alt+letra podem
+  colidir com atalhos do navegador ou do macOS: não foram verificados em navegadores reais.
+- **Endereço e voltar:** a barra de endereço mostra a rota da guia ativa. Abrir uma tela cria uma
+  entrada no histórico do navegador; trocar de guia só substitui o endereço. Voltar e avançar do
+  navegador valem **só para a guia ativa**, pelo histórico dela.
+- **Recarregar:** a ordem, a rota de cada guia e a ativa ficam no `sessionStorage`
+  (`sigp_tabs_v1`: `{version, owner, tabs: [{id, path}], activeId}`), só nesta aba do navegador.
+  Nada do que foi digitado é guardado, e os históricos não sobrevivem. O endereço digitado vence: vai
+  para a guia que já o mostra ou para a do mesmo item, senão para a ativa. Sem nada salvo, um
+  endereço diferente de `/` abre como segunda guia, depois do Início.
+- **Sessão:** um 401 em qualquer guia leva a `/entrar?next=<rota ativa>`; depois do login, as guias
+  voltam (sem o texto não salvo). "Sair" apaga as guias salvas, e outra conta não as vê.
+- **Seção desativada:** as guias dela são fechadas, com um aviso. Quem chega à rota dela depois (link,
+  favorito) continua vendo "A seção X está desativada". A desativação feita em outra aba do navegador
+  é percebida quando o catálogo é buscado de novo (por exemplo, ao voltar o foco à janela).
+- **Endereços:** telas públicas digitadas no endereço ficam fora das guias; rota desconhecida mostra a
+  página 404 inteira.
+
+### Por dentro
+
+`frontend/src/tabs/` tem o estado (`reducer.ts`, `useReducer` + contexto em `TabsProvider.tsx`), as
+rotas e rótulos (`routes.tsx`, `paths.ts`), o armazenamento (`storage.ts`), os atalhos e o
+`useDirtyForm`. Cada guia é um painel com o próprio `createMemoryRouter`, criado uma vez e guardado
+fora do estado do React (`routerRegistry.ts`), e continua montado com `hidden`. Como o React Router
+não aceita um roteador dentro de outro, o app não usa `BrowserRouter`: `app/AppRoot.tsx` mostra as
+guias **ou** as rotas públicas, e `app/address.ts` lê e escreve a barra de endereço. O cache do
+TanStack Query é um só, então uma gravação numa guia atualiza as outras.
+
+### Como uma tela nova se integra
+
+1. **Rota:** uma tela de seção é coberta pela rota `<seção>/*` de `tabs/routes.tsx` (o `SectionRoute`
+   a mostra, inclusive as subrotas). Outra tela privada entra em `TAB_ROUTES`; um prefixo novo, fora
+   de `/`, `/configuracoes` e das seções, também em `isAppPath` (`tabs/paths.ts`) e em
+   `app/AppRoutes.tsx`.
+2. **Rótulo e ícone da guia:** os das seções vêm do catálogo da API. Telas de Configurações entram no
+   mapa `SETTINGS_PAGES` de `tabs/paths.ts`; outros casos, em `describePath`.
+3. **Formulário:** chame `useDirtyForm(alterado)`, comparando os campos com o valor carregado, e volte
+   a `false` ao salvar. Se a tela recarrega dados com o formulário montado, atualize só os campos que
+   a pessoa não mexeu (como em `ProfilePage`).
+4. **Várias cópias montadas:** ids com `useId`, camadas modais com `Modal`/`ConfirmModal` (somem com a
+   guia oculta), título com `useDocumentTitle`, e `useTabActive()` antes de redirecionar, ouvir
+   eventos de `window` ou `document` ou rodar um temporizador.
+
+O que **não** fazer: guardar estado da tela fora do componente (variável de módulo, store global), que
+as guias passariam a compartilhar; `<a href>` interno ou `window.location`, que recarregam a página e
+perdem o que foi digitado em todas as guias (use `Link` e `useNavigate`); ligar uma tela privada a uma
+rota pública no mesmo quadro (dentro da guia ela não existe; use `target="_blank"`); e colocar dado de
+formulário em `sessionStorage`.
+
 ## Como adicionar uma seção nova ao catálogo
 
 Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da ilustração.
@@ -295,7 +361,8 @@ Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da 
    (`frontend/src/app/sections.ts`; o `path` é o mesmo do catálogo); o ícone a
    `src/icons/registry.ts`, se for novo; e a ilustração em `src/illustrations/svg/recipes.svg`,
    registrada em `Illustration.tsx`. Rótulo, ícone, ordem e quem está ativo vêm da API. Quando a
-   seção ganhar tela própria, o `SectionRoute` passa a mostrá-la no lugar do provisório.
+   seção ganhar tela própria, o `SectionRoute` passa a mostrá-la no lugar do provisório, e o
+   formulário dela usa o `useDirtyForm` ([Guias internas](#guias-internas)).
 6. **Testes:** o catálogo de mentira do Vitest (`src/tests/fakeApi.tsx`), as listas e contagens dos
    testes de `sections/tests/` e do frontend e E2E que citam as 11 seções, e testes da app para o
    impacto e a purga (inclusive que os dados de outro usuário ficam intactos). O teste
@@ -409,7 +476,7 @@ Ficam em `frontend/src/components/`, um por arquivo, com TSDoc: `Button`, `IconB
 `Textarea`, `Select`, `Checkbox`, `Switch`, `Card`, `List` (tabela que vira cartões abaixo de
 768 px), `Badge`, `Modal`, `ConfirmModal`, `Toast` (`ToastProvider` e `useToast`), `EmptyState`,
 `Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar`, `Spinner` e `LoadError`. O layout interno é o
-`app/AppShell.tsx`: sidebar fixa a partir de 1024 px e gaveta abaixo disso.
+`app/AppShell.tsx`: sidebar fixa a partir de 1024 px e gaveta abaixo disso; a `TabBar` fica na topbar.
 
 Camada modal nova usa o hook `hooks/useDialog.ts` (foco preso, Esc e devolução do foco). Cada tela
 define o título com `hooks/useDocumentTitle.ts`.
@@ -446,7 +513,8 @@ base/      models base, isolamento por dono, erros da API, health, página da SP
 accounts/  usuário, código SIGP, login, Google (allauth e simulador), perfil, /api/v1/auth/ e /me/
 sections/  catálogo, escolha das seções, exclusão de dados ao desativar, /api/v1/sections/
 frontend/  SPA (Vite)
-  src/app/            rotas, layout interno e provedores
+  src/app/            rotas, endereço, layout interno e provedores
+  src/tabs/           guias internas
   src/components/     componentes do design system
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
