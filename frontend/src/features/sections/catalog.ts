@@ -5,6 +5,7 @@ import { ICONS, type IconName } from "../../icons/registry";
 import { api } from "../../lib/api";
 import type { components } from "../../lib/api/schema";
 import { SESSION_KEY, type SessionData } from "../auth/session";
+import { DASHBOARD_KEY } from "../dashboard/api";
 
 /** Uma seção do catálogo, com o que a pessoa escolheu. */
 export type Section = components["schemas"]["Section"];
@@ -54,6 +55,12 @@ export function useSaveSections() {
     onSuccess: async (data) => {
       await queryClient.cancelQueries({ queryKey: SECTIONS_KEY });
       queryClient.setQueryData<SectionList>(SECTIONS_KEY, data);
+      // Desativar apagou os dados: o que estava em memória não vale mais. As
+      // consultas de cada seção começam pela chave dela.
+      for (const section of data.sections) {
+        if (!section.enabled) queryClient.removeQueries({ queryKey: [section.key] });
+      }
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
       queryClient.setQueryData<SessionData>(SESSION_KEY, (session) =>
         session?.user
           ? {

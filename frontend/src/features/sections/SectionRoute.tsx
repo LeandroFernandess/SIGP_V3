@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate } from "react-router";
 
 import { DISABLED_PARAM, SECTION_SETTINGS_PATH, type SectionKey } from "../../app/sections";
@@ -6,8 +6,16 @@ import { LoadError } from "../../components/LoadError";
 import { Spinner } from "../../components/Spinner";
 import { NotFoundContent } from "../../pages/NotFoundPage";
 import { SectionPlaceholderPage } from "../../pages/SectionPlaceholderPage";
+import { ShoppingPage } from "../../pages/ShoppingPage";
+import { TodosPage } from "../../pages/TodosPage";
 import { useTabActive } from "../../tabs/context";
 import { useSections } from "./catalog";
+
+/** As telas já feitas; as outras seções mostram o provisório. */
+const PAGES: Partial<Record<SectionKey, (props: { label: string }) => ReactNode>> = {
+  shopping: ShoppingPage,
+  todos: TodosPage,
+};
 
 /** Tela de uma seção, só para quem a tem ativa (RF03.7, CA-03.4). */
 export function SectionRoute({ sectionKey }: { sectionKey: SectionKey }) {
@@ -38,5 +46,10 @@ export function SectionRoute({ sectionKey }: { sectionKey: SectionKey }) {
     if (wasEnabled || !active) return null;
     return <Navigate to={`${SECTION_SETTINGS_PATH}?${DISABLED_PARAM}=${sectionKey}`} replace />;
   }
-  return <SectionPlaceholderPage sectionKey={sectionKey} label={section.label} />;
+  const Page = PAGES[sectionKey];
+  return Page ? (
+    <Page label={section.label} />
+  ) : (
+    <SectionPlaceholderPage sectionKey={sectionKey} label={section.label} />
+  );
 }

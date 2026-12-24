@@ -71,6 +71,70 @@ export const profile = {
   avatar_url: null as string | null,
 };
 
+/** Uma página da listagem, como o DRF a devolve. */
+export const page = <Row,>(results: readonly Row[], count = results.length) => ({
+  count,
+  next: null,
+  previous: null,
+  results,
+});
+
+const CREATED = "2026-12-20T12:00:00-03:00";
+
+export const TODO_OPTIONS = {
+  categories: [
+    { value: "personal", label: "Pessoal" },
+    { value: "work", label: "Trabalho" },
+    { value: "other", label: "Outros" },
+  ],
+  priorities: [
+    { value: "high", label: "Alta" },
+    { value: "medium", label: "Média" },
+    { value: "low", label: "Baixa" },
+  ],
+};
+
+/** Uma tarefa como `GET /api/v1/todos/` a devolve. */
+export function todo(id: number, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    title,
+    description: "",
+    category: "other",
+    category_label: "Outros",
+    priority: "medium",
+    priority_label: "Média",
+    is_completed: false,
+    completed_at: null as string | null,
+    created_at: CREATED,
+    updated_at: CREATED,
+    ...extra,
+  };
+}
+
+export const SHOPPING_OPTIONS = {
+  categories: [
+    { value: "food", label: "Alimentos" },
+    { value: "drinks", label: "Bebidas" },
+    { value: "other", label: "Outros" },
+  ],
+};
+
+/** Um item como `GET /api/v1/shopping/` o devolve. */
+export function item(id: number, name: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    name,
+    quantity: 1,
+    category: "food",
+    category_label: "Alimentos",
+    is_purchased: false,
+    created_at: CREATED,
+    updated_at: CREATED,
+    ...extra,
+  };
+}
+
 export interface Call {
   method: string;
   path: string;
@@ -78,7 +142,7 @@ export interface Call {
   headers: Headers;
 }
 
-type Handler = (call: Call) => Response;
+type Handler = (call: Call) => Response | Promise<Response>;
 
 export const json = (status: number, body: unknown) => () =>
   new Response(JSON.stringify(body), {
@@ -107,6 +171,13 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     [SESSION]: json(200, anonymous),
     "GET /api/v1/sections/": json(200, sectionList()),
     "GET /api/v1/me/": json(200, profile),
+    "GET /api/v1/dashboard/": json(200, { cards: [] }),
+    "GET /api/v1/todos/": json(200, page([])),
+    "GET /api/v1/todos/counters/": json(200, { total: 0, pending: 0, completed: 0 }),
+    "GET /api/v1/todos/options/": json(200, TODO_OPTIONS),
+    "GET /api/v1/shopping/": json(200, page([])),
+    "GET /api/v1/shopping/counters/": json(200, { total: 0, pending: 0, purchased: 0 }),
+    "GET /api/v1/shopping/options/": json(200, SHOPPING_OPTIONS),
     ...routes,
   };
   vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {

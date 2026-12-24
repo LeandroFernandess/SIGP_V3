@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { cx } from "../lib/cx";
 import { Spinner } from "./Spinner";
 
 /** Uma coluna da {@link List}. */
@@ -7,6 +8,10 @@ export interface ListColumn<Row> {
   key: string;
   header: string;
   render: (row: Row) => ReactNode;
+  /** Classes das células da tabela, para distribuir a largura. */
+  className?: string;
+  /** Nos cartões, ocupa a largura toda, com o cabeçalho só para leitor de tela. */
+  stacked?: boolean;
 }
 
 /** Propriedades da {@link List}. */
@@ -56,7 +61,11 @@ export function List<Row>({
           <thead className="border-b border-border text-sm text-muted">
             <tr>
               {columns.map((column) => (
-                <th key={column.key} scope="col" className="px-4 py-3 font-semibold">
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={cx("px-4 py-3 font-semibold", column.className)}
+                >
                   {column.header}
                 </th>
               ))}
@@ -71,7 +80,7 @@ export function List<Row>({
             {rows.map((row) => (
               <tr key={rowKey(row)} className="hover:bg-surface-soft">
                 {columns.map((column) => (
-                  <td key={column.key} className="px-4 py-3">
+                  <td key={column.key} className={cx("px-4 py-3", column.className)}>
                     {column.render(row)}
                   </td>
                 ))}
@@ -89,9 +98,16 @@ export function List<Row>({
           >
             <dl className="flex flex-col gap-1">
               {columns.map((column) => (
-                <div key={column.key} className="flex justify-between gap-3">
-                  <dt className="text-sm text-muted">{column.header}</dt>
-                  <dd className="min-w-0 text-right break-words">{column.render(row)}</dd>
+                <div
+                  key={column.key}
+                  className={column.stacked ? "min-w-0" : "flex justify-between gap-3"}
+                >
+                  <dt className={column.stacked ? "sr-only" : "text-sm text-muted"}>
+                    {column.header}
+                  </dt>
+                  <dd className={cx("min-w-0 break-words", !column.stacked && "text-right")}>
+                    {column.render(row)}
+                  </dd>
                 </div>
               ))}
             </dl>
