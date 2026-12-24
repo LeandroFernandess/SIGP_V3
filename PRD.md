@@ -2623,7 +2623,7 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 - [x] Ctrl/Cmd + clique e clique do meio na sidebar abrindo guia nova — `Sidebar.tsx`; E2E confere que nenhuma aba do navegador abre.
 - [x] Seletor de guias no mobile (< 768 px) — E2E em 375 px: trocar, abrir, fechar, foco, alvos de 44 px e axe.
 - [x] Fechar as guias de seção desativada — `TabsProvider.tsx`; `tabs.test.tsx` e E2E.
-- [x] **Testes:** CA-18.1 a CA-18.8; E2E da jornada J5 — 497 testes no Vitest e `e2e/tabs.spec.ts` nas três larguras. **Adaptados:** J5, CA-18.5 e CA-18.7 usam Perfil, Seções e Configurações, porque ainda não há lista nem formulário de seção (repetir na Sprint 6).
+- [x] **Testes:** CA-18.1 a CA-18.8; E2E da jornada J5 — 531 testes no Vitest (497 ao fim da execução, antes da revisão independente) e `e2e/tabs.spec.ts` nas três larguras. **Adaptados:** J5, CA-18.5 e CA-18.7 usam Perfil, Seções e Configurações, porque ainda não há lista nem formulário de seção (repetir na Sprint 6).
 - [x] README: como as guias funcionam e como uma tela nova se integra a elas — seção "Guias internas".
 
 **Entrega:** a pessoa abre várias seções em guias, alterna entre elas sem perder o que estava fazendo e sem novo login. **Verificada localmente em 2026-12-23** (host; as verificações finais terminaram pouco depois da meia-noite, já em 2026-12-24). O CI e a validação visual do autor ainda não aconteceram.
@@ -2644,6 +2644,7 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 *Adaptações*
 
 - **Roteadores:** o React Router não aceita um roteador dentro de outro. O app deixou de usar `BrowserRouter`: `app/AppRoot.tsx` mostra as guias (um `createMemoryRouter` cada) **ou** um `<Router>` com as rotas públicas e as guardas; `app/address.ts` é o único que escreve na barra de endereço. `PrivateLayout.tsx` e `UnauthorizedRedirect.tsx` saíram.
+- **Histórico (depois da revisão independente):** cada entrada do navegador leva a própria posição na pilha (`{sigp}`), inclusive as das telas públicas, e `routerRegistry.ts` acompanha as chaves do histórico de cada guia, porque o roteador em memória não diz onde está. Sem passo na guia ativa, o `address.ts` devolve o navegador à entrada onde estava com `history.go`, sem ler nem escrever a entrada alcançada.
 - **Guardas:** `RequireSession` e `RequireOnboarding` decidem sobre as guias inteiras; o `SectionRoute` roda dentro de cada guia e só redireciona a guia ativa.
 - **Sidebar:** continua sendo de links com `href`; só o clique com Ctrl/Cmd e o do meio são interceptados.
 - **Componentes:** `TabBar` devolve o foco quando a guia focada some e rola até a ativa; `Modal` e `useDocumentTitle` só agem na guia ativa; `ProfilePage` atualiza com os dados novos os campos não mexidos; `SecurityPage` ganhou o subcomponente `PasswordForm`. O `design-system.html` foi regerado porque a marcação da `TabBar` mudou; tokens e aparência não.
@@ -2651,9 +2652,11 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 
 *Verificações*
 
-- Frontend: ESLint, `prettier --check`, `tsc`, 497 testes no Vitest (antes, 404). Em `src/lib` e `src/features`: instruções 98,72%, ramos 92,27%, funções e linhas 100%. Com `src/tabs`: 98,51%, 93,62%, 98,57% e 99,63%. Build (JavaScript inicial de 137,44 kB comprimido; antes, 114,33; limite 200), `design:check`, `api:check`, `check_svg_only` e `npm audit --omit=dev` (zero; o completo segue com 8 achados de desenvolvimento).
+Números refeitos depois das correções da revisão independente (abaixo).
+
+- Frontend: ESLint, `prettier --check`, `tsc`, 531 testes no Vitest (antes da sprint, 404). Em `src/lib` e `src/features`: instruções 98,72%, ramos 92,27%, funções e linhas 100%. Com `src/tabs`: 98,36%, 92,88%, 98,58% e 99,63%. Build (JavaScript inicial de 137,82 kB comprimido; antes da sprint, 114,33; limite 200), `design:check`, `api:check`, `check_svg_only` e `npm audit --omit=dev` (zero; o completo segue com 8 achados de desenvolvimento).
 - Backend (sem mudança): 296 testes Django (97% de cobertura), `ruff check`, `ruff format --check`, `mypy`, `makemigrations --check` e `pre-commit run --all-files`.
-- E2E: 96 casos no Playwright + axe (32 por largura): 94 passaram e 2 foram pulados (o cenário do celular no tablet e no desktop). Rodado no host contra servidores próprios, sem tocar na stack principal: `testserver` em `127.0.0.1:18000` (banco `test_sigp_e2e`, Google simulado) e Vite em `127.0.0.1:15173`, com `E2E_BASE_URL` e `E2E_DJANGO_URL`. O `tabs.spec.ts` repetido três vezes seguidas não falhou. A CSP em report-only não acusou violação no build com as guias.
+- E2E: 108 casos no Playwright + axe (36 por largura): 106 passaram e 2 foram pulados (o cenário do celular no tablet e no desktop). Rodado no host contra servidores próprios, sem tocar na stack principal: `testserver` em `127.0.0.1:18012` (banco `test_sigp_e2e`, Google simulado) e Vite em `127.0.0.1:15175`, com `E2E_BASE_URL`, `E2E_DJANGO_URL` e `E2E_MAIL_DIR`. O `tabs.spec.ts` repetido três vezes (111 passaram, 6 pulados) não falhou. A CSP em report-only não acusou violação no build com as guias.
 - CI: não rodado (sem push).
 
 *Ambiguidades resolvidas*
@@ -2661,7 +2664,10 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 - **"+" e Alt+T:** sempre uma guia nova no Início, mesmo que já haja outra. A RF18.2 fala em abrir "a seção" pelo "+", mas o botão não tem seção escolhida.
 - **Item já aberto:** o clique volta à raiz se a guia ativa já é dele, e senão vai para a guia que o mostra. Com Ctrl/Cmd ou o meio, só as seções do catálogo são focadas; Início e Configurações ganham outra guia, o que permite duas telas de Configurações lado a lado.
 - **Rótulo e ícone:** os da tela atual da guia: Início; o nome e o ícone da seção vindos do catálogo ("Seção" até ele chegar); Perfil, Seções, Segurança ou Configurações.
-- **Histórico e voltar do navegador:** cada guia tem o seu. Abrir uma tela cria uma entrada no navegador; trocar de guia substitui o endereço. Voltar e avançar movem um passo **só na guia ativa** e não fazem nada se ela não tem para onde ir. Os históricos não sobrevivem à recarga.
+- **Histórico e voltar do navegador:** cada guia tem o seu. Abrir uma tela cria uma entrada no navegador; trocar de guia substitui o endereço. Voltar e avançar movem um passo **só na guia ativa**, mesmo num salto de várias entradas. Se ela não tem para onde ir, o navegador é devolvido à entrada onde estava: nada é consumido nem sobrescrito, e o voltar das outras guias continua valendo. Os históricos não sobrevivem à recarga.
+- **Foco nos atalhos:** ativação automática do padrão WAI-ARIA *tabs*. Quando a guia ativa muda e o foco está na barra, no painel que se escondeu ou no `body`, ele vai para o botão da guia ativada (abaixo de 768 px, para a lista suspensa). Um foco fora disso, como num link da sidebar, fica onde está.
+- **Rota salva:** o caminho tem de sair igual da normalização de URL do navegador. A guia com `.`, `..`, barra invertida, ou ponto, barra ou barra invertida em percent-encoding é descartada, e não corrigida.
+- **Raiz com query ou âncora sem guias salvas:** `/?x=1` e `/#abc` são o próprio Início, numa guia só, e o endereço fica como foi pedido, como em qualquer link direto. Essa guia única não tem fechar.
 - **Endereço privado sem guias salvas:** abre o Início e, como segunda guia ativa, o endereço pedido (RF18.1 mantida). Com guias salvas, o endereço vai para a guia que já o mostra ou do mesmo item, senão para a ativa.
 - **Endereço desconhecido:** a página 404 inteira, fora das guias.
 - **Título:** o da guia ativa.
@@ -2677,12 +2683,42 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 
 *Revisão da sprint*
 
-Auto-revisão pelo próprio agente; a revisão independente ainda não foi feita. Corrigidos nela, cada um com teste que falhava antes: o contador do histórico reiniciava depois de um novo login, e o voltar podia ser lido como avançar; e um endereço com maiúsculas (`/Tarefas`) deixava a página em branco. Treze comportamentos foram quebrados de propósito para confirmar que algum teste falha; os dois que passaram de início (modal em guia oculta e a guia poupada na desativação) ganharam testes.
+Auto-revisão pelo próprio agente; a revisão independente veio depois, abaixo. Corrigidos nela, cada um com teste que falhava antes: o contador do histórico reiniciava depois de um novo login, e o voltar podia ser lido como avançar; e um endereço com maiúsculas (`/Tarefas`) deixava a página em branco. Treze comportamentos foram quebrados de propósito para confirmar que algum teste falha; os dois que passaram de início (modal em guia oculta e a guia poupada na desativação) ganharam testes.
+
+*Revisão independente (pós-implementação, 2026-12-24)*
+
+Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes do backend, os 497 do Vitest e o `e2e/tabs.spec.ts` nas três larguras. Achou cinco defeitos reproduzíveis. **Os cinco foram confirmados e corrigidos**, um commit por achado, cada um com teste que falhava antes.
+
+1. **Voltar numa guia sem histórico consumia o de outra (média).**
+   - Cenário: Senhas numa guia nova, dali para Configurações, trocar para o Início e usar o Voltar; depois, na guia Configurações, o Voltar ia para `about:blank` em vez de Senhas.
+   - Causa: o `popstate` sobrescrevia a entrada alcançada antes de saber se a guia ativa tinha para onde ir.
+   - Correção: `app/address.ts` marca a posição de cada entrada e desfaz o movimento; `tabs/routerRegistry.ts` diz se há passo na direção pedida; `tabs/TabsProvider.tsx` perdeu o contador próprio. Vale também para o Avançar e para saltos de várias entradas.
+   - Testes (`tabs.test.tsx`): "voltar numa guia sem histórico não consome a entrada de outra", "avançar numa guia sem passo à frente também não consome", "um salto de várias entradas anda um passo na guia e no navegador" e "um segundo voltar antes da correção também é desfeito" (conferido tirando o ramo que ele cobre). E2E: "voltar numa guia sem histórico não consome o de outra (CA-18.5)", que também confere o caso depois de recarregar. O CA-18.5 anterior continua passando.
+   - Na releitura do diff, um commit à parte impediu que uma correção interrompida deixasse o destino guardado (sem teste próprio).
+2. **Alt+1…8 e Alt+T não moviam o foco (média).**
+   - Cenário: com o foco na barra, o Enter seguinte reativava a guia antiga; com o foco num campo, ele caía no `body`.
+   - Causa: o atalho só trocava o estado.
+   - Correção: `components/TabBar.tsx` leva o foco à guia ativada.
+   - Testes (`tabs.test.tsx`): "com o foco na barra, o atalho o leva à guia ativada, e Enter não volta atrás" e "com o foco num campo da guia, o atalho não o deixa no body". Como guardas, "Alt+W num campo, …, leva o foco à guia que ficou" e "um atalho que não muda de guia deixa o foco onde está". E2E: "os atalhos levam o foco à guia ativada (CA-18.8)", com axe.
+3. **Rota do `sessionStorage` com `..` passava na validação (baixa).**
+   - Cenário: uma guia salva em `/configuracoes/../../entrar` (também com `%2e` ou barras invertidas) levava a `/entrar` ao ser clicada, e o app voltava ao Início. Sem saída da origem.
+   - Causa: `isAppPath` compara prefixos de texto, sem normalizar.
+   - Correção: `isStablePath` em `tabs/paths.ts`, usado por `tabs/storage.ts`.
+   - Testes: "descarta a guia cuja rota o navegador mudaria" e "mantém a rota que o navegador não muda" (`tabs-reducer.test.ts`), "uma guia salva em … não leva para fora do app" (`tabs.test.tsx`) e o E2E "uma rota adulterada no sessionStorage não tira ninguém do app (RF18.8)".
+4. **`/?x=1` ou `/#abc` sem guias salvas criavam duas guias Início (baixa).**
+   - Causa: `restoreTabs` comparava o endereço inteiro com `/`.
+   - Correção: `tabs/storage.ts` compara o destino, e `canClose` (`tabs/reducer.ts`) também, para a guia única não ganhar um "fechar".
+   - Testes: "sem nada salvo, … é o próprio Início, numa guia só" (`tabs-reducer.test.ts`) e o E2E "a raiz com query ou âncora abre uma guia só (RF18.1)".
+5. **`id="erro-do-formulario"` repetido entre guias (baixa).**
+   - Causa: id fixo no `FormError`, com as guias ocultas montadas.
+   - Correção: `useId` em `pages/auth/AuthLayout.tsx`. O `FieldError` já recebia o id de quem o chama, e todos os outros já usavam `useId`. Nenhum outro id se repete entre guias (`conteudo` e `menu-lateral` existem uma vez na página).
+   - Testes (`tabs.test.tsx`): "duas guias com erro de formulário têm ids distintos" e, como guarda, "Seções e Segurança em duplicata não repetem ids"; os dois conferem também as referências `aria-describedby`, `aria-labelledby` e `aria-controls`.
 
 *Riscos e pendências*
 
 - **Sem confirmação fora do fechamento:** navegar dentro da mesma guia (sidebar ou voltar), recarregar, fechar a aba do navegador ou sair descarta o que não foi salvo. A RF18.6 só pede confirmação ao fechar a guia.
 - **Sessão expirada:** as guias voltam, o texto digitado não.
+- **Um só histórico no navegador:** numa guia sem histórico, o voltar não atravessa as telas anteriores do SIGP desta aba (o login, por exemplo) para sair dele; só sai quando não há entrada desta página atrás. A correção desfaz o movimento depois que ele acontece, então o endereço pode piscar. E, se uma guia abre uma tela depois de outra ter voltado, o navegador descarta as entradas à frente: o Avançar da segunda fica indisponível.
 - **Links dentro das telas:** Ctrl/Cmd+clique num deles abre uma aba do navegador, como em qualquer link. Um link de tela privada para uma rota pública não funcionaria dentro da guia (hoje não há nenhum).
 - **Sprint 6:** repetir a J5 com formulários de seção, a CA-18.5 com histórico lista → detalhe e a CA-18.7 criando um item numa lista.
 - **Atalhos:** Alt+número e Alt+letra podem colidir com o navegador ou o macOS; a pendência da RF18.10 continua aberta.

@@ -255,14 +255,21 @@ própria tela, rolagem, histórico e o que foi digitado, sem novo login.
 - **Atalhos:** funcionam também dentro dos campos e são ignorados com um modal ou a gaveta abertos.
   Ctrl/Cmd+T e Ctrl/Cmd+W são do navegador e não são capturados. Alt+número e Alt+letra podem
   colidir com atalhos do navegador ou do macOS: não foram verificados em navegadores reais.
+- **Foco:** acompanha a guia ativada. Se estava na barra, na tela que se escondeu ou em lugar
+  nenhum, vai para o botão da nova guia (abaixo de 768 px, para a lista suspensa).
 - **Endereço e voltar:** a barra de endereço mostra a rota da guia ativa. Abrir uma tela cria uma
   entrada no histórico do navegador; trocar de guia só substitui o endereço. Voltar e avançar do
-  navegador valem **só para a guia ativa**, pelo histórico dela.
+  navegador valem **só para a guia ativa**, um passo por vez, pelo histórico dela. Se ela não tem
+  para onde ir, o navegador é devolvido à entrada onde estava e nada muda, nem para as outras guias.
+  Por isso o voltar não atravessa as telas anteriores do SIGP nesta aba (o login, por exemplo): só
+  sai do SIGP quando não há entrada da própria página atrás.
 - **Recarregar:** a ordem, a rota de cada guia e a ativa ficam no `sessionStorage`
   (`sigp_tabs_v1`: `{version, owner, tabs: [{id, path}], activeId}`), só nesta aba do navegador.
   Nada do que foi digitado é guardado, e os históricos não sobrevivem. O endereço digitado vence: vai
-  para a guia que já o mostra ou para a do mesmo item, senão para a ativa. Sem nada salvo, um
-  endereço diferente de `/` abre como segunda guia, depois do Início.
+  para a guia que já o mostra ou para a do mesmo item, senão para a ativa. Sem nada salvo, o endereço
+  de outra tela abre como segunda guia, depois do Início; `/` com query ou âncora é o próprio Início,
+  numa guia só. Uma rota salva que o navegador mudaria (`.`, `..`, barra invertida, ou ponto e barra
+  em percent-encoding) é descartada.
 - **Sessão:** um 401 em qualquer guia leva a `/entrar?next=<rota ativa>`; depois do login, as guias
   voltam (sem o texto não salvo). "Sair" apaga as guias salvas, e outra conta não as vê.
 - **Seção desativada:** as guias dela são fechadas, com um aviso. Quem chega à rota dela depois (link,
@@ -278,7 +285,9 @@ rotas e rótulos (`routes.tsx`, `paths.ts`), o armazenamento (`storage.ts`), os 
 `useDirtyForm`. Cada guia é um painel com o próprio `createMemoryRouter`, criado uma vez e guardado
 fora do estado do React (`routerRegistry.ts`), e continua montado com `hidden`. Como o React Router
 não aceita um roteador dentro de outro, o app não usa `BrowserRouter`: `app/AppRoot.tsx` mostra as
-guias **ou** as rotas públicas, e `app/address.ts` lê e escreve a barra de endereço. O cache do
+guias **ou** as rotas públicas, e `app/address.ts` lê e escreve a barra de endereço. Ele marca em
+cada entrada do histórico a posição dela (`{sigp}`), para saber quanto o navegador andou e desfazer
+o movimento; não use `window.history` fora dele. O cache do
 TanStack Query é um só, então uma gravação numa guia atualiza as outras.
 
 ### Como uma tela nova se integra
