@@ -127,7 +127,6 @@ function ChangePasswordForm() {
     <form
       ref={form}
       noValidate
-      className="flex flex-col gap-4"
       onInput={(event) => {
         const fields = event.currentTarget.querySelectorAll("input");
         setTyped([...fields].some((field) => field.value !== ""));
@@ -162,36 +161,39 @@ function ChangePasswordForm() {
         }
       />
       <Notice tone="error" message={formError(save.error)} />
-      <Input
-        label="Senha atual"
-        name="current_password"
-        type="password"
-        autoComplete="current-password"
-        required
-        error={fieldError(save.error, "current_password")}
-      />
-      <Input
-        label="Nova senha"
-        name="new_password"
-        type="password"
-        autoComplete="new-password"
-        hint="Pelo menos 8 caracteres. Evite senhas comuns ou só números."
-        required
-        error={fieldError(save.error, "new_password")}
-      />
-      <Input
-        label="Confirme a nova senha"
-        name="new_password_confirm"
-        type="password"
-        autoComplete="new-password"
-        required
-        error={fieldError(save.error, "new_password_confirm")}
-      />
-      {/* Sem `loading`: desativado durante o envio, o botão perderia o foco. */}
-      <Button type="submit" aria-busy={save.isPending || undefined}>
-        {save.isPending && <Spinner decorative size={16} />}
-        Trocar senha
-      </Button>
+      {/* As regiões vazias ficam fora do espaçamento dos campos. */}
+      <div className="flex flex-col gap-4">
+        <Input
+          label="Senha atual"
+          name="current_password"
+          type="password"
+          autoComplete="current-password"
+          required
+          error={fieldError(save.error, "current_password")}
+        />
+        <Input
+          label="Nova senha"
+          name="new_password"
+          type="password"
+          autoComplete="new-password"
+          hint="Pelo menos 8 caracteres. Evite senhas comuns ou só números."
+          required
+          error={fieldError(save.error, "new_password")}
+        />
+        <Input
+          label="Confirme a nova senha"
+          name="new_password_confirm"
+          type="password"
+          autoComplete="new-password"
+          required
+          error={fieldError(save.error, "new_password_confirm")}
+        />
+        {/* Sem `loading`: desativado durante o envio, o botão perderia o foco. */}
+        <Button type="submit" aria-busy={save.isPending || undefined}>
+          {save.isPending && <Spinner decorative size={16} />}
+          Trocar senha
+        </Button>
+      </div>
     </form>
   );
 }
