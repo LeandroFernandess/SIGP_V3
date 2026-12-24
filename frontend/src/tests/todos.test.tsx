@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { useSaveSections } from "../features/sections/catalog";
+import { useReturnFocus } from "../features/sections/sectionData";
 
 import {
   fakeApi,
@@ -550,6 +551,27 @@ describe("foco e cliques repetidos", () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(edit);
     });
+  });
+});
+
+describe("foco depois de marcar", () => {
+  it("só vai ao botão principal quando o checkbox marcado sai da tela", () => {
+    const main = document.body.appendChild(document.createElement("button"));
+    const box = document.body.appendChild(document.createElement("input"));
+    const { result, rerender } = renderHook((rows: number) => useReturnFocus(rows), {
+      initialProps: 1,
+    });
+    result.current.fallback.current = main;
+    result.current.watch(box);
+
+    // A lista muda, mas a linha continua lá: quem não está em nada fica assim.
+    rerender(2);
+    expect(document.activeElement).toBe(document.body);
+
+    box.remove();
+    rerender(3);
+    expect(document.activeElement).toBe(main);
+    main.remove();
   });
 });
 

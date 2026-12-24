@@ -18,6 +18,7 @@ import {
   panel,
   postApi,
   selectTab,
+  setAccountTheme,
 } from "./support";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -173,6 +174,26 @@ test("Compras: agrupar, comprar, limpar e excluir com confirmação (CA-SEC.6)",
   await dialog.getByRole("button", { name: "Excluir" }).click();
   await expect(page.getByText("Item excluído.")).toBeVisible();
   await expect(box(page, "Suco")).toHaveCount(0);
+  await checkState(page);
+});
+
+test("tema escuro: Início, Tarefas e Compras com registros, sem violações", async ({ page }) => {
+  await createAccount(page, { sections: ["todos", "shopping"] });
+  await seed(page, "/api/v1/todos/", [{ title: "Urgente", priority: "high", description: "Hoje" }]);
+  await seedItems(page, "Pão");
+  await setAccountTheme(page, "dark");
+
+  for (const [path, heading] of [
+    ["/", /^Olá, /],
+    ["/tarefas", TASKS],
+    ["/compras", SHOPPING],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await checkScreen(page, heading);
+  }
+  await box(page, "Pão").check();
+  await expect(button(page, "Limpar comprados")).toBeEnabled();
   await checkState(page);
 });
 
