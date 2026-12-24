@@ -63,14 +63,23 @@ class SectionImpact:
     details: tuple[str, ...]
 
 
+def is_available_to(user: User, key: str) -> bool:
+    """Se a seção está no catálogo desta pessoa e pode ser ativada por ela."""
+    section = registry.find_section(key)
+    return section is not None and section.available and registry.is_visible_to(section, user)
+
+
 def enabled_keys(user: User) -> list[str]:
-    """Seções ativas e disponíveis, na ordem do catálogo."""
+    """Seções ativas e disponíveis para a pessoa, na ordem do catálogo.
+
+    Uma preferência antiga de seção que deixou de valer para ela é ignorada.
+    """
     chosen = set(
         SectionPreference.objects.for_user(user)
         .filter(is_enabled=True)
         .values_list("section_key", flat=True)
     )
-    return [s.key for s in registry.SECTIONS if s.available and s.key in chosen]
+    return [s.key for s in registry.SECTIONS if s.key in chosen and is_available_to(user, s.key)]
 
 
 def is_section_enabled(user: User, key: str) -> bool:
@@ -102,13 +111,13 @@ def section_write(user: User, key: str) -> Iterator[None]:
             .filter(section_key=key)
             .first()
         )
-        if preference is None or not preference.is_enabled or not registry.is_available(key):
+        if preference is None or not preference.is_enabled or not is_available_to(user, key):
             raise SectionInactive
         yield
 
 
 def catalog_for(user: User) -> list[CatalogEntry]:
-    """O catálogo inteiro, marcando o que o usuário ativou."""
+    """O catálogo de quem pergunta, marcando o que ela ativou."""
     enabled = set(enabled_keys(user))
     return [
         CatalogEntry(
@@ -121,6 +130,7 @@ def catalog_for(user: User) -> list[CatalogEntry]:
             enabled=s.key in enabled,
         )
         for s in registry.SECTIONS
+        if registry.is_visible_to(s, user)
     ]
 
 
@@ -131,7 +141,7 @@ def impact_of(user: User, key: str) -> SectionImpact:
         ValidationError: seção desconhecida ou indisponível.
 
     """
-    _validated([key], "key")
+    _validated(user, [key], "key")
     section = registry.find_section(key)
     assert section is not None  # noqa: S101 - garantido pela validação acima
     handler = get_section_data(key)
@@ -154,7 +164,7 @@ def purge_section(user: User, key: str) -> None:
         ValidationError: seção desconhecida ou indisponível.
 
     """
-    _validated([key], "key")
+    _validated(user, [key], "key")
     handler = get_section_data(key)
     with transaction.atomic():
         result = handler.purge(user) if handler else PurgeResult()
@@ -178,10 +188,10 @@ def set_enabled_sections(
         ConfirmDeleteRequired: desativação com dados sem confirmação.
 
     """
-    wanted = _validated(keys, "enabled")
+    wanted = _validated(user, keys, "enabled")
     if isinstance(confirm_delete, str):
         confirm_delete = [confirm_delete]
-    confirmed = _validated(confirm_delete or (), "confirm_delete")
+    confirmed = _validated(user, confirm_delete or (), "confirm_delete")
 
     with transaction.atomic():
         # Uma gravação por vez para cada pessoa. ``no_key`` não bloqueia quem só
@@ -221,10 +231,10 @@ def set_enabled_sections(
     user.onboarding_completed_at = locked.onboarding_completed_at
 
 
-def _validated(keys: Iterable[str], field: str) -> set[str]:
-    """As chaves, desde que todas possam ser ativadas."""
+def _validated(user: User, keys: Iterable[str], field: str) -> set[str]:
+    """As chaves, desde que a pessoa possa ativar todas."""
     chosen = set(keys)
-    refused = sorted(key for key in chosen if not registry.is_available(key))
+    refused = sorted(key for key in chosen if not is_available_to(user, key))
     if refused:
         message = f"Seção desconhecida ou indisponível: {', '.join(refused)}."
         raise ValidationError({field: [message]})

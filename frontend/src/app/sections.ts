@@ -17,7 +17,8 @@ export type SectionKey =
   | "ai"
   | "vault"
   | "wishlist"
-  | "reminders";
+  | "reminders"
+  | "finances";
 
 /** Uma rota de seção. O `path` é o mesmo do catálogo (um teste do backend confere). */
 export interface SectionPath {
@@ -38,6 +39,7 @@ export const SECTION_PATHS: readonly SectionPath[] = [
   { key: "vault", path: "/senhas" },
   { key: "wishlist", path: "/desejos" },
   { key: "reminders", path: "/lembretes" },
+  { key: "finances", path: "/financas" },
 ];
 
 export const ONBOARDING_PATH = "/boas-vindas/secoes";

@@ -261,6 +261,232 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dashboard'
           description: ''
+  /api/v1/finances/accounts/:
+    get:
+      operationId: finances_accounts_list
+      description: Lista completa, sem paginação.
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+          description: ''
+  /api/v1/finances/bills/:
+    get:
+      operationId: finances_bills_list
+      description: Faturas fechadas, pelo vencimento mais recente.
+      parameters:
+      - in: query
+        name: account
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillList'
+          description: ''
+  /api/v1/finances/bills/{id}/:
+    get:
+      operationId: finances_bills_retrieve
+      description: Uma fatura e os lançamentos dela. O total não é recalculado.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillDetail'
+          description: ''
+  /api/v1/finances/installments/:
+    get:
+      operationId: finances_installments_list
+      description: Compras parceladas, agrupadas por semelhança.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInstallmentGroupList'
+          description: ''
+  /api/v1/finances/summary/:
+    get:
+      operationId: finances_summary_retrieve
+      description: Saldos, cartões, vencimentos e a última sincronização.
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+          description: ''
+  /api/v1/finances/sync/:
+    get:
+      operationId: finances_sync_retrieve
+      description: Mostra a última tentativa, sem chamar o provedor.
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncState'
+          description: ''
+    post:
+      operationId: finances_sync_run
+      description: Busca no provedor e atualiza o espelho.
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncState'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: Outra atualização em andamento.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: Carência de 5 minutos, com ``Retry-After``.
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: Falha do provedor.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: Sem credenciais ou limite do provedor (423).
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+          description: Tempo limite do provedor.
+  /api/v1/finances/transactions/:
+    get:
+      operationId: finances_transactions_list
+      description: Extrato, do mais novo para o mais antigo.
+      parameters:
+      - in: query
+        name: account
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+      - in: query
+        name: card_last4
+        schema:
+          type: string
+          pattern: ^[0-9]{4}$
+          minLength: 1
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+        description: Primeiro dia.
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 100
+      - in: query
+        name: status
+        schema:
+          enum:
+          - POSTED
+          - PENDING
+          type: string
+          minLength: 1
+        description: |-
+          * `POSTED` - Lançado
+          * `PENDING` - Pendente
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+        description: Último dia do período.
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTransactionList'
+          description: ''
   /api/v1/me/:
     get:
       operationId: me_retrieve
@@ -395,7 +621,8 @@ paths:
   /api/v1/sections/{key}/impact/:
     get:
       operationId: sections_impact_retrieve
-      description: Contagens do próprio usuário. Chave desconhecida responde 404.
+      description: Contagens do próprio usuário. Chave fora do catálogo dele responde
+        404.
       parameters:
       - in: path
         name: key
@@ -933,6 +1160,152 @@ paths:
           description: ''
 components:
   schemas:
+    Account:
+      type: object
+      description: Uma conta ou cartão, com o que a tela calcula.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        account_type:
+          allOf:
+          - $ref: '#/components/schemas/AccountTypeEnum'
+          readOnly: true
+        account_type_label:
+          type: string
+          readOnly: true
+        subtype:
+          type: string
+          readOnly: true
+        subtype_label:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        number_last4:
+          type: string
+          readOnly: true
+          description: Só os 4 últimos dígitos.
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          description: Saldo da conta ou saldo devedor do cartão.
+        currency:
+          type: string
+          readOnly: true
+        credit_brand:
+          type: string
+          readOnly: true
+        credit_level:
+          type: string
+          readOnly: true
+        credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        used_credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        available_credit_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        minimum_payment:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        balance_due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        is_active:
+          type: boolean
+          readOnly: true
+        inactive_note:
+          type: string
+          readOnly: true
+          description: Vazio se estiver ativo.
+        open_bill_estimate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Fatura aberta estimada; nula em conta bancária.
+        open_bill_note:
+          type: string
+          readOnly: true
+        card_finals:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Finais de cartão vistos nos lançamentos.
+      required:
+      - account_type
+      - account_type_label
+      - available_credit_limit
+      - balance
+      - balance_due_date
+      - card_finals
+      - credit_brand
+      - credit_level
+      - credit_limit
+      - currency
+      - id
+      - inactive_note
+      - is_active
+      - minimum_payment
+      - name
+      - number_last4
+      - open_bill_estimate
+      - open_bill_note
+      - subtype
+      - subtype_label
+      - used_credit_limit
+    AccountRef:
+      type: object
+      description: O bastante para identificar a conta de um registro.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        account_type:
+          allOf:
+          - $ref: '#/components/schemas/AccountTypeEnum'
+          readOnly: true
+        number_last4:
+          type: string
+          readOnly: true
+      required:
+      - account_type
+      - id
+      - name
+      - number_last4
+    AccountTypeEnum:
+      enum:
+      - BANK
+      - CREDIT
+      type: string
+      description: |-
+        * `BANK` - Conta bancária
+        * `CREDIT` - Cartão de crédito
     ApiError:
       type: object
       description: Formato único de erro da API (PRD §11.2).
@@ -962,6 +1335,191 @@ components:
           description: JPEG, PNG ou WebP de até 2 MB.
       required:
       - avatar
+    Bill:
+      type: object
+      description: Uma fatura fechada. ``total_amount`` é o do provedor, nunca a soma.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        account:
+          allOf:
+          - $ref: '#/components/schemas/AccountRef'
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          title: Vencimento
+        closing_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Fechamento
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          title: Total
+        minimum_payment:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Pagamento mínimo
+        allows_installments:
+          type: boolean
+          readOnly: true
+          nullable: true
+          title: Permite parcelar
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillPayment'
+          readOnly: true
+        finance_charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillCharge'
+          readOnly: true
+        transactions_count:
+          type: integer
+          readOnly: true
+      required:
+      - account
+      - allows_installments
+      - closing_date
+      - due_date
+      - finance_charges
+      - id
+      - minimum_payment
+      - payments
+      - total_amount
+      - transactions_count
+    BillCharge:
+      type: object
+      description: Um encargo da fatura.
+      properties:
+        type:
+          type: string
+          readOnly: true
+          nullable: true
+        amount:
+          type: string
+          readOnly: true
+          nullable: true
+        currency_code:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - amount
+      - currency_code
+      - type
+    BillDetail:
+      type: object
+      description: A fatura com os lançamentos agrupados nela.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        account:
+          allOf:
+          - $ref: '#/components/schemas/AccountRef'
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          title: Vencimento
+        closing_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Fechamento
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          title: Total
+        minimum_payment:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Pagamento mínimo
+        allows_installments:
+          type: boolean
+          readOnly: true
+          nullable: true
+          title: Permite parcelar
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillPayment'
+          readOnly: true
+        finance_charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillCharge'
+          readOnly: true
+        transactions_count:
+          type: integer
+          readOnly: true
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+          readOnly: true
+      required:
+      - account
+      - allows_installments
+      - closing_date
+      - due_date
+      - finance_charges
+      - id
+      - minimum_payment
+      - payments
+      - total_amount
+      - transactions
+      - transactions_count
+    BillPayment:
+      type: object
+      description: Um pagamento de fatura, como o banco informou.
+      properties:
+        value_type:
+          type: string
+          readOnly: true
+          nullable: true
+        payment_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        payment_mode:
+          type: string
+          readOnly: true
+          nullable: true
+        amount:
+          type: string
+          readOnly: true
+          nullable: true
+        currency_code:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - amount
+      - currency_code
+      - payment_date
+      - payment_mode
+      - value_type
     Choice:
       type: object
       description: |-
@@ -1050,6 +1608,155 @@ components:
           readOnly: true
       required:
       - detail
+    DueDate:
+      type: object
+      description: Um vencimento à frente.
+      properties:
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindEnum'
+          readOnly: true
+        account_id:
+          type: integer
+          readOnly: true
+        account_name:
+          type: string
+          readOnly: true
+        number_last4:
+          type: string
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Total da fatura fechada; nulo no cartão.
+        bill_id:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - account_id
+      - account_name
+      - amount
+      - bill_id
+      - due_date
+      - kind
+      - number_last4
+    Installment:
+      type: object
+      description: Uma parcela encontrada.
+      properties:
+        number:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TransactionStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+        is_forecast:
+          type: boolean
+          readOnly: true
+          description: Parcela prevista.
+      required:
+      - amount
+      - date
+      - is_forecast
+      - number
+      - status
+      - status_label
+    InstallmentGroup:
+      type: object
+      description: Um agrupamento **provável** de compra parcelada.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        account:
+          allOf:
+          - $ref: '#/components/schemas/AccountRef'
+          readOnly: true
+        card_last4:
+          type: string
+          readOnly: true
+          nullable: true
+        total_installments:
+          type: integer
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          description: Valor da parcela.
+        purchase_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        found:
+          type: integer
+          readOnly: true
+          description: Parcelas encontradas.
+        paid:
+          type: integer
+          readOnly: true
+          description: Última parcela lançada.
+        remaining:
+          type: integer
+          readOnly: true
+        next_dates:
+          type: array
+          items:
+            type: string
+            format: date
+          readOnly: true
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Installment'
+          readOnly: true
+      required:
+      - account
+      - amount
+      - card_last4
+      - description
+      - found
+      - id
+      - installments
+      - next_dates
+      - paid
+      - purchase_date
+      - remaining
+      - total_installments
+    KindEnum:
+      enum:
+      - bill
+      - card
+      type: string
+      description: |-
+        * `bill` - bill
+        * `card` - card
     Login:
       type: object
       description: Código SIGP e senha (D-03).
@@ -1064,6 +1771,55 @@ components:
       required:
       - password
       - username
+    NullEnum:
+      enum:
+      - null
+    PaginatedBillList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bill'
+    PaginatedInstallmentGroupList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstallmentGroup'
     PaginatedShoppingItemList:
       type: object
       required:
@@ -1110,6 +1866,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Todo'
+    PaginatedTransactionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
     PasswordChange:
       type: object
       description: Senha atual e a nova, que precisa ser diferente (RF05.4).
@@ -1618,6 +2397,99 @@ components:
       - full_name
       - password
       - password_confirm
+    Summary:
+      type: object
+      description: A Visão geral.
+      properties:
+        sync:
+          allOf:
+          - $ref: '#/components/schemas/SyncState'
+          readOnly: true
+        bank_balance_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        bank_accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+          readOnly: true
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+          readOnly: true
+        upcoming_due:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueDate'
+          readOnly: true
+      required:
+      - bank_accounts
+      - bank_balance_total
+      - cards
+      - sync
+      - upcoming_due
+    SyncState:
+      type: object
+      description: Situação da sincronização; nula antes da primeira.
+      properties:
+        status:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SyncStatusEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        status_label:
+          type: string
+          readOnly: true
+          nullable: true
+        last_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        last_success_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        error_code:
+          type: string
+          readOnly: true
+        error_message:
+          type: string
+          readOnly: true
+        accounts_count:
+          type: integer
+          readOnly: true
+        transactions_count:
+          type: integer
+          readOnly: true
+        bills_count:
+          type: integer
+          readOnly: true
+      required:
+      - accounts_count
+      - bills_count
+      - error_code
+      - error_message
+      - last_attempt_at
+      - last_success_at
+      - status
+      - status_label
+      - transactions_count
+    SyncStatusEnum:
+      enum:
+      - OK
+      - ERROR
+      - RUNNING
+      type: string
+      description: |-
+        * `OK` - Concluída
+        * `ERROR` - Falhou
+        * `RUNNING` - Em andamento
     ThemeEnum:
       enum:
       - light
@@ -1744,6 +2616,121 @@ components:
       - categories
       - priorities
       - statuses
+    Transaction:
+      type: object
+      description: Um lançamento, com o sinal e o tipo que o provedor mandou.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+          title: Data
+        description:
+          type: string
+          readOnly: true
+          title: Descrição
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          title: Valor
+        transaction_type:
+          allOf:
+          - $ref: '#/components/schemas/TransactionTypeEnum'
+          readOnly: true
+          title: Tipo
+        transaction_type_label:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TransactionStatusEnum'
+          readOnly: true
+          title: Situação
+        status_label:
+          type: string
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+          title: Categoria
+        payment_method:
+          type: string
+          readOnly: true
+          title: Meio
+        installment_number:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Parcela
+        total_installments:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Total de parcelas
+        purchase_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Data da compra
+        card_last4:
+          type: string
+          readOnly: true
+          nullable: true
+          title: Final do cartão
+        bill_forecast_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Fatura prevista
+        has_bill:
+          type: boolean
+          description: Se o lançamento está numa fatura fechada do espelho.
+          readOnly: true
+        account:
+          allOf:
+          - $ref: '#/components/schemas/AccountRef'
+          readOnly: true
+      required:
+      - account
+      - amount
+      - bill_forecast_date
+      - card_last4
+      - category
+      - date
+      - description
+      - has_bill
+      - id
+      - installment_number
+      - payment_method
+      - purchase_date
+      - status
+      - status_label
+      - total_installments
+      - transaction_type
+      - transaction_type_label
+    TransactionStatusEnum:
+      enum:
+      - POSTED
+      - PENDING
+      type: string
+      description: |-
+        * `POSTED` - Lançado
+        * `PENDING` - Pendente
+    TransactionTypeEnum:
+      enum:
+      - CREDIT
+      - DEBIT
+      type: string
+      description: |-
+        * `CREDIT` - Crédito
+        * `DEBIT` - Débito
   securitySchemes:
     cookieAuth:
       type: apiKey

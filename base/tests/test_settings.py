@@ -3,6 +3,8 @@
 import os
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 from django.conf import settings
 from django.test import SimpleTestCase
@@ -63,3 +65,39 @@ class GoogleSimulatorGateTests(SimpleTestCase):
         result = load_settings(DEBUG="False", GOOGLE_OAUTH_SIMULATED="true")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("GOOGLE_OAUTH_SIMULATED", result.stderr)
+
+
+class PluggySimulatorGateTests(SimpleTestCase):
+    """A Pluggy simulada é só para testes: fora de DEBUG o processo não sobe."""
+
+    def test_it_is_off_by_default(self) -> None:
+        result = load_settings(DEBUG="True", PLUGGY_SIMULATED="", code="PLUGGY_SIMULATED")
+        self.assertEqual(result.stdout.strip(), "False", result.stderr)
+
+    def test_it_is_accepted_with_debug(self) -> None:
+        result = load_settings(DEBUG="True", PLUGGY_SIMULATED="true", code="PLUGGY_SIMULATED")
+        self.assertEqual(result.stdout.strip(), "True", result.stderr)
+
+    def test_the_process_does_not_start_without_debug(self) -> None:
+        result = load_settings(DEBUG="False", PLUGGY_SIMULATED="true")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("PLUGGY_SIMULATED", result.stderr)
+
+
+class FinancesSettingsTests(SimpleTestCase):
+    def test_the_owner_code_defaults_to_the_first_account(self) -> None:
+        result = load_settings(DEBUG="True", FINANCES_OWNER_CODE="", code="FINANCES_OWNER_CODE")
+        self.assertEqual(result.stdout.strip(), "SIGP01", result.stderr)
+
+    def test_the_credentials_accept_docker_secrets(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("PLUGGY_CLIENT_ID", "PLUGGY_CLIENT_SECRET", "PLUGGY_ITEM_ID"):
+                with self.subTest(name=name):
+                    secret = Path(folder) / name
+                    secret.write_text(f"do-arquivo-{name}\n", encoding="utf-8")
+                    result = load_settings(
+                        DEBUG="True",
+                        code=name,
+                        **{name: "do-ambiente", f"{name}_FILE": str(secret)},
+                    )
+                    self.assertEqual(result.stdout.strip(), f"do-arquivo-{name}", result.stderr)

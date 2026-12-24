@@ -27,6 +27,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/dashboard/", include("dashboard.urls")),
     path("api/v1/todos/", include("todos.urls")),
     path("api/v1/shopping/", include("shopping.urls")),
+    path("api/v1/finances/", include("finances.urls")),
     path("_allauth/", include("allauth.headless.urls")),
     # Antes de allauth.urls: o callback do SIGP substitui o do provedor.
     path("accounts/google/login/callback/", google_callback, name="google_callback"),

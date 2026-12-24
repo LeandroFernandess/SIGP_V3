@@ -171,6 +171,13 @@ class PrivateRouteTests(TestCase):
                 "api/v1/todos/(?P<pk>[^/.]+)/complete/$",
                 "api/v1/shopping/clear-purchased/$",
                 "api/v1/shopping/(?P<pk>[^/.]+)/purchase/$",
+                "api/v1/finances/summary/",
+                "api/v1/finances/accounts/",
+                "api/v1/finances/transactions/",
+                "api/v1/finances/bills/",
+                "api/v1/finances/bills/<int:pk>/",
+                "api/v1/finances/installments/",
+                "api/v1/finances/sync/",
             },
             {route for route, _ in private},
         )

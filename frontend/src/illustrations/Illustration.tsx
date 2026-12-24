@@ -2,6 +2,7 @@ import Ai from "./svg/ai.svg?react";
 import Bookmarks from "./svg/bookmarks.svg?react";
 import Documents from "./svg/documents.svg?react";
 import Failure from "./svg/failure.svg?react";
+import Finances from "./svg/finances.svg?react";
 import Health from "./svg/health.svg?react";
 import Income from "./svg/income.svg?react";
 import NotFound from "./svg/not-found.svg?react";
@@ -18,6 +19,7 @@ export const ILLUSTRATIONS = {
   bookmarks: Bookmarks,
   documents: Documents,
   failure: Failure,
+  finances: Finances,
   health: Health,
   income: Income,
   "not-found": NotFound,

@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from base.api import OnboardingCompleted
-from sections import registry, services
+from sections import services
 from sections.serializers import (
     SectionImpactSerializer,
     SectionListSerializer,
@@ -63,8 +63,9 @@ class SectionImpactView(APIView):
 
     @extend_schema(responses=SectionImpactSerializer)
     def get(self, request: Request, key: str) -> Response:
-        """Contagens do próprio usuário. Chave desconhecida responde 404."""
-        if not registry.is_available(key):
+        """Contagens do próprio usuário. Chave fora do catálogo dele responde 404."""
+        user = cast(User, request.user)
+        if not services.is_available_to(user, key):
             raise Http404
-        impact = services.impact_of(cast(User, request.user), key)
+        impact = services.impact_of(user, key)
         return Response(SectionImpactSerializer(impact).data)

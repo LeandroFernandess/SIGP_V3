@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "dashboard",
     "todos",
     "shopping",
+    "finances",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -215,6 +216,21 @@ if GOOGLE_OAUTH_SIMULATED and not DEBUG:
         "ligado, qualquer pessoa entraria como quem quisesse."
     )
 
+# Finanças: Open Finance pelo Pluggy Passport (PRD RF24 e §15.11). Só o dono vê a seção; os
+# três segredos ficam só no servidor e, sem eles, a seção responde 503.
+PLUGGY_CLIENT_ID = env_value("PLUGGY_CLIENT_ID")
+PLUGGY_CLIENT_SECRET = env_value("PLUGGY_CLIENT_SECRET")
+PLUGGY_ITEM_ID = env_value("PLUGGY_ITEM_ID")
+FINANCES_OWNER_CODE = env_value("FINANCES_OWNER_CODE", "SIGP01")
+# Troca o lado externo da Pluggy por um simulador, sem rede. Só para testes e E2E: os
+# dados são inventados.
+PLUGGY_SIMULATED = env_bool("PLUGGY_SIMULATED", False)
+if PLUGGY_SIMULATED and not DEBUG:
+    raise ImproperlyConfigured(
+        "PLUGGY_SIMULATED é só para desenvolvimento e testes (DEBUG=True): "
+        "a seção Finanças mostraria dados inventados."
+    )
+
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
         "APP": {"client_id": GOOGLE_OAUTH_CLIENT_ID, "secret": GOOGLE_OAUTH_CLIENT_SECRET},
@@ -295,6 +311,10 @@ LOGGING = {
     "loggers": {
         "sections": {"handlers": ["console"], "level": "INFO"},
         "base": {"handlers": ["console"], "level": "INFO"},
+        "finances": {"handlers": ["console"], "level": "INFO"},
+        # Em DEBUG o urllib3 escreve o caminho e a query de cada chamada, e a da Pluggy
+        # leva o itemId.
+        "urllib3": {"level": "WARNING"},
     },
 }
 
@@ -319,6 +339,11 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "SIGP API",
     "DESCRIPTION": "API do Sistema Inteligente de Gestão Pessoal.",
     "VERSION": "1.0.0",
+    # Há dois campos "status" nas Finanças, com escolhas diferentes.
+    "ENUM_NAME_OVERRIDES": {
+        "TransactionStatusEnum": "finances.models.FinanceTransaction.Status",
+        "SyncStatusEnum": "finances.models.FinanceSyncState.Status",
+    },
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
     "SERVE_AUTHENTICATION": ["base.authentication.SessionAuthentication"],

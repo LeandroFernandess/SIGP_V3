@@ -208,6 +208,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finances/accounts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lista completa, sem paginação. */
+        get: operations["finances_accounts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances/bills/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Faturas fechadas, pelo vencimento mais recente. */
+        get: operations["finances_bills_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances/bills/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Uma fatura e os lançamentos dela. O total não é recalculado. */
+        get: operations["finances_bills_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances/installments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Compras parceladas, agrupadas por semelhança. */
+        get: operations["finances_installments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Saldos, cartões, vencimentos e a última sincronização. */
+        get: operations["finances_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances/sync/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Mostra a última tentativa, sem chamar o provedor. */
+        get: operations["finances_sync_retrieve"];
+        put?: never;
+        /** @description Busca no provedor e atualiza o espelho. */
+        post: operations["finances_sync_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances/transactions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Extrato, do mais novo para o mais antigo. */
+        get: operations["finances_transactions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/": {
         parameters: {
             query?: never;
@@ -270,7 +390,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Contagens do próprio usuário. Chave desconhecida responde 404. */
+        /** @description Contagens do próprio usuário. Chave fora do catálogo dele responde 404. */
         get: operations["sections_impact_retrieve"];
         put?: never;
         post?: never;
@@ -513,6 +633,59 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Uma conta ou cartão, com o que a tela calcula. */
+        Account: {
+            readonly id: number;
+            readonly account_type: components["schemas"]["AccountTypeEnum"];
+            readonly account_type_label: string;
+            readonly subtype: string;
+            readonly subtype_label: string;
+            readonly name: string;
+            /** @description Só os 4 últimos dígitos. */
+            readonly number_last4: string;
+            /**
+             * Format: decimal
+             * @description Saldo da conta ou saldo devedor do cartão.
+             */
+            readonly balance: string;
+            readonly currency: string;
+            readonly credit_brand: string;
+            readonly credit_level: string;
+            /** Format: decimal */
+            readonly credit_limit: string | null;
+            /** Format: decimal */
+            readonly used_credit_limit: string | null;
+            /** Format: decimal */
+            readonly available_credit_limit: string | null;
+            /** Format: decimal */
+            readonly minimum_payment: string | null;
+            /** Format: date */
+            readonly balance_due_date: string | null;
+            readonly is_active: boolean;
+            /** @description Vazio se estiver ativo. */
+            readonly inactive_note: string;
+            /**
+             * Format: decimal
+             * @description Fatura aberta estimada; nula em conta bancária.
+             */
+            readonly open_bill_estimate: string | null;
+            readonly open_bill_note: string;
+            /** @description Finais de cartão vistos nos lançamentos. */
+            readonly card_finals: string[];
+        };
+        /** @description O bastante para identificar a conta de um registro. */
+        AccountRef: {
+            readonly id: number;
+            readonly name: string;
+            readonly account_type: components["schemas"]["AccountTypeEnum"];
+            readonly number_last4: string;
+        };
+        /**
+         * @description * `BANK` - Conta bancária
+         *     * `CREDIT` - Cartão de crédito
+         * @enum {string}
+         */
+        AccountTypeEnum: "BANK" | "CREDIT";
         /** @description Formato único de erro da API (PRD §11.2). */
         ApiError: {
             code: string;
@@ -528,6 +701,82 @@ export interface components {
              * @description JPEG, PNG ou WebP de até 2 MB.
              */
             avatar: string;
+        };
+        /** @description Uma fatura fechada. ``total_amount`` é o do provedor, nunca a soma. */
+        Bill: {
+            readonly id: number;
+            readonly account: components["schemas"]["AccountRef"];
+            /**
+             * Vencimento
+             * Format: date
+             */
+            readonly due_date: string;
+            /**
+             * Fechamento
+             * Format: date
+             */
+            readonly closing_date: string | null;
+            /**
+             * Total
+             * Format: decimal
+             */
+            readonly total_amount: string;
+            /**
+             * Pagamento mínimo
+             * Format: decimal
+             */
+            readonly minimum_payment: string | null;
+            /** Permite parcelar */
+            readonly allows_installments: boolean | null;
+            readonly payments: components["schemas"]["BillPayment"][];
+            readonly finance_charges: components["schemas"]["BillCharge"][];
+            readonly transactions_count: number;
+        };
+        /** @description Um encargo da fatura. */
+        BillCharge: {
+            readonly type: string | null;
+            readonly amount: string | null;
+            readonly currency_code: string | null;
+        };
+        /** @description A fatura com os lançamentos agrupados nela. */
+        BillDetail: {
+            readonly id: number;
+            readonly account: components["schemas"]["AccountRef"];
+            /**
+             * Vencimento
+             * Format: date
+             */
+            readonly due_date: string;
+            /**
+             * Fechamento
+             * Format: date
+             */
+            readonly closing_date: string | null;
+            /**
+             * Total
+             * Format: decimal
+             */
+            readonly total_amount: string;
+            /**
+             * Pagamento mínimo
+             * Format: decimal
+             */
+            readonly minimum_payment: string | null;
+            /** Permite parcelar */
+            readonly allows_installments: boolean | null;
+            readonly payments: components["schemas"]["BillPayment"][];
+            readonly finance_charges: components["schemas"]["BillCharge"][];
+            readonly transactions_count: number;
+            readonly transactions: components["schemas"]["Transaction"][];
+        };
+        /** @description Um pagamento de fatura, como o banco informou. */
+        BillPayment: {
+            readonly value_type: string | null;
+            /** Format: date */
+            readonly payment_date: string | null;
+            readonly payment_mode: string | null;
+            readonly amount: string | null;
+            readonly currency_code: string | null;
         };
         /**
          * @description Uma escolha fixa: o valor gravado e o rótulo em português.
@@ -567,11 +816,98 @@ export interface components {
         Detail: {
             readonly detail: string;
         };
+        /** @description Um vencimento à frente. */
+        DueDate: {
+            readonly kind: components["schemas"]["KindEnum"];
+            readonly account_id: number;
+            readonly account_name: string;
+            readonly number_last4: string;
+            /** Format: date */
+            readonly due_date: string;
+            /**
+             * Format: decimal
+             * @description Total da fatura fechada; nulo no cartão.
+             */
+            readonly amount: string | null;
+            readonly bill_id: number | null;
+        };
+        /** @description Uma parcela encontrada. */
+        Installment: {
+            readonly number: number;
+            /** Format: date */
+            readonly date: string;
+            /** Format: decimal */
+            readonly amount: string;
+            readonly status: components["schemas"]["TransactionStatusEnum"];
+            readonly status_label: string;
+            /** @description Parcela prevista. */
+            readonly is_forecast: boolean;
+        };
+        /** @description Um agrupamento **provável** de compra parcelada. */
+        InstallmentGroup: {
+            readonly id: number;
+            readonly description: string;
+            readonly account: components["schemas"]["AccountRef"];
+            readonly card_last4: string | null;
+            readonly total_installments: number;
+            /**
+             * Format: decimal
+             * @description Valor da parcela.
+             */
+            readonly amount: string;
+            /** Format: date */
+            readonly purchase_date: string | null;
+            /** @description Parcelas encontradas. */
+            readonly found: number;
+            /** @description Última parcela lançada. */
+            readonly paid: number;
+            readonly remaining: number;
+            readonly next_dates: string[];
+            readonly installments: components["schemas"]["Installment"][];
+        };
+        /**
+         * @description * `bill` - bill
+         *     * `card` - card
+         * @enum {string}
+         */
+        KindEnum: "bill" | "card";
         /** @description Código SIGP e senha (D-03). */
         Login: {
             /** Usuário */
             username: string;
             password: string;
+        };
+        /** @enum {unknown} */
+        NullEnum: null;
+        PaginatedBillList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Bill"][];
+        };
+        PaginatedInstallmentGroupList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["InstallmentGroup"][];
         };
         PaginatedShoppingItemList: {
             /** @example 123 */
@@ -602,6 +938,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Todo"][];
+        };
+        PaginatedTransactionList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Transaction"][];
         };
         /** @description Senha atual e a nova, que precisa ser diferente (RF05.4). */
         PasswordChange: {
@@ -830,6 +1181,36 @@ export interface components {
             password_confirm: string;
             accept_privacy: boolean;
         };
+        /** @description A Visão geral. */
+        Summary: {
+            readonly sync: components["schemas"]["SyncState"];
+            /** Format: decimal */
+            readonly bank_balance_total: string;
+            readonly bank_accounts: components["schemas"]["Account"][];
+            readonly cards: components["schemas"]["Account"][];
+            readonly upcoming_due: components["schemas"]["DueDate"][];
+        };
+        /** @description Situação da sincronização; nula antes da primeira. */
+        SyncState: {
+            readonly status: (components["schemas"]["SyncStatusEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly status_label: string | null;
+            /** Format: date-time */
+            readonly last_attempt_at: string | null;
+            /** Format: date-time */
+            readonly last_success_at: string | null;
+            readonly error_code: string;
+            readonly error_message: string;
+            readonly accounts_count: number;
+            readonly transactions_count: number;
+            readonly bills_count: number;
+        };
+        /**
+         * @description * `OK` - Concluída
+         *     * `ERROR` - Falhou
+         *     * `RUNNING` - Em andamento
+         * @enum {string}
+         */
+        SyncStatusEnum: "OK" | "ERROR" | "RUNNING";
         /**
          * @description * `light` - Claro
          *     * `dark` - Escuro
@@ -891,6 +1272,63 @@ export interface components {
             readonly categories: components["schemas"]["Choice"][];
             readonly priorities: components["schemas"]["Choice"][];
         };
+        /** @description Um lançamento, com o sinal e o tipo que o provedor mandou. */
+        Transaction: {
+            readonly id: number;
+            /**
+             * Data
+             * Format: date
+             */
+            readonly date: string;
+            /** Descrição */
+            readonly description: string;
+            /**
+             * Valor
+             * Format: decimal
+             */
+            readonly amount: string;
+            /** Tipo */
+            readonly transaction_type: components["schemas"]["TransactionTypeEnum"];
+            readonly transaction_type_label: string;
+            /** Situação */
+            readonly status: components["schemas"]["TransactionStatusEnum"];
+            readonly status_label: string;
+            /** Categoria */
+            readonly category: string;
+            /** Meio */
+            readonly payment_method: string;
+            /** Parcela */
+            readonly installment_number: number | null;
+            /** Total de parcelas */
+            readonly total_installments: number | null;
+            /**
+             * Data da compra
+             * Format: date
+             */
+            readonly purchase_date: string | null;
+            /** Final do cartão */
+            readonly card_last4: string | null;
+            /**
+             * Fatura prevista
+             * Format: date
+             */
+            readonly bill_forecast_date: string | null;
+            /** @description Se o lançamento está numa fatura fechada do espelho. */
+            readonly has_bill: boolean;
+            readonly account: components["schemas"]["AccountRef"];
+        };
+        /**
+         * @description * `POSTED` - Lançado
+         *     * `PENDING` - Pendente
+         * @enum {string}
+         */
+        TransactionStatusEnum: "POSTED" | "PENDING";
+        /**
+         * @description * `CREDIT` - Crédito
+         *     * `DEBIT` - Débito
+         * @enum {string}
+         */
+        TransactionTypeEnum: "CREDIT" | "DEBIT";
     };
     responses: never;
     parameters: never;
@@ -1166,6 +1604,227 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
+    finances_accounts_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"][];
+                };
+            };
+        };
+    };
+    finances_bills_list: {
+        parameters: {
+            query?: {
+                account?: number;
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedBillList"];
+                };
+            };
+        };
+    };
+    finances_bills_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillDetail"];
+                };
+            };
+        };
+    };
+    finances_installments_list: {
+        parameters: {
+            query?: {
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedInstallmentGroupList"];
+                };
+            };
+        };
+    };
+    finances_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Summary"];
+                };
+            };
+        };
+    };
+    finances_sync_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncState"];
+                };
+            };
+        };
+    };
+    finances_sync_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncState"];
+                };
+            };
+            /** @description Outra atualização em andamento. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Carência de 5 minutos, com ``Retry-After``. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Falha do provedor. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Sem credenciais ou limite do provedor (423). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Tempo limite do provedor. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    finances_transactions_list: {
+        parameters: {
+            query?: {
+                account?: number;
+                card_last4?: string;
+                /** @description Primeiro dia. */
+                from?: string;
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+                search?: string;
+                /**
+                 * @description * `POSTED` - Lançado
+                 *     * `PENDING` - Pendente
+                 */
+                status?: "POSTED" | "PENDING";
+                /** @description Último dia do período. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedTransactionList"];
                 };
             };
         };

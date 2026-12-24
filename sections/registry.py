@@ -2,9 +2,21 @@
 
 A ordem das entradas é a da sidebar (RF03.6) e a das telas de escolha. Para
 acrescentar uma seção, siga o README ("Como adicionar uma seção nova").
+
+Uma seção ``owner_only`` existe só para o dono dela (RF24, D-40): os demais não a veem
+no catálogo, não a ativam e recebem 404 nas rotas. Toda pergunta sobre "esta pessoa
+pode usar esta seção?" passa por :func:`is_visible_to`.
 """
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from django.conf import settings
+
+if TYPE_CHECKING:
+    from django.contrib.auth.models import AnonymousUser
+
+    from accounts.models import User
 
 
 @dataclass(frozen=True)
@@ -13,6 +25,7 @@ class Section:
 
     ``icon`` é o nome no registro de ícones SVG do frontend e ``path`` a rota da SPA.
     Com ``available=False`` a seção não é oferecida e a API recusa ativá-la (RF03.8).
+    Com ``owner_only=True`` ela só existe para o dono (:func:`is_section_owner`).
     """
 
     key: str
@@ -21,6 +34,7 @@ class Section:
     icon: str
     path: str
     available: bool = True
+    owner_only: bool = False
 
 
 SECTIONS: tuple[Section, ...] = (
@@ -47,12 +61,38 @@ SECTIONS: tuple[Section, ...] = (
     Section("vault", "Senhas", "Cofre de logins e senhas.", "lock", "/senhas"),
     Section("wishlist", "Lista de desejos", "O que você quer ter um dia.", "heart", "/desejos"),
     Section("reminders", "Lembretes", "O que se repete de tempos em tempos.", "bell", "/lembretes"),
+    Section(
+        "finances",
+        "Finanças",
+        "Contas, cartões e extrato do seu banco.",
+        "landmark",
+        "/financas",
+        owner_only=True,
+    ),
 )
 
 
 def find_section(key: str) -> Section | None:
     """Entrada do catálogo, ou ``None``."""
     return next((section for section in SECTIONS if section.key == key), None)
+
+
+def is_section_owner(user: User | AnonymousUser) -> bool:
+    """O dono das seções restritas: superusuário com o código ``FINANCES_OWNER_CODE``.
+
+    Sem diferenciar maiúsculas, como no login. Um usuário comum com o mesmo código, ou
+    um superusuário com outro, não é o dono.
+    """
+    return bool(
+        user.is_authenticated
+        and user.is_superuser
+        and getattr(user, "code", "").casefold() == settings.FINANCES_OWNER_CODE.casefold()
+    )
+
+
+def is_visible_to(section: Section, user: User | AnonymousUser) -> bool:
+    """Se a seção existe para esta pessoa."""
+    return not section.owner_only or is_section_owner(user)
 
 
 def is_available(key: str) -> bool:
