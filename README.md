@@ -3,12 +3,12 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 6 (Lista de tarefas e Compras). Há cadastro, login pelo código SIGP ou pelo
+**Estado:** Sprints 6 (Lista de tarefas e Compras) e 5B (Finanças). Há cadastro, login pelo código SIGP ou pelo
 Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
 privacidade, a escolha das seções, a sidebar que acompanha a escolha, o perfil com foto e tema, o
-Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e as duas
-primeiras seções ([Lista de tarefas e Compras](#seções-disponíveis)). As telas das outras seções
-ainda são provisórias.
+Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e três
+seções ([Lista de tarefas, Compras e Finanças](#seções-disponíveis), esta só para o `SIGP01`). As
+telas das outras seções ainda são provisórias.
 
 ## Pré-requisitos
 
@@ -75,6 +75,16 @@ Variáveis da autenticação:
 | `NUM_PROXIES` | `0` | Proxies confiáveis na frente do Django, para achar o IP real no limite de tentativas. Atrás do Traefik, **precisa** ser ajustado, senão todos dividem o mesmo contador |
 | `BUILD_VERSION` | `dev` | Versão informada por `session/`; a imagem a recebe como `--build-arg` |
 | `TEST_DATABASE_NAME` | `test_<banco>` | Nome do banco de testes (o E2E usa `test_sigp_e2e`) |
+
+Variáveis das Finanças ([detalhes](#finanças)):
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `PLUGGY_CLIENT_ID` | vazio | Client ID do "Acesso via API" do Pluggy Passport |
+| `PLUGGY_CLIENT_SECRET` | vazio | Client Secret do Passport: aparece uma única vez e expira em 180 dias |
+| `PLUGGY_ITEM_ID` | vazio | `itemId` da conexão do banco, em "Conexões na API" do Passport |
+| `FINANCES_OWNER_CODE` | `SIGP01` | Código do único superusuário que vê a seção |
+| `PLUGGY_SIMULATED` | `False` | **Só testes e E2E:** Pluggy de mentira com dados fictícios. Recusado com `DEBUG=False` |
 
 Credenciais externas (Gmail, Hermes, GitHub) só são necessárias nas sprints que as usam. Sem as
 do Google, tudo funciona menos o botão "Continuar com Google". Qualquer variável aceita a forma `NOME_FILE`, apontando para um arquivo (Docker secret),
@@ -259,8 +269,9 @@ são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indis
 |---|---|---|
 | Lista de tarefas | `/tarefas` | "N pendentes" (singular: "1 pendente") |
 | Compras | `/compras` | "N itens a comprar" (singular: "1 item a comprar") |
+| Finanças (só `SIGP01`) | `/financas` | não tem |
 
-Nas duas, o formulário abre na própria tela (não em um modal), então dá para trocar de guia com o
+Em Tarefas e Compras, o formulário abre na própria tela (não em um modal), então dá para trocar de guia com o
 texto a salvo, e fechar a guia com ele alterado pede confirmação. Excluir sempre pede confirmação.
 Marcar e desmarcar valem na hora; se a API recusar, a marca volta e aparece o erro. A lista mostra
 20 registros por página.
@@ -307,6 +318,84 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `GET /api/v1/shopping/options/` | `{categories: [{value, label}]}` |
 
 O contrato completo está em [`schema.yml`](schema.yml).
+
+### Finanças
+
+Contas, cartões, extrato, faturas e parcelamentos do Open Finance **do próprio autor**, lidos do
+[Pluggy Passport](https://www.pluggy.ai). Só leitura: sem pagamento, Pix, escrita ou outros bancos.
+
+**Quem vê.** Só o superusuário cujo código é `FINANCES_OWNER_CODE`. Para os demais a seção não
+existe: fora do catálogo, do onboarding, das configurações e da sidebar; `/financas` mostra a página
+404 e a API responde 404. O dono a ativa e desativa como qualquer outra, e desativar apaga o
+espelho (contas, faturas, lançamentos e a situação da sincronização).
+
+**Configurar.**
+
+1. No Pluggy Passport, conecte o banco, crie o acesso em "Acesso via API" (Client ID e Client
+   Secret) e copie o `itemId` em "Conexões na API".
+2. Preencha `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` no `.env` do servidor
+   (ou como Docker secret, com o sufixo `_FILE`). Nada disso vai para o frontend.
+3. Aplique as migrações e reinicie o servidor. No modo A, `docker compose up -d` recria o `app`,
+   que migra ao subir.
+4. Ative a seção em Configurações → Seções e clique em **Atualizar**.
+
+Sem as três credenciais, a tela explica o que falta e a API responde 503
+`finances_not_configured`, sem chamar o provedor.
+
+**Espelho local.** A tela lê só do banco do SIGP; abrir a tela não chama o provedor. **Atualizar**
+busca tudo e grava de uma vez (se uma chamada falhar no meio, nada muda) e só pode ser repetido
+depois de 5 minutos. O que sai da janela do provedor não é apagado. Para o cron diário:
+
+```bash
+python manage.py sync_finances
+# Exemplo de crontab (ajuste o caminho):
+# 15 6 * * *  cd /caminho/do/sigp && .venv/bin/python manage.py sync_finances
+```
+
+O comando sai com código diferente de zero em erro, inclusive com a seção desativada. Ele não usa a
+espera de 5 minutos do botão.
+
+**As quatro guias.**
+
+- **Visão geral:** última atualização e erro, saldos das contas, limite usado e disponível, saldo
+  devedor e fatura aberta estimada de cada cartão, e próximos vencimentos.
+- **Extrato:** filtros por conta, período, texto, situação e final do cartão; 20 por página, do mais
+  novo para o mais antigo. Parcelas futuras já informadas pelo banco aparecem no topo, como
+  "Pendente".
+- **Cartões:** faturas fechadas de cada cartão e os lançamentos de cada uma.
+- **Parcelamentos:** compras parceladas.
+
+**Como ler os números.**
+
+- O total da fatura é o informado pelo banco, **não** a soma dos lançamentos.
+- Não existe fatura aberta no provedor. A **fatura aberta (estimada)** é a soma dos lançamentos
+  pendentes sem fatura, **inclusive parcelas futuras**, e por isso pode passar do que o app do banco
+  mostra. O app do banco é a fonte oficial.
+- No cartão, compra aparece como saída e pagamento ou estorno como entrada. O banco de dados guarda
+  o valor e o tipo originais. Compra em moeda estrangeira aparece pelo valor convertido para reais.
+- Cartão bloqueado, cancelado, ou sem lançamentos e com limite mínimo aparece como **Inativo**.
+- Os parcelamentos são um **agrupamento provável** (descrição, cartão, número de parcelas, valor da
+  parcela e data da compra): o banco não identifica a compra, e parcelas com valores diferentes
+  podem aparecer separadas.
+
+**Privacidade.** O SIGP não guarda CPF, nome do titular, número completo de conta ou cartão, dados de
+pagador ou recebedor. Nas descrições, o nome do titular e sequências longas de dígitos são
+mascarados; nomes de outras pessoas (por exemplo, o destinatário de um Pix) podem permanecer, como no
+extrato do banco. As tabelas não aparecem no Django Admin, e os logs levam só contagens.
+
+**Limites.** Um CPF por Passport; cerca de 12 meses de extrato na primeira carga; o Passport
+atualiza os dados a cada 24 h; o Client Secret expira em 180 dias (a tela avisa quando o acesso for
+recusado); o provedor pode responder HTTP 423 (limite operacional), e aí é tentar mais tarde.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/v1/finances/summary/` | Situação da sincronização, saldos, cartões e próximos vencimentos |
+| `GET /api/v1/finances/accounts/` | Contas e cartões, sem paginação |
+| `GET /api/v1/finances/transactions/` | Extrato paginado (`account`, `from`, `to`, `search`, `status`, `card_last4`, `page`) |
+| `GET /api/v1/finances/bills/` e `.../<id>/` | Faturas fechadas (`account`, `page`) e uma fatura com os lançamentos |
+| `GET /api/v1/finances/installments/` | Agrupamentos prováveis, paginados |
+| `GET /api/v1/finances/sync/` | Situação da última tentativa |
+| `POST /api/v1/finances/sync/` | Sincroniza. 409 se outra está em andamento, 429 com `Retry-After` na espera, 502, 503 ou 504 em falha do provedor |
 
 ## Arquivos privados
 
@@ -529,7 +618,8 @@ Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da 
    consultas. Grave com `useSectionWrite` (`features/sections/sectionData.ts`), que também atualiza o
    Início.
 7. **Testes:** o catálogo de mentira do Vitest (`src/tests/fakeApi.tsx`), as listas e contagens dos
-   testes de `sections/tests/` e do frontend e E2E que citam as 11 seções, e testes da app para o
+   testes de `sections/tests/` e do frontend e E2E que citam as 11 seções comuns (o catálogo do dono
+   tem ainda Finanças, restrita com `owner_only=True`), e testes da app para o
    impacto e a purga (inclusive que os dados de outro usuário ficam intactos). O teste
    `sections/tests/test_registry.py` acusa rota, ícone ou ilustração faltando no frontend.
    Depois: `npm run design:build --prefix frontend` (ícone ou ilustração nova).
@@ -567,6 +657,13 @@ consomem códigos dele. As fotos enviadas vão para uma pasta temporária, não 
 nem de internet. As telas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a página servida pelo
 Django (tema e CSP).
 
+A única conta pronta é a do dono das Finanças, da fixture `frontend/e2e/finances-owner.json`
+(superusuário `SIGP9999`, senha de teste de `e2e/support.ts`, carregada pelo `testserver`). O código
+é alto de propósito: a suíte cria mais de 99 contas, e um `SIGP99` colidiria com os códigos da
+sequence. O E2E liga a Pluggy simulada e define `FINANCES_OWNER_CODE=SIGP9999`. A jornada J17
+(`e2e/finances.spec.ts`) usa essa conta única, então roda uma só vez, no projeto `financas-dono`,
+trocando entre 375, 768 e 1280 px; ela precisa de um banco novo.
+
 Para testar uma stack já no ar, informe `E2E_BASE_URL=http://127.0.0.1:5173` (e, se o Django não
 estiver em `:8000`, `E2E_DJANGO_URL`). Nesse caso, rode `npm run build --prefix frontend` **antes**
 de `docker compose up`, para o Django servir a SPA.
@@ -576,7 +673,10 @@ projeto Compose descartável (com a stack principal parada) e apague-o depois:
 
 ```bash
 docker compose stop
-GOOGLE_OAUTH_SIMULATED=true docker compose -p sigp_e2e up -d --build
+GOOGLE_OAUTH_SIMULATED=true PLUGGY_SIMULATED=true FINANCES_OWNER_CODE=SIGP9999 \
+  docker compose -p sigp_e2e up -d --build
+curl --retry 90 --retry-delay 2 --retry-all-errors -sf http://127.0.0.1:5173/health/   # espera migrar
+docker compose -p sigp_e2e exec app python manage.py loaddata frontend/e2e/finances-owner.json
 E2E_BASE_URL=http://127.0.0.1:5173 npm run test:e2e --prefix frontend
 docker compose -p sigp_e2e down -v
 docker compose start
@@ -672,6 +772,7 @@ navegador continua com o último.
 | `manage.py wait_for_db [--timeout 60]` | Espera o banco aceitar conexões |
 | `manage.py migrate_with_lock` | `migrate` e `createcachetable` sob `pg_advisory_lock` (usado pelo `entrypoint.sh`) |
 | `manage.py check_first_user` | Falha se o `SIGP01` não for superusuário |
+| `manage.py sync_finances` | Sincroniza o Open Finance do dono ([Finanças](#finanças)); para o cron diário |
 
 ## Estrutura
 
@@ -683,6 +784,7 @@ sections/  catálogo, escolha das seções, trava de escrita, exclusão de dados
 dashboard/ cartões do Início e o contrato que cada seção registra, /api/v1/dashboard/
 todos/     lista de tarefas, /api/v1/todos/
 shopping/  lista de compras, /api/v1/shopping/
+finances/  Open Finance do dono: models, providers/ (Pluggy e simulador), sync, /api/v1/finances/
 frontend/  SPA (Vite)
   src/app/            rotas, endereço, layout interno e provedores
   src/tabs/           guias internas
@@ -690,7 +792,7 @@ frontend/  SPA (Vite)
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
   src/features/       sessão, Google, catálogo e dados de seção, perfil, foto, tema,
-                      cartões do Início, tarefas e compras
+                      cartões do Início, tarefas, compras e finanças
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste

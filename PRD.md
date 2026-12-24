@@ -775,7 +775,7 @@ Consultas feitas em 2026-12-16 (PyPI, registro npm, Docker Hub, documentação d
 | django-environ | **0.14.0** | PyPI. |
 | whitenoise | **6.12.0** | PyPI. Serve os arquivos estáticos e o build da SPA. |
 | gunicorn | **27.0.1** | PyPI. |
-| Cliente da Pluggy (Passport) | a definir na Sprint 5B | O Passport expõe REST (`POST /auth`, `GET /accounts`, `GET /v2/transactions`, `GET /bills`). O teste de 2026-12-24 usou só a biblioteca padrão do Python; o SDK oficial `pluggy_sdk` existe no PyPI, mas a versão não foi verificada `[A VALIDAR]`. |
+| Cliente da Pluggy (Passport) | HTTP direto com `requests` 2.34.2 (decidido na Sprint 5B) | O Passport expõe REST (`POST /auth`, `GET /accounts`, `GET /v2/transactions`, `GET /bills`). Sem o SDK `pluggy_sdk` e sem dependência nova. |
 
 ### Frontend
 
@@ -3031,18 +3031,98 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 **Requisitos:** RF24, RF03 (catálogo por dono), RF23.3 (fora do admin), RNF15.
 **Bloqueios:** nenhum (D-40 decidida).
 
-- [ ] Configuração: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_ID` e `FINANCES_OWNER_CODE` no `.env`/secrets e no `.env.example` (só placeholders); sem as credenciais a seção fica indisponível.
-- [ ] `sections/registry.py` e `SectionPreference`: seção `finances` restrita ao `SIGP01` (fora do catálogo, do onboarding, das configurações e da sidebar dos demais; 404 na API); app `finances` com models `OwnedModel` (seção 10.2), migração e `section_data.py` para impacto e purga (D-09).
-- [ ] Adaptador `finances/providers/pluggy_passport.py`: `POST /auth` (`apiKey` de 2 h em memória, renovação em 401), `GET /accounts?itemId`, `GET /v2/transactions?accountId` com cursor `next` e `GET /bills?accountId`; filtro local por `creditCardMetadata.billId`; timeout, retry curto, HTTP 423 como limite operacional, sem logar segredo, valor ou descrição.
-- [ ] `finances/sync.py` e `manage.py sync_finances`: tudo ou nada, upsert idempotente por id do provedor, vínculo da transação à fatura por `billId`, `FinanceSyncState` e comando para o cron diário; `POST /api/v1/finances/sync/` com trava de 5 minutos (429 com o tempo restante).
-- [ ] API `/api/v1/finances/`: `summary/`, `accounts/`, `transactions/` (filtros por conta, período, texto, status e final; paginado de 20 em 20), `bills/`, `bills/<id>/`, `installments/` e `sync/`; só o `SIGP01`, com onboarding e seção ativa; outro usuário recebe 404.
-- [ ] Regras do RF24: total da fatura por `totalAmount`; fatura aberta estimada pela soma das `PENDING` sem `billId` ao lado do saldo devedor; sinais normalizados guardando valor e tipo originais; parcelamentos agrupados por heurística e rotulados "agrupamento provável"; finais de cartão e cartão inativo; `Decimal` e formatos pt-BR.
-- [ ] Tela `/financas` nas quatro guias (Visão geral, Extrato, Cartões, Parcelamentos), botão "Atualizar", estados vazio, erro e carregando, só tokens do design system e SVG, 375 e 1280 px.
-- [ ] Exportação e exclusão da conta (RF17) e purga ao desativar a seção (D-09) incluindo as tabelas de Finanças; registrar a inclusão na Sprint 11 se o RF17 ainda não existir.
-- [ ] **Testes:** CA-24.1 a CA-24.16; adaptador contra HTTP simulado (cursor, 401, 423, timeout, 500); sync idempotente e tudo ou nada; permissões (outro usuário 404, seção inativa, onboarding); resposta sem CPF nem número completo; E2E J17 com a Pluggy simulada (375, 768 e 1280 px, axe).
-- [ ] README: seção Finanças, variáveis da Pluggy Passport, comando `sync_finances`, limitações (um CPF, fatura aberta estimada, 12 meses, secret de 180 dias).
+- [x] Configuração: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_ID` e `FINANCES_OWNER_CODE` no `.env`/secrets e no `.env.example` (só placeholders); sem as credenciais a seção fica indisponível. — `core/settings.py` (as quatro variáveis, `NOME_FILE`, padrão `SIGP01`) e `.env.example`; sem as três credenciais, 503 `finances_not_configured` (`finances/permissions.py`, `finances/tests/test_access.py`, `base/tests/test_settings.py`).
+- [x] `sections/registry.py` e `SectionPreference`: seção `finances` restrita ao `SIGP01` (fora do catálogo, do onboarding, das configurações e da sidebar dos demais; 404 na API); app `finances` com models `OwnedModel` (seção 10.2), migração e `section_data.py` para impacto e purga (D-09). — `Section(owner_only=True)` e `is_section_owner` em `sections/registry.py` e `sections/services.py`; app `finances` com quatro models `OwnedModel`, migrações `finances.0001_initial` e `sections.0002_alter_sectionpreference_section_key` e `section_data.py`; testes `test_access.py`, `test_models.py`, `test_section_data.py` e `e2e/finances-access.spec.ts`.
+- [x] Adaptador `finances/providers/pluggy_passport.py`: `POST /auth` (`apiKey` de 2 h em memória, renovação em 401), `GET /accounts?itemId`, `GET /v2/transactions?accountId` com cursor `next` e `GET /bills?accountId`; filtro local por `creditCardMetadata.billId`; timeout, retry curto, HTTP 423 como limite operacional, sem logar segredo, valor ou descrição. — `finances/providers/` (`pluggy_passport.py`, `records.py`, `errors.py` e `pluggy_simulator.py`); `test_provider.py` (inclui um servidor HTTP local de verdade) e `test_simulator.py`.
+- [x] `finances/sync.py` e `manage.py sync_finances`: tudo ou nada, upsert idempotente por id do provedor, vínculo da transação à fatura por `billId`, `FinanceSyncState` e comando para o cron diário; `POST /api/v1/finances/sync/` com trava de 5 minutos (429 com o tempo restante). — `finances/sync.py`, `management/commands/sync_finances.py` e a carência em `services.py`; `test_sync.py`, `test_command.py` e `test_api.py`.
+- [x] API `/api/v1/finances/`: `summary/`, `accounts/`, `transactions/` (filtros por conta, período, texto, status e final; paginado de 20 em 20), `bills/`, `bills/<id>/`, `installments/` e `sync/`; só o `SIGP01`, com onboarding e seção ativa; outro usuário recebe 404. — `views.py`, `serializers.py`, `urls.py` e `permissions.py`, no `schema.yml`; `test_api.py`, `test_access.py` e as rotas em `base/tests/test_api_permissions.py`.
+- [x] Regras do RF24: total da fatura por `totalAmount`; fatura aberta estimada pela soma das `PENDING` sem `billId` ao lado do saldo devedor; sinais normalizados guardando valor e tipo originais; parcelamentos agrupados por heurística e rotulados "agrupamento provável"; finais de cartão e cartão inativo; `Decimal` e formatos pt-BR. — `services.py`, `records.py` e `features/finances/format.ts`; `test_services.py`, `test_sync.py`, `test_api.py` e `tests/finances.test.tsx`.
+- [x] Tela `/financas` nas quatro guias (Visão geral, Extrato, Cartões, Parcelamentos), botão "Atualizar", estados vazio, erro e carregando, só tokens do design system e SVG, 375 e 1280 px. — `pages/FinancesPage.tsx` e `features/finances/`; `tests/finances.test.tsx` (29 casos) e a J17 em 375, 768 e 1280 px.
+- [x] Exportação e exclusão da conta (RF17) e purga ao desativar a seção (D-09) incluindo as tabelas de Finanças; registrar a inclusão na Sprint 11 se o RF17 ainda não existir. — a purga ao desativar está em `section_data.py`; o RF17 ainda não existe, e a inclusão das tabelas foi registrada na Sprint 11.
+- [x] **Testes:** CA-24.1 a CA-24.16; adaptador contra HTTP simulado (cursor, 401, 423, timeout, 500); sync idempotente e tudo ou nada; permissões (outro usuário 404, seção inativa, onboarding); resposta sem CPF nem número completo; E2E J17 com a Pluggy simulada (375, 768 e 1280 px, axe). — cada CA é citado nos testes de `finances/tests/`, `tests/finances.test.tsx` ou `e2e/finances*.spec.ts`; J17 em `e2e/finances.spec.ts`. Números em *Verificações*.
+- [x] README: seção Finanças, variáveis da Pluggy Passport, comando `sync_finances`, limitações (um CPF, fatura aberta estimada, 12 meses, secret de 180 dias). — seção "Finanças", tabela de variáveis, comando, cron, E2E e estrutura.
 
-**Entrega:** seção Finanças funcionando só para o `SIGP01`, com os dados do Santander do autor conferidos contra o app do banco.
+**Decisões da execução (Sprint 5B):** executada em 2026-12-24 na mesma VPS Linux das sprints anteriores, em commits locais (sem push).
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `requirements*.txt` não mudaram (`requests` 2.34.2 já estava). |
+| Node.js / npm | 26.15.1 / 12.2.2 | Mantidos. `package.json` e `package-lock.json` não mudaram. |
+| Docker | stack `sigp_homolog` no ar | Não foi tocada. O banco dela **ainda não tem** as migrações novas. |
+| PostgreSQL do host | 18, porta 5432 | Migrações `finances.0001_initial` e `sections.0002` aplicadas em `sigp`. |
+| Pluggy | credenciais no `.env` | Nenhuma chamada real: testes e E2E usam HTTP simulado. |
+
+*API*
+
+- Rotas da seção 24, regra 12, em `/api/v1/finances/`. `accounts/` devolve a lista inteira (são poucas contas, de um item); `transactions/`, `bills/` e `installments/` paginam de 20 em 20.
+- Valores saem como texto decimal, com o sinal original; a tela normaliza. `summary/` leva a situação da sincronização, e a SPA não precisa de `GET sync/`.
+- `POST sync/` é síncrono: 409 `sync_in_progress`, 429 `sync_rate_limited` com `Retry-After`, 502 (provedor), 503 (`provider_rate_limited` no 423, ou `finances_not_configured`), 504 (tempo limite) e 500 em erro interno. A tentativa conta para a carência mesmo quando o provedor falha.
+- Outro usuário recebe 404 antes de qualquer outra conferência; a ordem das permissões é sessão, dono, onboarding, seção ativa e configuração.
+
+*Restrição ao dono*
+
+- `Section.owner_only` no catálogo; "dono" é superusuário **e** código igual a `FINANCES_OWNER_CODE`. O mesmo teste filtra catálogo, onboarding, impacto, ativação, gravação e purga.
+- Na SPA, a seção fora do catálogo já cai no 404; o rótulo da guia interna passou a dizer "Página não encontrada" nesse caso.
+
+*Adaptador Pluggy*
+
+- HTTP direto com `requests` 2.34.2, **sem** `pluggy_sdk` e sem dependência nova. `apiKey` em memória, renovada 5 minutos antes das 2 h e uma vez em 401; `(5 s, 30 s)` de tempo limite; 2 tentativas em rede, 429 e 5xx; 423 não repete; sem redirecionamento; o log de URL do `urllib3` é filtrado.
+- Só entram no espelho os campos listados. Nas descrições, o nome do titular e CPF, CNPJ, número de cartão, conta e sequências de 8 ou mais dígitos viram "titular" ou "***" (nos dados do teste com o Santander, 13 de 1.058 descrições tinham o nome completo).
+
+*Sincronização*
+
+- Busca tudo, depois grava numa única `section_write`; nunca apaga. Trava por usuário no cache (10 min) e estado `RUNNING`, que a tela mostra como interrompido depois de 10 minutos.
+- O comando exige a seção ativa (D-09), não usa a carência do botão e sai com código diferente de zero em erro.
+
+*Frontend*
+
+- Quatro guias WAI-ARIA dentro da tela, montadas na primeira visita, para guardar filtros e página. Filtros do extrato são enviados pelo botão "Filtrar".
+- A barra de guias quebra em duas linhas em 375 px, sem rolagem horizontal.
+- Ilustração `finances.svg`, ícone `landmark` e `design-system.html` regenerado.
+
+*Testes e E2E*
+
+- `frontend/e2e/empty-fixture.json` foi trocado por `finances-owner.json`, conta superusuária com senha fictícia.
+- O dono do E2E é **`SIGP9999`**, e não `SIGP99` como no roteiro da execução: a suíte cria mais de 99 contas, a sequence chegava a `SIGP99` e um cadastro respondia 500. A falha apareceu na primeira rodada completa e está reproduzida em `finances/tests/test_e2e_fixture.py`.
+- A J17 usa uma conta só, então roda uma vez, no projeto `financas-dono`, conferindo cada tela nas três larguras; sem nova tentativa (a carência de 5 minutos a derrubaria). O CA-24.1 roda nos três projetos de largura.
+
+*Verificações*
+
+- Backend: 681 testes (antes, 507); cobertura 98% no total, `finances` 98%, `sections` 98%, `accounts` 98%, `base` 98%, `core` 91%, `todos`, `shopping` e `dashboard` 100%.
+- Frontend: 660 testes no Vitest (antes, 629); cobertura 98,28% de instruções e 90,84% de ramos (`features/finances`: 96,29% e 87,94%).
+- E2E: 137 passaram, 2 pulados (os de antes) e nenhuma falha, no host, com `testserver` e Vite em portas próprias.
+- JS inicial: 150,09 kB com gzip (antes, 145,42; teto de 200).
+- Limpos: `ruff`, `mypy`, `check`, `makemigrations --check`, `spectacular --validate --fail-on-warn`, `api:check`, ESLint, Prettier, `tsc`, `design:check`, `check_svg_only.py` e `pre-commit`.
+- **Não verificado:** CI do GitHub, o passo novo do CI na stack do Compose (`loaddata`), a Pluggy real, o confronto com o app do banco, aparelho real, Firefox, Safari/iOS e leitor de tela.
+
+*Ambiguidades resolvidas*
+
+- Compra em moeda estrangeira (13 no teste): grava o valor de `amountInAccountCurrency`, em reais.
+- Fatura aberta estimada: seguida à letra (todas as `PENDING` sem `billId`), o que inclui parcelas futuras; a explicação na tela diz isso. Ver *Riscos e pendências*.
+- Cartão inativo: `BLOCKED`/`CANCELLED`, ou sem transações na leitura e com limite de até R$ 1,00.
+- Parcelas: a "paga" é o número da última `POSTED`; "prevista" é a `PENDING` com data à frente.
+
+*Dependências*
+
+Nenhuma nova.
+
+*Revisão da sprint*
+
+Feita pelo próprio agente executor; **não houve revisão independente**. Os CA-24.1 a 24.16 têm teste; não há `admin.py` em `finances`, rota em `/media/`, cor literal, raster, `TODO` nem teste pulado novo; a busca pelos segredos do `.env` e pelos identificadores do teste real não achou ocorrência nos arquivos versionados. Achado e corrigido na própria execução: a colisão do código da conta do E2E.
+
+*Riscos e pendências*
+
+- **Decisão do autor:** a fatura aberta estimada soma parcelas de meses seguintes. No teste real, 11 de 18 `PENDING` tinham data futura (faturas previstas até novembro de 2027). Alternativa: somar só a próxima fatura, pelo `billForecastDate`.
+- O agrupamento por valor pode dividir uma compra cujas parcelas diferem em centavos (no teste, 62 grupos com o valor na chave e 43 sem ele).
+- `PENDING` que o provedor deixa de informar continua no espelho (a regra é não apagar) e pode inflar a estimativa.
+- As parcelas futuras aparecem no topo do extrato, por ser do mais novo para o mais antigo.
+- Descrições podem trazer nomes de terceiros.
+- O sync síncrono pode passar dos 60 s do gunicorn no pior caso (rever na Sprint 13, com o cron).
+- Aplicar as migrações no Compose (`docker compose up -d`), publicar os commits, conferir o CI, validar a tela e fazer a primeira atualização com a Pluggy real.
+
+**Entrega:** seção Finanças funcionando só para o `SIGP01`, com os dados do Santander do autor conferidos contra o app do banco. **Verificada localmente em 2026-12-24 com o provedor simulado.** O CI do GitHub ainda não rodou (commits sem push) e a conferência dos dados reais contra o app do banco é pendência do autor.
 
 ---
 
@@ -3302,6 +3382,7 @@ Revisão somente leitura sobre `git diff a2a5715..3da77df` (os oito commits da S
 - [ ] Novo aceite quando a política mudar de versão (`consent_required` na sessão e permissão na API)
 - [ ] Exportação em ZIP gerado em memória (um JSON por seção + arquivos + cofre decifrado), com segundo fator obrigatório (RF21), aviso sobre as senhas legíveis e `no-store` (D-16)
 - [ ] Exclusão de conta com reautenticação + digitação do código, CASCADE, remoção dos arquivos e encerramento da sessão
+- [ ] Incluir as tabelas de Finanças (`FinanceAccount`, `FinanceBill`, `FinanceTransaction`, `FinanceSyncState`) na exportação (só do dono) e na exclusão da conta (RF24.11, registrado na Sprint 5B)
 - [ ] Texto da política atualizado com a retenção dos backups e a exclusão ao desativar seções `[A VALIDAR jurídico]`
 - [ ] **Testes:** CA-17.2 a CA-17.6; a exportação de A não contém nada de B; E2E da jornada J10
 - [ ] README: direitos do titular e como são atendidos
@@ -3563,7 +3644,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B, 5 e 6 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). A Sprint 6 foi publicada (CI run 51658826899, 7 jobs verdes), revisada de forma independente em 2026-12-24 (nenhum defeito confirmado; um desvio de especificação baixo, corrigido no commit `073d2cf`) e as migrações `todos.0001_initial` e `shopping.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor fica pendente. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto; a implementação ainda não foi iniciada.
+**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B, 5 e 6 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). A Sprint 6 foi publicada (CI run 51658826899, 7 jobs verdes), revisada de forma independente em 2026-12-24 (nenhum defeito confirmado; um desvio de especificação baixo, corrigido no commit `073d2cf`) e as migrações `todos.0001_initial` e `shopping.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor fica pendente. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto. A Sprint 5B foi implementada e verificada localmente na mesma data, com o provedor simulado; os commits ainda não foram publicados, e o CI, a revisão independente, a validação visual e o teste com a Pluggy real estão pendentes.
 
 ## 22. Checklist final de qualidade
 
