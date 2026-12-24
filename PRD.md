@@ -2404,7 +2404,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 - [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 230 testes no Django (cobertura 97%), 347 no Vitest (98,33% das instruções e 92,39% dos ramos) e 57 no Playwright + axe (19 por largura; refeitos depois das correções da revisão independente).
 - [x] README: como criar o OAuth Client no Google Cloud e as variáveis necessárias — seções "Login com Google" e "Variáveis de ambiente".
 
-**Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado** e no CI (run 51457999693, 2026-12-23, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51457999693). O login com o Google real e a validação visual do autor estão pendentes.
+**Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado** e no CI (run 51457999693, 2026-12-23, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51457999693). A validação visual do autor foi aprovada em 2026-12-23; o login com o Google real ainda não foi percorrido.
 
 **Decisões da execução (Sprint 3):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores.
 
@@ -2473,13 +2473,15 @@ Revisão somente leitura sobre `git diff 90a63f6..HEAD`, no mesmo escopo do `lf-
 
 Registrados, sem correção:
 
-- Dois `connect` concorrentes na mesma sessão podem deixar dois vínculos Google (checa e depois grava; não reproduzido). Pendência para a Sprint 4 ou 5.
+- Dois `connect` concorrentes na mesma sessão podiam deixar dois vínculos Google (checa e depois grava; não reproduzido). **Fechado em 2026-12-23** (ver o parágrafo da corrida de vínculo, abaixo).
 - O `reauth_at` da confirmação pelo Google continua valendo por até 5 minutos depois de definida a senha. Quem exigir confirmação na Sprint 10 deve pedir a senha quando a conta tiver senha. *(Corrigido no ajuste pós-entrega: definir a senha apaga a confirmação.)*
 - A assinatura do `id_token` não é conferida. Ele só fornece o `auth_time` (o perfil vem do `userinfo`); não foi encontrada exploração prática.
 - O `auth_time` só vem do Google real com o app publicado e verificado e *Session age claims* ligado.
 - Um `EmailAddress` gravado com maiúsculas não seria encontrado na checagem de e-mail em uso; os fluxos atuais não chegam a esse estado.
 
 O revisor não executou o E2E nem o Google real. Depois das correções: 230 testes Django (97%), 347 Vitest e 57 no Playwright + axe (19 por largura, no host com o Google simulado), com `ruff`, `mypy`, `check`, `check --deploy`, drift do contrato, ESLint, Prettier, `tsc`, build, `design:check`, `check_svg_only` e `npm audit --omit=dev` limpos.
+
+**Corrida de vínculo (fechada em 2026-12-23):** o callback do Google (`accounts/providers.py::google_callback`) passou a travar a linha de quem está logado (`SELECT … FOR UPDATE`) enquanto atende o retorno, de modo que um segundo `connect` simultâneo espera e encontra o vínculo já gravado; a migração `accounts.0002_one_google_per_user` cria o índice único `socialaccount_one_google_per_user` em `(user_id, provider)` como rede de segurança, e o callback converte o `IntegrityError` no mesmo `?erro=google_ja_vinculado` exibido pela checagem do adapter (sem erro 500). Testes novos em `accounts/tests/test_google_connect.py::ConnectRaceTests` (3; dois deles falham sem a correção). 296 testes no Django; `ruff`, `ruff format`, `mypy`, `makemigrations --check` e `pre-commit` limpos; migração aplicada no banco do host e no do Compose. Commit cd5e896; CI run 51491401326 (7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51491401326).
 
 *Ajuste pós-entrega (decisão do autor, 2026-12-23)*
 
@@ -2518,7 +2520,7 @@ O revisor não executou o E2E nem o Google real. Depois das correções: 230 tes
 - [x] **Testes:** CA-03.1 a CA-03.10, CA-05.2, CA-06.2; E2E das jornadas J2 e J8 — 293 testes Django, 404 no Vitest e 69 no Playwright + axe. **Parcial no E2E:** a J8 e o CA-03.9 rodam sem dados, porque nenhuma seção grava registros antes da Sprint 6; o modal e a exclusão são cobertos no Vitest e na API.
 - [x] README: como adicionar uma seção nova ao catálogo (inclusive a rotina de exclusão) — seção "Como adicionar uma seção nova ao catálogo".
 
-**Entrega:** o usuário escolhe as seções, a navegação reflete a escolha, e desativar apaga os dados com confirmação. **Verificada localmente em 2026-12-23** (host, E2E em stack Compose descartável e no host) e no CI (run 51481901153, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51481901153). Revisão independente feita em 2026-12-23, sem achado crítico, alto ou médio. A validação visual do autor está pendente.
+**Entrega:** o usuário escolhe as seções, a navegação reflete a escolha, e desativar apaga os dados com confirmação. **Verificada localmente em 2026-12-23** (host, E2E em stack Compose descartável e no host) e no CI (run 51481901153, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51481901153). Revisão independente feita em 2026-12-23, sem achado crítico, alto ou médio. A validação visual do autor foi aprovada em 2026-12-23.
 
 **Decisões da execução (Sprint 4):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores.
 
@@ -2602,7 +2604,7 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 - **Gravação concorrente:** um registro criado em outra aba durante a desativação pode sobrar numa seção desativada. As apps de domínio (Sprints 6–10) devem, na mesma transação da escrita, travar a linha de `SectionPreference` do dono e recusar a gravação com a seção desativada (contrato no README); teste de concorrência na Sprint 6.
 - **Troca de e-mail sem aviso:** o endereço antigo não recebe notificação.
 - **Fora desta sprint:** endpoint `dashboard/` e cartões do Início (Sprints 6–10); guias internas (4B); foto, uploads, tema salvo em `User.theme` e troca de senha (Sprint 5); `SectionPreference` no admin (11F).
-- **Da Sprint 3, ainda aberto:** dois `connect` concorrentes do Google podem criar dois vínculos.
+- **Da Sprint 3, fechado em 2026-12-23:** dois `connect` concorrentes do Google criavam dois vínculos. O callback trava a linha do usuário e o banco tem índice único `(user_id, provider)`; a segunda gravação recebe `?erro=google_ja_vinculado` (detalhe no bloco da Sprint 3; commit cd5e896, CI run 51491401326).
 - Verificação em navegador emulado (Chromium). Sem aparelho real, Safari/iOS, Firefox nem leitor de tela.
 
 ---
@@ -3076,7 +3078,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1, 2, 3 e 4 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas cinco. A Sprint 4 passou no CI (run 51481901153, 7 jobs verdes) e aguarda a validação visual do autor. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação visual do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1, 2, 3 e 4 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas cinco. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
