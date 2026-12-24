@@ -201,7 +201,7 @@ class AvatarUploadSerializer(serializers.Serializer[Any]):
 
 
 class PasswordChangeSerializer(serializers.Serializer[Any]):
-    """Senha atual e a nova (RF05.4)."""
+    """Senha atual e a nova, que precisa ser diferente (RF05.4)."""
 
     current_password = _password_field()
     new_password = _password_field()

@@ -98,9 +98,33 @@ class PasswordChangeTests(AuthApiTestCase):
         self.assertEqual(response.json()["code"], "too_many_attempts")
         self.assertTrue(self.password_is(TEST_PASSWORD))
 
+    def test_the_new_password_must_differ_from_the_current_one(self) -> None:
+        response = self.change(new=TEST_PASSWORD, confirm=TEST_PASSWORD)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["fields"],
+            {"new_password": ["A nova senha deve ser diferente da senha atual."]},
+        )
+        self.assertTrue(self.password_is(TEST_PASSWORD))
+        self.assertEqual(self.client.get("/api/v1/me/").status_code, 200)
+
+    def test_the_current_password_is_checked_before_the_new_one(self) -> None:
+        response = self.change(current="errada-123", new=TEST_PASSWORD)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["fields"], {"current_password": [WRONG]})
+        self.assertTrue(self.password_is(TEST_PASSWORD))
+
     def test_a_refused_new_password_does_not_count_as_an_attempt(self) -> None:
         for _ in range(6):
             self.change(new="12345678")
+
+        self.assertEqual(self.change().status_code, 204)
+
+    def test_a_same_password_refusal_does_not_count_as_an_attempt(self) -> None:
+        for _ in range(6):
+            self.change(new=TEST_PASSWORD, confirm=TEST_PASSWORD)
 
         self.assertEqual(self.change().status_code, 204)
 

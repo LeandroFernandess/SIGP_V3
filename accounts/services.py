@@ -33,6 +33,7 @@ NEW_ACCOUNT_SESSION_KEY = "sigp_new_account"
 INVALID_CREDENTIALS_MESSAGE = "Usuário ou senha incorretos."
 WRONG_PASSWORD_MESSAGE = "Senha atual incorreta."  # noqa: S105 - mensagem de erro
 NO_PASSWORD_MESSAGE = "Esta conta ainda não tem senha. Use “Definir senha”."  # noqa: S105
+SAME_PASSWORD_MESSAGE = "A nova senha deve ser diferente da senha atual."  # noqa: S105
 INVALID_LINK_MESSAGE = "Este link é inválido ou expirou. Peça um novo."
 
 
@@ -370,7 +371,8 @@ def change_password(
     """Troca a senha de quem está logado (RF05.4, ``PasswordChangeForm``).
 
     A sessão atual continua (CA-05.1); as demais sessões da conta caem, porque o
-    hash de sessão muda com a senha. A senha atual errada conta no limite do login.
+    hash de sessão muda com a senha. A senha nova precisa ser diferente da atual
+    (CA-05.3). A senha atual errada conta no limite do login.
 
     Raises:
         ValidationError: conta sem senha, senha atual errada ou nova recusada.
@@ -396,6 +398,8 @@ def change_password(
         attempt.release()
     if not valid:
         raise ValidationError(_password_errors(form))
+    if user.check_password(new_password):
+        raise ValidationError({"new_password": [SAME_PASSWORD_MESSAGE]})
     form.save(commit=False)
     # Só a senha: a instância da requisição não pode regravar o resto da conta.
     user.save(update_fields=["password", "updated_at"])

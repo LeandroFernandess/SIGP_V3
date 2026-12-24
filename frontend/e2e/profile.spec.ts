@@ -251,6 +251,16 @@ test("trocar a senha mantém esta sessão e encerra as outras (CA-05.1)", async 
   const confirm = page.getByLabel(/^Confirme a nova senha/);
   const submit = page.getByRole("button", { name: "Trocar senha" });
 
+  // A senha nova precisa ser diferente da atual (CA-05.3).
+  await current.fill(PASSWORD);
+  await next.fill(PASSWORD);
+  await confirm.fill(PASSWORD);
+  await submit.click();
+  await expect(page.getByText("A nova senha deve ser diferente da senha atual.")).toBeVisible();
+  await expect(next).toHaveAttribute("aria-invalid", "true");
+  await expect(next).toBeFocused();
+  await expectAccessible(page);
+
   // Confirmação diferente: a senha atual certa não conta no limite de tentativas.
   await current.fill(PASSWORD);
   await next.fill(newPassword);

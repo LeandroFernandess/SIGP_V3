@@ -81,7 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Exige a senha atual; a sessão continua. */
+        /** @description Exige a senha atual; a nova precisa ser diferente; a sessão continua. */
         post: operations["auth_password_change_create"];
         delete?: never;
         options?: never;
@@ -297,7 +297,7 @@ export interface components {
             username: string;
             password: string;
         };
-        /** @description Senha atual e a nova (RF05.4). */
+        /** @description Senha atual e a nova, que precisa ser diferente (RF05.4). */
         PasswordChange: {
             current_password: string;
             new_password: string;

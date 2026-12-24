@@ -132,9 +132,10 @@ tabela `sigp_cache`, login e recuperação de senha respondem 500.
   local, **não entra nem vincula**: é preciso entrar com código e senha e vincular.
 - **Definir senha** (Configurações → Segurança, só em conta sem senha): pede antes uma confirmação
   no Google, válida por 5 minutos. Depois disso a conta também entra com código e senha.
-- **Trocar senha** (mesma tela, só em conta com senha): senha atual, nova e confirmação. A sessão
-  em uso continua; as outras sessões da conta caem. Senha atual errada conta no limite do login, e a
-  confirmação recente (vincular e desvincular) deixa de valer.
+- **Trocar senha** (mesma tela, só em conta com senha): senha atual, nova e confirmação. A senha nova
+  precisa ser diferente da atual; repetir a atual recebe erro no campo. A sessão em uso continua; as
+  outras sessões da conta caem. Senha atual errada conta no limite do login, e a confirmação recente
+  (vincular e desvincular) deixa de valer.
 - **Vincular e desvincular** (mesma tela): uma conta Google por usuário. Só dá para desvincular
   com senha definida. As duas ações pedem a senha atual (a confirmação vale por 5 minutos), como
   no cofre: uma sessão esquecida aberta não basta para ligar outro Google à conta. O vínculo único
@@ -240,7 +241,7 @@ Todas exigem sessão (401 sem ela) e, para escrever, o cabeçalho `X-CSRFToken`.
 | `GET /api/v1/me/avatar/` | A própria foto (`image/webp`, `private, no-store`, `nosniff`); 404 sem foto |
 | `POST /api/v1/me/avatar/` | `multipart/form-data`, campo `avatar`: envia ou troca. Responde como o `GET /api/v1/me/` |
 | `DELETE /api/v1/me/avatar/` | Remove a foto (repetir não é erro). Responde como o `GET /api/v1/me/` |
-| `POST /api/v1/auth/password/change/` | `current_password`, `new_password`, `new_password_confirm`; 204. Conta sem senha recebe 400 `password_not_set` |
+| `POST /api/v1/auth/password/change/` | `current_password`, `new_password`, `new_password_confirm`; a nova precisa ser diferente da atual (400 no campo `new_password`); 204. Conta sem senha recebe 400 `password_not_set` |
 
 `GET /api/v1/auth/session/` traz no `user` os mesmos `theme` e `avatar_url`.
 

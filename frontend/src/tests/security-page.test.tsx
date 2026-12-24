@@ -139,6 +139,26 @@ describe(PATH, () => {
       expect(screen.queryByText(/Senha trocada/)).toBeNull();
     });
 
+    it("mostra no campo Nova senha a recusa de repetir a senha atual (CA-05.3)", async () => {
+      fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(),
+        [CHANGE]: refusal(400, "validation_error", "Verifique os campos informados.", {
+          new_password: ["A nova senha deve ser diferente da senha atual."],
+        }),
+      });
+      renderAt(PATH);
+
+      await change("a senha atual", "a senha atual");
+
+      expect(
+        await screen.findByText("A nova senha deve ser diferente da senha atual."),
+      ).toBeDefined();
+      const field = screen.getByLabelText<HTMLInputElement>(/^Nova senha/);
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(document.activeElement).toBe(field);
+    });
+
     it("mostra o bloqueio por tentativas como erro do formulário", async () => {
       fakeApi({
         [SESSION]: json(200, signedIn),

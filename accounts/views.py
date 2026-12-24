@@ -169,11 +169,11 @@ class PasswordSetView(APIView):
 
 
 class PasswordChangeView(APIView):
-    """Troca de senha de uma conta que já tem uma (RF05.4, CA-05.1)."""
+    """Troca de senha de uma conta que já tem uma (RF05.4, CA-05.1, CA-05.3)."""
 
     @extend_schema(request=PasswordChangeSerializer, responses={204: None})
     def post(self, request: Request) -> Response:
-        """Exige a senha atual; a sessão continua."""
+        """Exige a senha atual; a nova precisa ser diferente; a sessão continua."""
         data = _valid(PasswordChangeSerializer, request)
         services.change_password(request._request, **data)
         return Response(status=204)

@@ -84,7 +84,7 @@ paths:
   /api/v1/auth/password/change/:
     post:
       operationId: auth_password_change_create
-      description: Exige a senha atual; a sessão continua.
+      description: Exige a senha atual; a nova precisa ser diferente; a sessão continua.
       tags:
       - auth
       requestBody:
@@ -463,7 +463,7 @@ components:
       - username
     PasswordChange:
       type: object
-      description: Senha atual e a nova (RF05.4).
+      description: Senha atual e a nova, que precisa ser diferente (RF05.4).
       properties:
         current_password:
           type: string
