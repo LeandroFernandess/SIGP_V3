@@ -245,7 +245,8 @@ class MeAvatarView(APIView):
         user = services.set_avatar(cast(User, request.user), data["avatar"])
         return Response(ProfileSerializer(user).data)
 
-    @extend_schema(request=None, responses=ProfileSerializer)
+    # Explícito: para DELETE, o gerador presumiria 204 sem corpo.
+    @extend_schema(request=None, responses={200: ProfileSerializer})
     def delete(self, request: Request) -> Response:
         """Remove a foto; sem foto, responde igual."""
         user = services.remove_avatar(cast(User, request.user))

@@ -11,7 +11,8 @@ from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import connections
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
+from drf_spectacular.generators import SchemaGenerator
 from PIL import Image
 
 from accounts import services
@@ -331,3 +332,15 @@ class ConcurrentUploadTests(TransactionTestCase):
 
         self.assertEqual(errors, [])
         self.assertEqual(stored_files(self.media), [User.objects.get(pk=self.user.pk).avatar.name])
+
+
+class AvatarContractTests(SimpleTestCase):
+    def test_removing_is_documented_as_returning_the_profile(self) -> None:
+        schema = SchemaGenerator().get_schema(request=None, public=True)
+        responses = schema["paths"]["/api/v1/me/avatar/"]["delete"]["responses"]
+
+        self.assertEqual(list(responses), ["200"])
+        self.assertEqual(
+            responses["200"]["content"]["application/json"]["schema"],
+            {"$ref": "#/components/schemas/Profile"},
+        )
