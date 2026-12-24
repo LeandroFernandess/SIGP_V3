@@ -10,6 +10,7 @@ from datetime import date
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 from django.test import SimpleTestCase, override_settings
@@ -588,8 +589,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def local_server(delay: float = 0.0) -> Iterator[str]:
-    handler = type("Delayed", (Handler,), {"delay": delay})
+def local_server(delay: float = 0.0, handler: type[Handler] = Handler) -> Iterator[str]:
+    handler = type("Delayed", (handler,), {"delay": delay})
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -599,6 +600,65 @@ def local_server(delay: float = 0.0) -> Iterator[str]:
     finally:
         server.shutdown()
         server.server_close()
+
+
+class PagedHandler(Handler):
+    """Duas páginas de extrato; ``next`` da primeira é o do teste."""
+
+    following = ""
+    queries: list[dict[str, list[str]]]
+
+    def do_GET(self) -> None:
+        parts = urlsplit(self.path)
+        if parts.path != "/v2/transactions":
+            self._send([payloads.bank_account()])
+            return
+        query = parse_qs(parts.query)
+        self.queries.append(query)
+        first = "after" not in query
+        following = self.following.format(host=self.headers["Host"]) if first else None
+        identifier = "a" if first else "b"
+        self._send({"results": [payloads.transaction(identifier)], "next": following})
+
+
+class LocalPaginationTests(SimpleTestCase):
+    """O ``next`` nunca troca a conta: conferido no que o servidor recebe."""
+
+    def read(self, following: str) -> tuple[list[str], list[dict[str, list[str]]]]:
+        queries: list[dict[str, list[str]]] = []
+        handler = type("Paged", (PagedHandler,), {"following": following, "queries": queries})
+        with local_server(handler=handler) as url:
+            client = pluggy.PluggyClient(CLIENT_ID, CLIENT_SECRET, base_url=url)
+            try:
+                found = client.fetch_transactions("conta-1", records.Redactor())
+            finally:
+                self.queries = queries
+        return [item.provider_id for item in found], queries
+
+    def test_a_next_of_another_account_is_refused_before_being_requested(self) -> None:
+        for following in (
+            "/v2/transactions?accountId=outra-conta&after=9",
+            "http://{host}/v2/transactions?accountId=outra-conta&after=9",
+            "?after=9&accountId=outra-conta",
+            "/v2/transactions?accountId=conta-1&accountId=outra-conta&after=9",
+        ):
+            with self.subTest(following=following):
+                with self.assertRaises(pluggy.ProviderBadResponse):
+                    self.read(following)
+
+                self.assertEqual(self.queries, [{"accountId": ["conta-1"]}])
+
+    def test_a_next_of_the_same_account_keeps_paging(self) -> None:
+        for following in (
+            "/v2/transactions?accountId=conta-1&after=9",
+            "http://{host}/v2/transactions?accountId=conta-1&after=9",
+            "?after=9",
+        ):
+            with self.subTest(following=following):
+                ids, queries = self.read(following)
+
+                self.assertEqual(ids, ["a", "b"])
+                self.assertEqual(queries[-1], {"accountId": ["conta-1"], "after": ["9"]})
 
 
 class Records(logging.Handler):

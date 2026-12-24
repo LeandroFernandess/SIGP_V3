@@ -229,7 +229,8 @@ def _next_page(following: Any, account_id: str) -> dict[str, str]:
     """Os parâmetros da página seguinte.
 
     ``next`` pode ser um cursor opaco ou um endereço; do endereço só se aproveitam o
-    caminho e a query, sempre contra a base configurada.
+    caminho e a query, sempre contra a base configurada. A conta é sempre a pedida: um
+    ``next`` de outra conta é recusado.
     """
     if not isinstance(following, str):
         raise ProviderBadResponse
@@ -239,7 +240,10 @@ def _next_page(following: Any, account_id: str) -> dict[str, str]:
     parts = urlsplit(following)
     if parts.path and parts.path.strip("/") != TRANSACTIONS_PATH.strip("/"):
         raise ProviderBadResponse
-    return {"accountId": account_id, **dict(parse_qsl(parts.query))}
+    query = parse_qsl(parts.query)
+    if any(name == "accountId" and value != account_id for name, value in query):
+        raise ProviderBadResponse
+    return {**dict(query), "accountId": account_id}
 
 
 _clients: dict[tuple[str, str, bool], PluggyClient] = {}
