@@ -727,6 +727,35 @@ describe("endereço e histórico (RF18.4, RF18.8)", () => {
     expect(selected()).toBe("Senhas");
   });
 
+  it.each([
+    "/configuracoes/../../entrar",
+    "/configuracoes/%2e%2e/%2e%2e/entrar",
+    String.raw`/configuracoes/\..\..\entrar`,
+  ])("uma guia salva em %j não leva para fora do app", async (path) => {
+    sessionStorage.setItem(
+      "sigp_tabs_v1",
+      JSON.stringify({
+        version: 1,
+        owner: USER.code,
+        tabs: [
+          { id: "t1", path: "/" },
+          { id: "t2", path: "/senhas" },
+          { id: "t3", path },
+        ],
+        activeId: "t2",
+      }),
+    );
+
+    start("/senhas");
+    await title("Senhas");
+    await loaded();
+
+    expect(tabs()).toEqual(["Início", "Senhas"]);
+    for (const tab of screen.getAllByRole("tab")) await userEvent.click(tab);
+    expect(screen.getByRole("tablist")).toBeDefined();
+    expect(address()).toBe("/senhas");
+  });
+
   it.each(["/Tarefas", "/TAREFAS/"])("%s é a mesma tela, como no roteador", async (path) => {
     start(path);
 

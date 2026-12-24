@@ -364,6 +364,50 @@ describe("restauração pelo sessionStorage (RF18.8)", () => {
     expect(loaded?.activeId).toBe("t1");
   });
 
+  const withPath = (path: string) => {
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        owner: "SIGP07",
+        tabs: [
+          { id: "t1", path: "/" },
+          { id: "t2", path },
+        ],
+        activeId: "t2",
+      }),
+    );
+    return loadTabs("SIGP07");
+  };
+
+  it.each([
+    "/configuracoes/../../entrar",
+    "/configuracoes/%2e%2e/%2e%2e/entrar",
+    "/configuracoes/%2E./%2E./entrar",
+    String.raw`/configuracoes/\..\..\entrar`,
+    "/configuracoes/./perfil",
+    "/tarefas/..",
+    "/tarefas/%2e",
+    "/tarefas/..%2f..%2fentrar",
+    "/tarefas/%5C..%5Centrar",
+    "/tarefas/.\t./entrar",
+    "/tarefas ",
+  ])("descarta a guia cuja rota o navegador mudaria: %j", (path) => {
+    expect(withPath(path)).toEqual({ tabs: [{ id: "t1", path: "/" }], activeId: "t1" });
+  });
+
+  it.each([
+    "/tarefas/5",
+    "/tarefas/",
+    "/Tarefas",
+    "/tarefas/v1.2",
+    "/tarefas/...",
+    "/tarefas?volta=../x&barra=%2F#a/../b",
+    "/configuracoes/secoes?desativada=vault",
+  ])("mantém a rota que o navegador não muda: %j", (path) => {
+    expect(withPath(path)?.tabs[1]).toEqual({ id: "t2", path });
+  });
+
   it("um armazenamento indisponível não derruba o app", () => {
     const broken = () => {
       throw new Error("negado");

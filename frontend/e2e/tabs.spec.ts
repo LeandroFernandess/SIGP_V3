@@ -302,6 +302,33 @@ test("os atalhos levam o foco à guia ativada (CA-18.8)", async ({ page }) => {
   await checkState(page);
 });
 
+test("uma rota adulterada no sessionStorage não tira ninguém do app (RF18.8)", async ({ page }) => {
+  await open(page);
+  await openInNewTab(page, TASKS);
+  await heading(page, TASKS);
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem("sigp_tabs_v1") ?? "") as {
+      tabs: { id: string; path: string }[];
+    };
+    saved.tabs.push(
+      { id: "t7", path: "/configuracoes/../../entrar" },
+      { id: "t8", path: "/configuracoes/%2e%2e/%2e%2e/entrar" },
+      { id: "t9", path: String.raw`/configuracoes/\..\..\entrar` },
+    );
+    sessionStorage.setItem("sigp_tabs_v1", JSON.stringify(saved));
+  });
+
+  await page.reload();
+  await heading(page, TASKS);
+
+  await expectTabs(page, ["Início", TASKS]);
+  for (const name of ["Início", TASKS]) {
+    await selectTab(page, name);
+    await expect(page).not.toHaveURL(/\/entrar/);
+  }
+  await expectTabs(page, ["Início", TASKS]);
+});
+
 test("celular: a lista suspensa troca, abre e fecha (RF18.11)", async ({ page }) => {
   test.skip(!isMobile(page), "abaixo de 768 px");
   await open(page);

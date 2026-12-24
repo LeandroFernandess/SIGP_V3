@@ -39,6 +39,17 @@ export function destinationOf(path: string): string {
   return sectionAt(path)?.path ?? pathname;
 }
 
+/**
+ * Se o navegador deixa o caminho como está. `.`, `..`, barra invertida e os
+ * equivalentes em `%` levariam a barra de endereço a outra rota, até fora do app.
+ */
+export function isStablePath(path: string): boolean {
+  const pathname = path.split(/[?#]/, 1)[0] ?? path;
+  return (
+    !/%(2e|2f|5c)/i.test(pathname) && new URL(pathname, "http://sigp.invalid").pathname === pathname
+  );
+}
+
 /** Se o endereço é uma tela privada, que vive dentro das guias (PRD §9.5). */
 export function isAppPath(path: string): boolean {
   const pathname = pathnameOf(path);

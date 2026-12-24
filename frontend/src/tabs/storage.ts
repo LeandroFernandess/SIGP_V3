@@ -3,7 +3,7 @@
  * ativa. Nada do que foi digitado é guardado, e nada vai para o banco.
  */
 import { HOME_ITEM } from "../app/sections";
-import { destinationOf, isAppPath } from "./paths";
+import { destinationOf, isAppPath, isStablePath } from "./paths";
 import { createTabs, idNumber, MAX_TABS, type Tab, type TabsState } from "./reducer";
 
 /** Chave versionada: um formato novo ganha outra versão. */
@@ -23,7 +23,8 @@ function toTab(value: unknown): Tab | undefined {
   if (!isRecord(value)) return undefined;
   const { id, path } = value;
   if (typeof id !== "string" || !/^t\d+$/.test(id)) return undefined;
-  if (typeof path !== "string" || !path.startsWith("/") || !isAppPath(path)) return undefined;
+  // Só o que o navegador mantém igual: `isAppPath` compara o texto, sem normalizar.
+  if (typeof path !== "string" || !isStablePath(path) || !isAppPath(path)) return undefined;
   return { id, path };
 }
 
