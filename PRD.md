@@ -2742,7 +2742,7 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 - [x] **Testes:** CA-04.1 a CA-04.4, CA-05.1, CA-11.3; testes unitários dos validadores com um arquivo válido e um inválido de cada tipo; o avatar de B é inacessível para A; E2E de troca de foto e tema — 409 testes Django, 572 no Vitest e 115 no Playwright + axe (2 pulados, só de celular).
 - [x] README: onde ficam os arquivos e por que não há `/media/` — seção "Arquivos privados", com o uso de `base/files.py` pelas próximas apps.
 
-**Entrega:** perfil completo e infraestrutura de arquivos pronta. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias). O CI não rodou (não houve push); faltam a revisão independente e a validação visual do autor.
+**Entrega:** perfil completo e infraestrutura de arquivos pronta. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias) e no CI (run 51628354977, 2026-12-24, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51628354977). Revisão independente feita em 2026-12-24, com 1 achado médio e 5 baixos confirmados e corrigidos. A validação visual do autor está pendente.
 
 **Decisões da execução (Sprint 5):** executada em 2026-12-24 na mesma VPS Linux das sprints anteriores.
 
@@ -2816,7 +2816,7 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 - E2E: 115 testes no Playwright + axe em 375, 768 e 1280 px passaram e 2 foram pulados (só de celular), no host: `testserver` em `127.0.0.1:18012` (banco `test_sigp_e2e`, `MEDIA_ROOT` temporário, Google simulado) e Vite em `127.0.0.1:15175`, com `spa-shell.spec.ts` contra o build servido pelo Django. Depois do ajuste no `playwright.config.ts`, `profile.spec.ts` e `spa-shell.spec.ts` também passaram (15/15) na configuração padrão.
 - Visual: capturas em 375 px (claro) e 1280 px (escuro) de Foto e tema, Segurança e Perfil.
 - Depois das correções da revisão independente, o E2E não foi repetido: elas mexem no backend e nos documentos.
-- **CI:** não rodou; não houve push.
+- **CI:** run 51628354977 (2026-12-24, 7 jobs verdes, incluindo o E2E contra a stack do Compose e o build da imagem: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51628354977).
 
 *Ambiguidades resolvidas*
 
@@ -2830,7 +2830,37 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 
 *Revisão da sprint*
 
-Auto-revisão pelo próprio agente; depois dela, os seis itens de uma revisão independente foram corrigidos. Encontrado e corrigido pelos testes e por ela: o contrato declarava 204 para o `DELETE` da foto, que responde 200; o tema não voltava quando a falha chegava antes de a tela ser redesenhada; o foco se perdia depois de remover a foto (o diálogo o devolvia a um botão que já não existia); havia um vão no formulário "Trocar senha"; e o E2E escrevia na `media/` do projeto.
+Auto-revisão pelo próprio agente. Encontrado e corrigido pelos testes e por ela: o contrato declarava 204 para o `DELETE` da foto, que responde 200; o tema não voltava quando a falha chegava antes de a tela ser redesenhada; o foco se perdia depois de remover a foto (o diálogo o devolvia a um botão que já não existia); havia um vão no formulário "Trocar senha"; e o E2E escrevia na `media/` do projeto.
+
+*Revisão independente (pós-implementação, 2026-12-24)*
+
+Revisão somente leitura sobre `git diff bc786f7..2c7605d` (os oito commits da sprint), com um subagente independente que rodou 122 testes Django focados e os 572 do Vitest, `manage.py check`, `makemigrations --check --dry-run`, `spectacular --validate --fail-on-warn` (sem diferença em `schema.yml`), `ruff`, `mypy`, `tsc`, ESLint, `design:check`, `check_svg_only`, `pip check` e `pip-audit`; sondou limites de upload (Content-Length ausente, mentiroso, negativo, chunked), cabeçalhos de resposta, sessão, `/media/` com `DEBUG` ligado e desligado e o avatar entre duas contas. Não achou nada crítico nem alto. Achou **1 médio e 5 baixos**; os seis foram confirmados e corrigidos (commits 71bdcd1, 8f5599b, 2d517c9, 4a35823, 525d05e e 2ba79fa), com teste que falhava antes quando é código. Depois, um ajuste à parte (0f2fa7d) passou a aceitar o CSV do Excel em Windows-1252, que a primeira correção do CSV tinha passado a recusar.
+
+1. **Foto de 50 megapixels decodificada em memória, ~650 MB por envio, sem limite de frequência (média).**
+   - Cenário: um PNG sólido 8000×6250 de 158 KB passava e a regravação gastava 0,85 s e ~653 MiB (medição do revisor); a minha, com o código anterior, deu ~809 MiB. O endpoint aceita qualquer conta autenticada.
+   - Causa: teto único de 50 MP para todas as imagens e a regravação fazendo cópias (`load`, `exif_transpose` sem `in_place`, `convert` mesmo em RGB).
+   - Correção: teto por política em `base/files.py` — **16 MP na foto**, 50 MP em documentos e exames (que só passam pelo `verify`, sem decodificar); `reencode_image` aplica o EXIF com `in_place=True`, só converte quando o modo muda e fecha o `source`. Medido em processo separado: PNG 16 MP 229 → 117 MiB, JPEG 16 MP 229 → 118, PNG RGBA 239 → 178, JPEG girado pelo EXIF 230 → 169, WebP 16 MP 354 → 293; PNG 50 MP recusado na foto (46 MiB) e, como documento, 45 MiB (só `verify`).
+   - Testes (`base/tests/test_files.py`): 12 MP passa, acima de 16 MP é recusado na foto e aceito em documento/exame, documentos acima de 50 MP recusados, transparência e `I;16` preservados. **Fica:** sem limite de frequência (risco abaixo); foto acima de 16 MP, como as do modo de alta resolução de alguns celulares, é recusada.
+2. **Checagem de CSV contornável (baixa).**
+   - Cenário: `b" " * 1500 + b"<html>…"`, `b"<body><img …>"` e `bytes(range(1, 256))` passavam como CSV.
+   - Causa: recorte em 1024 caracteres antes de remover espaços, lista de tags curta e `latin-1` aceitando qualquer byte.
+   - Correção: o texto inteiro é checado; começar por `<` (depois dos espaços) é recusado; caracteres de controle fora tab/CR/LF são recusados; o BOM sai antes da decodificação. Bytes indefinidos no Windows-1252 (0x81, 0x8D, 0x8F, 0x90, 0x9D) são recusados.
+   - Testes: espaços longos + marcação, `<body>`, binário de 1 a 255, BOM com byte fora do UTF-8, e CSV UTF-8, Latin-1, Windows-1252 do Excel (`€`, aspas curvas, travessão) e com `<` no meio do campo aceitos.
+3. **Macro no ZIP detectada por nome cru (baixa).**
+   - Cenário: `./Basic/Standard/Module1.xml`, `Basic/Module1.xml`, `Basic/Standard/Sub/Module1.xml` e `word\vbaProject.bin` passavam; ODS com dois `mimetype` (um inválido e um válido) era aceito.
+   - Correção: os nomes são normalizados (`\` → `/`, sem `./` nem `//`, minúsculas); caminho absoluto ou com `..` é recusado; é macro qualquer `vbaProject.bin` e, no ODS, tudo em `Basic/` e `Scripts/`, menos os índices `basic/script-lc.xml` e `basic/<lib>/script-lb.xml`; exige-se um só `mimetype`; a entrada principal é procurada pelo nome normalizado. O teste do ODS sem macro continua passando.
+   - Testes: os quatro casos do revisor, nome com `..`, `mimetype` duplicado; entrada principal, zip bomb e os testes existentes mantidos.
+4. **`User.avatar` sem validator no model (baixa).**
+   - Causa: a validação existia só no serializer; um ModelForm ou atribuição direta escaparia.
+   - Correção: `validators=[FileValidator("avatar")]` no campo e migração `accounts.0004_alter_user_avatar` (sem SQL, aplicada no host e no Compose).
+   - Testes: `full_clean()` aceita o avatar regravado e recusa `.png` que é texto, SVG e arquivo acima de 2 MB; `save()` não valida.
+5. **`Image.verify()` não garante imagem íntegra (baixa).**
+   - Evidência: JPEG, GIF, AVIF e HEIC cortados em 90% passaram pelo validador; PNG e WebP cortados em 90% foram recusados. A foto de perfil é decodificada e recusa a cortada.
+   - Decisão: não decodificar documentos/exames (traz de volta o custo de memória do item 1); a limitação passou a ser documentada assim no PRD e no README (antes só citava JPEG). Sem mudança de código.
+6. **Licença do `pillow-heif` mal descrita no README e no `requirements.txt` (baixa).**
+   - O código é BSD-3 e a wheel é declarada GPLv2 por embutir libheif e libde265 (LGPLv3) e x265 (GPLv2); o README dizia "libheif e x265 sob GPLv2" e o `requirements.txt` omitia o libde265. Ambos alinhados ao PRD e ao `LICENSES_bundled.txt`.
+
+Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_files.py` de 49 para 64, `accounts/tests/test_avatar_api.py` de 21 para 26), 572 no Vitest, `ruff`, `mypy`, `makemigrations --check`, `pre-commit --all-files`, contrato sem diferença, frontend sem mudança. O E2E não foi repetido depois das correções (backend e documentos).
 
 *Riscos e pendências*
 
@@ -3274,7 +3304,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4 e 4B implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 está implementada e verificada localmente em 2026-12-24, em commits ainda sem push: aguarda a publicação no `SIGP_V3` (com o CI), a revisão independente e a validação visual do autor. A migração `accounts.0003_user_avatar` foi aplicada no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B e 5 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes) e revisada de forma independente (1 achado médio e 5 baixos, corrigidos); aguarda a validação visual do autor. As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
