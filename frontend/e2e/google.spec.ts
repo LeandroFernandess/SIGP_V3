@@ -40,7 +40,7 @@ const continueWithGoogle = (page: Page) =>
 async function confirmCurrentPassword(page: Page) {
   const dialog = page.getByRole("dialog", { name: "Confirme sua senha" });
   await expect(dialog).toBeVisible();
-  await page.getByLabel(/^Senha atual/).fill(PASSWORD);
+  await dialog.getByLabel(/^Senha atual/).fill(PASSWORD);
   await dialog.getByRole("button", { name: "Confirmar", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
@@ -154,7 +154,7 @@ test("J3c: conta local vincula o Google e depois entra por ele na mesma conta", 
   await chooseGoogleAccount(page, baseURL, googleEmail);
   await page.goto(SECURITY);
   await checkScreen(page, "Segurança");
-  await expect(page.getByText("Esta conta já tem uma senha.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Trocar senha" })).toBeVisible();
 
   // RF01.5b: a senha atual é pedida antes de vincular; só depois aparece o formulário do Google.
   await page.getByRole("button", { name: "Vincular Google" }).click();

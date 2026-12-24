@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectAccessible, expectNoOverflow } from "./axe";
-import { createAccount, expectMenu, goTo, isDesktop, sidebar } from "./support";
+import { createAccount, expectMenu, goTo, isDesktop, setAccountTheme, sidebar } from "./support";
 
 // Layout interno com uma conta de verdade (PRD §12.5).
 test.use({ contextOptions: { reducedMotion: "reduce" } });
@@ -73,6 +73,9 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto("/entrar");
     await check();
     await openLayout(page);
+    // Com sessão, o tema é o da conta, não o do cookie.
+    await setAccountTheme(page, theme);
+    await page.reload();
     await check();
     await goTo(page, "Configurações");
     await check();
@@ -80,6 +83,8 @@ for (const theme of ["light", "dark"] as const) {
       "/tarefas",
       "/exames",
       "/configuracoes/perfil",
+      "/configuracoes/foto-e-tema",
+      "/configuracoes/seguranca",
       "/configuracoes/secoes",
       // Seção desativada: a tela de Seções com a mensagem.
       "/compras",

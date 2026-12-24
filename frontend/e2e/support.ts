@@ -37,6 +37,15 @@ export async function completeOnboarding(page: Page, sections: string[] = []): P
   expect(response.status(), await response.text()).toBe(200);
 }
 
+/** Grava o tema na conta pela API; com sessão, é ele que vale (CA-04.4). */
+export async function setAccountTheme(page: Page, theme: "light" | "dark"): Promise<void> {
+  const response = await page.request.patch("/api/v1/me/", {
+    headers: await csrfHeaders(page),
+    data: { theme },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 /**
  * Cria uma conta pela API; o contexto do navegador fica logado nela. Por padrão o
  * onboarding já sai concluído com `sections`; `onboard: false` o deixa pendente.
