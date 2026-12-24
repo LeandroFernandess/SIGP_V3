@@ -21,6 +21,11 @@ const WIDTHS = [375, 768, 1280] as const;
 async function checkWidths(page: Page): Promise<void> {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
+    // A sidebar vira gaveta pelo React, um instante depois de a janela mudar: medir
+    // antes disso pegaria o layout da largura anterior.
+    await expect(page.getByRole("button", { name: "Abrir menu" })).toBeVisible({
+      visible: width < 1024,
+    });
     await expectNoOverflow(page);
     await expectAccessible(page);
   }

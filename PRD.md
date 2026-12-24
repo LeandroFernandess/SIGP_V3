@@ -3087,6 +3087,7 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 - `frontend/e2e/empty-fixture.json` foi trocado por `finances-owner.json`, conta superusuária com senha fictícia.
 - O dono do E2E é **`SIGP9999`**, e não `SIGP99` como no roteiro da execução: a suíte cria mais de 99 contas, a sequence chegava a `SIGP99` e um cadastro respondia 500. A falha apareceu na primeira rodada completa e está reproduzida em `finances/tests/test_e2e_fixture.py`.
 - A J17 usa uma conta só, então roda uma vez, no projeto `financas-dono`, conferindo cada tela nas três larguras; sem nova tentativa (a carência de 5 minutos a derrubaria). O CA-24.1 roda nos três projetos de largura.
+- Uma rodada completa acusou 59 px de rolagem horizontal na J17 em 375 px: a medição saía antes de a sidebar virar gaveta (o trace mostra a medida antes do primeiro quadro na largura nova; com a tela assentada dá 0). A J17 passou a esperar o layout; depois disso, a suíte completa passou e a J17 passou mais três vezes, cada uma num banco novo.
 
 *Verificações*
 
