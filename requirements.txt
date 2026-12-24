@@ -8,6 +8,8 @@ django-allauth==65.23.1
 requests==2.34.2
 cryptography==51.0.1
 Pillow==13.0.0
+# HEIC/HEIF (fotos de iPhone) em documentos e exames. A wheel embute libheif e x265 (GPLv2).
+pillow-heif==1.9.0
 pypdf==7.4.0
 fido2==2.3.0
 django-environ==0.14.0

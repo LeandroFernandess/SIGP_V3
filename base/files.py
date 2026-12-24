@@ -1,0 +1,424 @@
+"""Arquivos privados (PRD §15.4, D-14): caminho, validação, resposta protegida e limpeza.
+
+Nada é servido por URL pública: não há ``MEDIA_URL`` nem rota ``/media/``. Cada app
+de domínio usa daqui ``UploadTo`` no campo do arquivo, ``FileValidator`` (ou
+``validate_upload``) na entrada, ``protected_file_response`` no download e
+``delete_on_commit`` ao trocar ou excluir.
+
+O conteúdo é conferido sem executar, converter ou descompactar nada; a única
+exceção é a foto de perfil, que é regravada (``reencode_image``). O
+``content_type`` declarado pelo navegador é sempre ignorado.
+"""
+
+import logging
+import re
+import uuid
+import zipfile
+from dataclasses import dataclass
+from functools import partial
+from io import BytesIO
+from typing import IO, Any, Protocol
+
+import pillow_heif
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile, File
+from django.core.files.storage import Storage
+from django.db import transaction
+from django.http import FileResponse, Http404
+from django.utils.deconstruct import deconstructible
+from django.utils.http import content_disposition_header
+from PIL import Image, ImageOps
+
+# Ensina o Pillow a abrir HEIC/HEIF, o formato das fotos de iPhone.
+pillow_heif.register_heif_opener()
+
+logger = logging.getLogger("base.files")
+
+MEGABYTE = 1024 * 1024
+# Limites do PRD §15.4.
+AVATAR_MAX_BYTES = 2 * MEGABYTE
+DOCUMENT_MAX_BYTES = 10 * MEGABYTE
+# Proteção contra "zip bomb" em DOCX, XLSX e ODS: o que o índice declara.
+MAX_ZIP_ENTRIES = 1_000
+MAX_ZIP_UNCOMPRESSED_BYTES = 100 * MEGABYTE
+# Uma imagem pequena em bytes pode ocupar gigabytes ao ser decodificada.
+MAX_IMAGE_PIXELS = 50_000_000
+# Lado maior da foto de perfil regravada (RF04.2).
+AVATAR_MAX_SIDE = 512
+_AVATAR_QUALITY = 85
+
+IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif")
+OFFICE_EXTENSIONS = ("docx", "xlsx", "xls", "ods", "csv")
+
+
+@dataclass(frozen=True)
+class FilePolicy:
+    """O que um envio aceita."""
+
+    kind: str
+    # Começa a mensagem de tamanho: "A foto deve ter no máximo 2 MB."
+    subject: str
+    accepted: str
+    extensions: tuple[str, ...]
+    max_bytes: int
+
+
+AVATAR = FilePolicy(
+    "avatar", "A foto", "JPEG, PNG ou WebP", ("jpg", "jpeg", "png", "webp"), AVATAR_MAX_BYTES
+)
+EXAM = FilePolicy(
+    "exam",
+    "O arquivo",
+    "PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF ou HEIC)",
+    ("pdf", *IMAGE_EXTENSIONS),
+    DOCUMENT_MAX_BYTES,
+)
+DOCUMENT = FilePolicy(
+    "document",
+    "O arquivo",
+    "PDF, imagem, DOCX, XLSX, XLS, ODS ou CSV",
+    ("pdf", *IMAGE_EXTENSIONS, *OFFICE_EXTENSIONS),
+    DOCUMENT_MAX_BYTES,
+)
+_POLICIES = {policy.kind: policy for policy in (AVATAR, EXAM, DOCUMENT)}
+
+# Formato do Pillow esperado em cada extensão.
+_PILLOW_FORMATS = {
+    "jpg": "JPEG",
+    "jpeg": "JPEG",
+    "png": "PNG",
+    "webp": "WEBP",
+    "gif": "GIF",
+    "avif": "AVIF",
+    "heic": "HEIF",
+    "heif": "HEIF",
+}
+_AVATAR_FORMATS = ["JPEG", "PNG", "WEBP"]
+
+_PDF_SIGNATURE = b"%PDF-"
+_OLE2_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_ZIP_SIGNATURE = b"PK\x03\x04"
+_HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx"}
+_AVIF_BRANDS = {b"avif", b"avis"}
+# Marcas genéricas do contêiner, usadas tanto por HEIF quanto por AVIF.
+_GENERIC_BRANDS = {b"mif1", b"msf1"}
+
+_ODS_MIMETYPE = b"application/vnd.oasis.opendocument.spreadsheet"
+_ZIP_MAIN_ENTRY = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "ods": "mimetype"}
+# Módulos e scripts de um ODS; os índices ``script-l?.xml`` existem sem macro nenhuma.
+_ODS_MACRO = re.compile(r"^(?:basic/[^/]+/(?!script-lb\.xml$)[^/]+\.xml|scripts/.*[^/])$")
+# Marcação que um CSV não começa: SVG e HTML nunca entram (D-14).
+_MARKUP_STARTS = ("<svg", "<?xml", "<!doctype", "<html", "<script")
+
+_CONTENT_TYPES = {
+    "pdf": "application/pdf",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "gif": "image/gif",
+    "avif": "image/avif",
+    "heic": "image/heic",
+    "heif": "image/heif",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "xls": "application/vnd.ms-excel",
+    "ods": "application/vnd.oasis.opendocument.spreadsheet",
+    "csv": "text/csv; charset=utf-8",
+}
+
+_SAFE_EXTENSION = re.compile(r"[a-z0-9]{1,8}")
+
+
+def _extension_of(name: str | None) -> str:
+    _, dot, extension = (name or "").rpartition(".")
+    return extension.lower() if dot else ""
+
+
+def _invalid_content(extension: str) -> ValidationError:
+    return ValidationError(
+        f"O conteúdo do arquivo não é um {extension.upper()} válido.", code="invalid_content"
+    )
+
+
+def _image_too_large() -> ValidationError:
+    return ValidationError(
+        f"A imagem é grande demais. Envie uma de até {MAX_IMAGE_PIXELS // 1_000_000} megapixels.",
+        code="image_too_large",
+    )
+
+
+def validate_upload(file: File[Any], policy: FilePolicy) -> str:
+    """Confere extensão, tamanho e conteúdo real. Devolve a extensão em minúsculas.
+
+    O ponteiro do arquivo volta ao início.
+
+    Raises:
+        ValidationError: com ``code`` e mensagem para a pessoa.
+
+    """
+    extension = _extension_of(file.name)
+    if extension not in policy.extensions:
+        raise ValidationError(
+            f"Tipo de arquivo não aceito. Envie {policy.accepted}.", code="invalid_extension"
+        )
+    if not file.size:
+        raise ValidationError("O arquivo está vazio.", code="empty_file")
+    if file.size > policy.max_bytes:
+        raise ValidationError(
+            f"{policy.subject} deve ter no máximo {policy.max_bytes // MEGABYTE} MB.",
+            code="file_too_large",
+        )
+    try:
+        file.seek(0)
+        _check_content(file, extension)
+    finally:
+        file.seek(0)
+    return extension
+
+
+def _check_content(file: File[Any], extension: str) -> None:
+    if extension in _PILLOW_FORMATS:
+        _check_image(file, extension)
+    elif extension in _ZIP_MAIN_ENTRY:
+        _check_archive(file, extension)
+    elif extension == "csv":
+        _check_csv(file.read())
+    else:
+        signature = _PDF_SIGNATURE if extension == "pdf" else _OLE2_SIGNATURE
+        if file.read(len(signature)) != signature:
+            raise _invalid_content(extension)
+
+
+def _image_signature_matches(head: bytes, extension: str) -> bool:
+    expected = _PILLOW_FORMATS[extension]
+    if expected == "JPEG":
+        return head.startswith(b"\xff\xd8\xff")
+    if expected == "PNG":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if expected == "GIF":
+        return head.startswith((b"GIF87a", b"GIF89a"))
+    if expected == "WEBP":
+        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    # AVIF e HEIF: a primeira caixa (``ftyp``) diz a marca principal e as compatíveis.
+    if head[4:8] != b"ftyp":
+        return False
+    major = head[8:12]
+    end = min(int.from_bytes(head[:4]), len(head))
+    compatible = {head[start : start + 4] for start in range(16, end, 4)}
+    is_avif = major in _AVIF_BRANDS or (major in _GENERIC_BRANDS and b"avif" in compatible)
+    if expected == "AVIF":
+        return is_avif
+    return major in _HEIF_BRANDS or (major in _GENERIC_BRANDS and not is_avif)
+
+
+def _open_image(file: IO[bytes], formats: list[str]) -> Image.Image:
+    """Abre só com os decodificadores de ``formats`` e recusa imagens enormes."""
+    image = Image.open(file, formats=formats)
+    if image.width * image.height > MAX_IMAGE_PIXELS:
+        raise _image_too_large()
+    return image
+
+
+def _check_image(file: File[Any], extension: str) -> None:
+    """Assinatura e ``Image.verify()``.
+
+    O ``verify`` do Pillow confere a integridade inteira só do PNG: um JPEG cortado
+    ao meio passa. Só quem decodifica (a foto de perfil) percebe.
+    """
+    if not _image_signature_matches(file.read(256), extension):
+        raise _invalid_content(extension)
+    file.seek(0)
+    try:
+        _open_image(file, [_PILLOW_FORMATS[extension]]).verify()
+    except ValidationError:
+        raise
+    except Image.DecompressionBombError as error:
+        raise _image_too_large() from error
+    except Exception as error:  # os decodificadores levantam tipos variados
+        raise _invalid_content(extension) from error
+
+
+def _check_archive(file: File[Any], extension: str) -> None:
+    """DOCX, XLSX e ODS: lê só o índice do ZIP, sem descompactar."""
+    if file.read(len(_ZIP_SIGNATURE)) != _ZIP_SIGNATURE:
+        raise _invalid_content(extension)
+    try:
+        with zipfile.ZipFile(file) as archive:
+            _check_entries(archive, extension)
+    except ValidationError:
+        raise
+    except Exception as error:  # índice corrompido levanta tipos variados
+        raise _invalid_content(extension) from error
+
+
+def _check_entries(archive: zipfile.ZipFile, extension: str) -> None:
+    entries = archive.infolist()
+    declared = sum(entry.file_size for entry in entries)
+    if len(entries) > MAX_ZIP_ENTRIES or declared > MAX_ZIP_UNCOMPRESSED_BYTES:
+        raise ValidationError(
+            "O conteúdo compactado é grande demais para ser aceito.", code="archive_too_large"
+        )
+    names = [entry.filename.lower() for entry in entries]
+    if any(name.rsplit("/", 1)[-1] == "vbaproject.bin" for name in names) or (
+        extension == "ods" and any(_ODS_MACRO.match(name) for name in names)
+    ):
+        raise ValidationError("Arquivos com macro não são aceitos.", code="macro_not_allowed")
+    if _ZIP_MAIN_ENTRY[extension] not in (entry.filename for entry in entries):
+        raise _invalid_content(extension)
+    if extension == "ods":
+        # O formato grava o ``mimetype`` sem compressão: lê-lo não descompacta nada.
+        mimetype = archive.getinfo("mimetype")
+        sizes = (mimetype.file_size, mimetype.compress_size)
+        if (
+            mimetype.compress_type != zipfile.ZIP_STORED
+            or sizes != (len(_ODS_MIMETYPE), len(_ODS_MIMETYPE))
+            or archive.read(mimetype) != _ODS_MIMETYPE
+        ):
+            raise _invalid_content(extension)
+
+
+def _check_csv(content: bytes) -> None:
+    """Texto em UTF-8 ou Latin-1, sem bytes nulos e sem marcação no começo."""
+    if b"\x00" in content:
+        raise _invalid_content("csv")
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = content.decode("latin-1")
+    if text[:1024].lstrip().lower().startswith(_MARKUP_STARTS):
+        raise _invalid_content("csv")
+
+
+@deconstructible(path="base.files.FileValidator")
+class FileValidator:
+    """``validate_upload`` como validator de campo (``avatar``, ``exam`` ou ``document``)."""
+
+    def __init__(self, kind: str) -> None:
+        """Escolhe a política pelo nome, para poder ir a uma migração."""
+        self.policy = _POLICIES[kind]
+
+    def __call__(self, value: File[Any]) -> None:
+        """Valida o arquivo."""
+        validate_upload(value, self.policy)
+
+    def __eq__(self, other: object) -> bool:
+        """Mesma política, mesmo validator (evita migrações sem fim)."""
+        return isinstance(other, FileValidator) and other.policy == self.policy
+
+    def __hash__(self) -> int:
+        """Coerente com a igualdade."""
+        return hash(self.policy)
+
+
+@deconstructible(path="base.files.UploadTo")
+class UploadTo:
+    """``upload_to`` privado: ``users/<user_uuid>/<section>/<uuid4>.<ext>``.
+
+    Serve ao próprio ``User`` (foto) e a qualquer ``OwnedModel``, cujo dono está em
+    ``owner``. Do nome original só sobra a extensão.
+
+    Campos que o usam declaram ``max_length=150``.
+    """
+
+    def __init__(self, section: str) -> None:
+        """``section`` é a pasta: ``avatar``, ``documents``, ``health``..."""
+        self.section = section
+
+    def __call__(self, instance: Any, filename: str) -> str:
+        """Caminho novo a cada gravação."""
+        owner = getattr(instance, "owner", instance)
+        extension = _extension_of(filename)
+        if not _SAFE_EXTENSION.fullmatch(extension):
+            raise ValueError("Arquivo sem extensão utilizável.")
+        return f"users/{owner.user_uuid}/{self.section}/{uuid.uuid4()}.{extension}"
+
+
+class StoredFile(Protocol):
+    """O que um ``FieldFile`` oferece."""
+
+    name: str | None
+    storage: Storage
+
+
+def protected_file_response(
+    stored: StoredFile, *, inline: bool = False, sandbox: bool = False, filename: str = ""
+) -> FileResponse:
+    """Entrega um arquivo privado a quem a view **já** autorizou.
+
+    O padrão é o download (``attachment``). ``inline`` serve para a foto regravada
+    e para abrir um PDF de exame, este com ``sandbox`` para que nenhum script dele
+    rode na origem do SIGP. O ``Content-Type`` sai da extensão com que o servidor
+    gravou o arquivo, e o download só leva nome se ``filename`` for informado.
+
+    Raises:
+        Http404: não há arquivo, ou ele sumiu do disco.
+
+    """
+    if not stored.name:
+        raise Http404
+    try:
+        handle = stored.storage.open(stored.name, "rb")
+    except FileNotFoundError as error:
+        raise Http404 from error
+    content_type = _CONTENT_TYPES.get(_extension_of(stored.name), "application/octet-stream")
+    response = FileResponse(handle, content_type=content_type)
+    response["Content-Disposition"] = content_disposition_header(not inline, filename) or "inline"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    if sandbox:
+        response["Content-Security-Policy"] = "sandbox"
+    return response
+
+
+def delete_on_commit(storage: Storage, name: str) -> None:
+    """Apaga o arquivo depois do commit; um rollback o preserva.
+
+    Guarde o ``name`` antes de trocar o campo do model. Vale para troca, remoção e
+    exclusão de registros, seções e contas.
+    """
+    if name:
+        transaction.on_commit(partial(_delete, storage, name), robust=True)
+
+
+def _delete(storage: Storage, name: str) -> None:
+    try:
+        storage.delete(name)
+    except OSError:
+        # Sem o caminho: ele identifica o dono.
+        logger.error("files.delete_failed")
+
+
+def reencode_image(file: File[Any], *, max_side: int = AVATAR_MAX_SIDE) -> ContentFile[bytes]:
+    """Regrava uma foto JPEG, PNG ou WebP como WebP, sem nenhum metadado.
+
+    A orientação do EXIF é aplicada antes de ele ser descartado, a transparência é
+    preservada, o lado maior fica em até ``max_side`` e uma foto pequena não é
+    ampliada.
+
+    Raises:
+        ValidationError: o conteúdo não pôde ser decodificado.
+
+    """
+    try:
+        file.seek(0)
+        with _open_image(file, _AVATAR_FORMATS) as source:
+            source.load()
+            image = ImageOps.exif_transpose(source)
+        if image.mode.startswith("I"):
+            # Tons de 16 bits: a conversão direta os saturaria em branco.
+            image = image.convert("I").point(lambda value: value * (1 / 256)).convert("L")
+        image = image.convert("RGBA" if image.has_transparency_data else "RGB")
+        image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        image.info.clear()
+        buffer = BytesIO()
+        image.save(buffer, format="WEBP", quality=_AVATAR_QUALITY, method=4)
+    except ValidationError:
+        raise
+    except Image.DecompressionBombError as error:
+        raise _image_too_large() from error
+    except Exception as error:  # os decodificadores levantam tipos variados
+        raise ValidationError(
+            "Não foi possível ler a imagem. Tente outra foto.", code="invalid_content"
+        ) from error
+    return ContentFile(buffer.getvalue(), name="avatar.webp")
