@@ -473,7 +473,7 @@ Subpáginas:
 1. **Perfil:** nome completo e e-mail. A troca de e-mail exige a senha atual (contas com senha).
 2. **Foto e tema:** RF04.
 3. **Seções:** RF03, incluindo o modal de exclusão de dados.
-4. **Segurança:** "Trocar senha" (`PasswordChangeForm`) para contas com senha, ou "Definir senha" (RF01.5a) para contas criadas pelo Google que ainda não têm senha; a tela mostra só a opção que se aplica. "Vincular Google" ou "Desvincular Google" (RF01.5b).
+4. **Segurança:** "Trocar senha" (`PasswordChangeForm`) para contas com senha, ou "Definir senha" (RF01.5a) para contas criadas pelo Google que ainda não têm senha; a tela mostra só a opção que se aplica. A senha nova precisa ser diferente da atual. "Vincular Google" ou "Desvincular Google" (RF01.5b).
 5. **Privacidade:** ver a política aceita, exportar dados e excluir a conta (RF17).
 
 O código do usuário aparece em todas as subpáginas e nunca é editável.
@@ -1871,6 +1871,7 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 | CA-04.5 | a largura de 375 px | o layout interno é aberto | a sidebar fica escondida e abre pelo botão de menu; as guias viram seletor | E2E |
 | CA-05.1 | uma conta com senha | troca a senha com a senha atual correta | a nova senha funciona e a sessão continua | API |
 | CA-05.2 | a tela de perfil | é exibida | o código aparece e nenhum campo permite editá-lo; a API ignora `code` no PATCH | API + Vitest |
+| CA-05.3 | uma conta com senha | tenta trocar a senha repetindo a atual | é recusada no campo `new_password` e nada muda | API + Vitest + E2E |
 
 ### RF06 — Início
 
@@ -2737,12 +2738,12 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 - [x] Endpoints de foto (enviar, trocar, remover) com regravação Pillow (≤ 512 px, sem EXIF) e endpoint protegido do avatar — `GET`, `POST` e `DELETE /api/v1/me/avatar/`, com 26 testes em `accounts/tests/test_avatar_api.py`.
 - [x] Componente de upload com prévia, aviso de tamanho e tipo antes do envio — `components/ImageUpload.tsx`, na galeria do design system, coberto no Vitest e no E2E.
 - [x] Escolha de tema em Configurações (persistida e aplicada em todas as guias) — Configurações → Foto e tema e botão da topbar gravam `User.theme`; E2E com duas guias, recarregamento e segundo navegador.
-- [x] Troca de senha (`PasswordChangeForm`) para contas com senha — `POST /api/v1/auth/password/change/` e "Trocar senha" em Segurança (11 testes de API, Vitest e E2E).
+- [x] Troca de senha (`PasswordChangeForm`) para contas com senha — `POST /api/v1/auth/password/change/` e "Trocar senha" em Segurança (14 testes de API, Vitest e E2E); a senha nova igual à atual é recusada (CA-05.3, ajuste pós-entrega).
 - [x] Garantir que nenhuma rota `/media/` existe (nem com `DEBUG=True`) e configurar os limites de upload — `base/tests/test_media.py` (`GET` e `HEAD` com `DEBUG` ligado e desligado); foto 2 MB, documentos 10 MB, requisição 12 MB.
-- [x] **Testes:** CA-04.1 a CA-04.4, CA-05.1, CA-11.3; testes unitários dos validadores com um arquivo válido e um inválido de cada tipo; o avatar de B é inacessível para A; E2E de troca de foto e tema — 409 testes Django, 572 no Vitest e 115 no Playwright + axe (2 pulados, só de celular).
+- [x] **Testes:** CA-04.1 a CA-04.4, CA-05.1, CA-05.3, CA-11.3; testes unitários dos validadores com um arquivo válido e um inválido de cada tipo; o avatar de B é inacessível para A; E2E de troca de foto e tema — 412 testes Django, 573 no Vitest e 115 no Playwright + axe (2 pulados, só de celular).
 - [x] README: onde ficam os arquivos e por que não há `/media/` — seção "Arquivos privados", com o uso de `base/files.py` pelas próximas apps.
 
-**Entrega:** perfil completo e infraestrutura de arquivos pronta. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias) e no CI (run 51628354977, 2026-12-24, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51628354977). Revisão independente feita em 2026-12-24, com 1 achado médio e 5 baixos confirmados e corrigidos. A validação visual do autor está pendente.
+**Entrega:** perfil completo e infraestrutura de arquivos pronta. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias) e no CI (run 51628354977, 2026-12-24, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51628354977). Revisão independente feita em 2026-12-24, com 1 achado médio e 5 baixos confirmados e corrigidos. A validação visual do autor em 2026-12-24 aprovou o conjunto e apontou que a troca de senha aceitava repetir a senha atual; corrigido no ajuste pós-entrega abaixo (CI run 51636585870).
 
 **Decisões da execução (Sprint 5):** executada em 2026-12-24 na mesma VPS Linux das sprints anteriores.
 
@@ -2802,6 +2803,14 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 - Só para conta com senha utilizável; a conta só Google continua em "Definir senha".
 - A sessão atual continua (`update_session_auth_hash`); as outras sessões da conta caem. A confirmação recente (vincular e desvincular) é esquecida.
 - Limite de tentativas: o do login (mesmo código e endereço). Senha atual errada conta; a certa zera o contador do código, mesmo que a nova seja recusada.
+- A senha nova precisa ser diferente da atual; repetir a atual é recusado no campo `new_password` (CA-05.3).
+
+*Ajuste pós-entrega (decisão do autor, 2026-12-24)*
+
+- **A troca de senha recusa a senha nova igual à atual** (RF05.4, CA-05.3): o autor apontou na validação visual que repetir a senha atual era aceito.
+- **Backend:** `accounts/services.py::change_password` confere a senha atual primeiro; com ela certa, recusa a nova igual (`user.check_password`) com 400 no campo `new_password` ("A nova senha deve ser diferente da senha atual."), sem gravar e sem contar tentativa. O contrato OpenAPI atualizou a descrição da rota.
+- **Testes e verificação:** 412 testes Django (3 novos em `accounts/tests/test_password_change_api.py`), 573 no Vitest (1 novo em `frontend/src/tests/security-page.test.tsx`) e o E2E do perfil (9/9 nas três larguras, com a tentativa de repetir a senha); `ruff`, `ruff format`, `mypy`, `makemigrations --check`, `pre-commit`, ESLint, Prettier, `tsc`, build, `api:check`, `design:check` e `check_svg_only` limpos. CI do push (commit c78a6c8, HEAD 6701211): run 51636585870 (2026-12-24, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51636585870).
+- **Também:** `base/tests/test_files.py` deixou de falhar quando o UUID aleatório do caminho continha "42" (o teste compara o nome inteiro com o pk, commit 6701211).
 
 *Adaptações*
 
@@ -3304,7 +3313,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B e 5 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes) e revisada de forma independente (1 achado médio e 5 baixos, corrigidos); aguarda a validação visual do autor. As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B e 5 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
