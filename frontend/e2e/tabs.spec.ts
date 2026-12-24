@@ -145,6 +145,43 @@ test("voltar e avançar valem só para a guia ativa (CA-18.5)", async ({ page })
   await expect(nameField(page)).toHaveValue("Digitado na primeira");
 });
 
+test("voltar numa guia sem histórico não consome o de outra (CA-18.5)", async ({ page }) => {
+  await open(page);
+  await openInNewTab(page, "Senhas");
+  await heading(page, "Senhas");
+  await goTo(page, "Configurações");
+  await heading(page, "Configurações");
+  await selectTab(page, "Início");
+  const entry = () =>
+    page.evaluate(() => ({ path: location.pathname, state: history.state as unknown }));
+  const before = await entry();
+
+  await page.goBack();
+
+  // O navegador volta para onde estava: nada é consumido nem sobrescrito.
+  await expect.poll(entry).toEqual(before);
+  await expectActiveTab(page, "Início");
+  await selectTab(page, "Configurações");
+  await page.goBack();
+  await heading(page, "Senhas");
+  await expect(page).toHaveURL(/\/senhas$/);
+  await page.goForward();
+  await heading(page, "Configurações");
+  await expect(page).toHaveURL(/\/configuracoes$/);
+
+  // Depois de recarregar, as guias voltam sem histórico próprio.
+  await page.reload();
+  await heading(page, "Configurações");
+  await selectTab(page, "Início");
+  const reloaded = await entry();
+  await page.evaluate(() => {
+    history.back();
+  });
+  await expect.poll(entry).toEqual(reloaded);
+  await expectActiveTab(page, "Início");
+  await expectTabs(page, ["Início", "Configurações"]);
+});
+
 test("sessão expirada: login e as guias de volta (CA-18.6)", async ({ page }) => {
   const { code } = await open(page);
   await openInNewTab(page, TASKS);

@@ -21,25 +21,6 @@ import { TAB_ROUTES } from "./routes";
 import { loadTabs, restoreTabs, saveTabs } from "./storage";
 import { useTabShortcuts } from "./useTabShortcuts";
 
-/** Posição da entrada no histórico do navegador, para saber se ele voltou ou avançou. */
-const position = (state: unknown): number | undefined => {
-  if (typeof state !== "object" || state === null || !("sigp" in state)) return undefined;
-  return typeof state.sigp === "number" ? state.sigp : undefined;
-};
-
-/*
- * Só cresce enquanto o documento vive: as guias remontam depois de um novo login
- * e uma entrada antiga não pode parecer mais nova que as delas.
- */
-let lastPosition = 0;
-
-/** A posição da entrada atual; uma entrada sem marca recebe a próxima. */
-function currentPosition(): number {
-  const known = position(window.history.state);
-  lastPosition = Math.max(lastPosition, known ?? lastPosition + 1);
-  return known ?? lastPosition;
-}
-
 const toPath = (to: To) => (typeof to === "string" ? to : createPath(to));
 
 /**
@@ -58,14 +39,10 @@ export function TabsProvider({ owner, children }: { owner: string; children: Rea
   const [closingId, setClosingId] = useState<string>();
   const { tabs, activeId } = state;
   const activeIdRef = useRef(activeId);
-  const [initialEntry] = useState(currentPosition);
-  const entry = useRef(initialEntry);
 
   /** Reflete a guia ativa no endereço; `push` só para uma tela nova dela. */
   const reflect = useCallback((path: string, push: boolean) => {
-    const added = push && path !== currentPath();
-    if (added) entry.current = ++lastPosition;
-    setAddress(path, { replace: !added, state: { sigp: entry.current } });
+    setAddress(path, { replace: !push || path === currentPath() });
   }, []);
 
   useLayoutEffect(() => {
@@ -86,17 +63,18 @@ export function TabsProvider({ owner, children }: { owner: string; children: Rea
     if (router) reflect(createPath(router.state.location), false);
   }, [activeId, registry, reflect]);
 
-  // Voltar e avançar do navegador agem no histórico da guia ativa (CA-18.5).
+  // Voltar e avançar do navegador agem no histórico da guia ativa (CA-18.5). Sem
+  // passo naquela direção, o `address` desfaz o movimento e nada muda.
   useEffect(
     () =>
-      setPopHandler((popped) => {
-        const next = position(popped);
-        const delta = next !== undefined && next > entry.current ? 1 : -1;
-        if (next !== undefined) entry.current = next;
-        const router = registry.find(activeIdRef.current);
-        if (!router) return;
-        reflect(createPath(router.state.location), false);
-        void router.navigate(delta);
+      setPopHandler({
+        canStep: (direction) => registry.canGo(activeIdRef.current, direction),
+        arrive: (step) => {
+          const router = registry.find(activeIdRef.current);
+          if (!router) return;
+          reflect(createPath(router.state.location), false);
+          if (step !== 0) void router.navigate(step);
+        },
       }),
     [registry, reflect],
   );

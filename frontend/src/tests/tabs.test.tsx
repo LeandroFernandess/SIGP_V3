@@ -480,6 +480,98 @@ describe("endereço e histórico (RF18.4, RF18.8)", () => {
     expect(address()).toBe("/senhas");
   });
 
+  /** Anda no histórico do navegador e espera as travessias (e a que o desfaz). */
+  const traverse = async (delta: number) => {
+    act(() => {
+      window.history.go(delta);
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+  };
+  const browserEntry = () => [address(), window.history.state as unknown];
+
+  /** Guia Senhas que navegou para Configurações, ao lado da guia Início. */
+  async function historyInSecondTab() {
+    start();
+    await loaded();
+    ctrlClick("Senhas");
+    await title("Senhas");
+    await clickMenu("Configurações");
+    await title("Configurações");
+  }
+
+  it("voltar numa guia sem histórico não consome a entrada de outra", async () => {
+    await historyInSecondTab();
+    await selectTab("Início");
+    const before = browserEntry();
+
+    await traverse(-1);
+
+    expect(selected()).toBe("Início");
+    expect(browserEntry()).toEqual(before);
+    await selectTab("Configurações");
+    await traverse(-1);
+    expect(await title("Senhas")).toBeDefined();
+    expect(address()).toBe("/senhas");
+  });
+
+  it("avançar numa guia sem passo à frente também não consome", async () => {
+    await historyInSecondTab();
+    await traverse(-1);
+    await title("Senhas");
+    await selectTab("Início");
+    const before = browserEntry();
+
+    await traverse(1);
+
+    expect(selected()).toBe("Início");
+    expect(browserEntry()).toEqual(before);
+    await selectTab("Senhas");
+    await traverse(1);
+    expect(await title("Configurações")).toBeDefined();
+    expect(address()).toBe("/configuracoes");
+  });
+
+  it("um salto de várias entradas anda um passo na guia e no navegador", async () => {
+    await historyInSecondTab();
+    await userEvent.click(within(panel()).getByRole("link", { name: /^Perfil/ }));
+    await title("Perfil");
+    const { sigp } = window.history.state as { sigp: number };
+
+    await traverse(-2);
+
+    expect(await title("Configurações")).toBeDefined();
+    // Sobrou exatamente um passo, para a guia e para o navegador.
+    expect(window.history.state).toEqual({ sigp: sigp - 1 });
+    await traverse(-1);
+    expect(await title("Senhas")).toBeDefined();
+    await traverse(2);
+    expect(await title("Configurações")).toBeDefined();
+  });
+
+  it("um segundo voltar antes da correção também é desfeito", async () => {
+    await historyInSecondTab();
+    await userEvent.click(within(panel()).getByRole("link", { name: /^Perfil/ }));
+    await title("Perfil");
+    await selectTab("Início");
+    const before = browserEntry();
+
+    // Na fase de captura, o segundo entra na fila antes da correção do primeiro.
+    const again = () => {
+      window.history.back();
+    };
+    window.addEventListener("popstate", again, { capture: true, once: true });
+
+    await traverse(-1);
+
+    expect(browserEntry()).toEqual(before);
+    expect(selected()).toBe("Início");
+    await selectTab("Perfil");
+    await traverse(-1);
+    expect(await title("Configurações")).toBeDefined();
+  });
+
   it("voltar para uma entrada anterior às guias não sai delas", async () => {
     window.history.replaceState(null, "", "/entrar");
     window.history.pushState(null, "", "/x");
