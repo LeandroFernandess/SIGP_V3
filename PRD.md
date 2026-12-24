@@ -3068,12 +3068,12 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 
 *Adaptador Pluggy*
 
-- HTTP direto com `requests` 2.34.2, **sem** `pluggy_sdk` e sem dependência nova. `apiKey` em memória, renovada 5 minutos antes das 2 h e uma vez em 401; `(5 s, 30 s)` de tempo limite; 2 tentativas em rede, 429 e 5xx; 423 não repete; sem redirecionamento; o log de URL do `urllib3` é filtrado.
-- Só entram no espelho os campos listados. Nas descrições, o nome do titular e CPF, CNPJ, número de cartão, conta e sequências de 8 ou mais dígitos viram "titular" ou "***" (nos dados do teste com o Santander, 13 de 1.058 descrições tinham o nome completo).
+- HTTP direto com `requests` 2.34.2, **sem** `pluggy_sdk` e sem dependência nova. `apiKey` em memória, renovada 5 minutos antes das 2 h e uma vez em 401; `(5 s, 30 s)` de tempo limite; 2 tentativas em rede, 429 e 5xx; 423 não repete; sem redirecionamento; o log de URL do `urllib3` é filtrado. A paginação é sempre da conta pedida: um `next` com outro `accountId` é resposta inesperada.
+- Só entram no espelho os campos listados. Nas descrições, categorias e nomes de conta, o nome do titular e CPF, CNPJ, número de cartão, conta e sequências de 8 ou mais dígitos viram "titular" ou "***" (nos dados do teste com o Santander, 13 de 1.058 descrições tinham o nome completo).
 
 *Sincronização*
 
-- Busca tudo, depois grava numa única `section_write`; nunca apaga. Trava por usuário no cache (10 min) e estado `RUNNING`, que a tela mostra como interrompido depois de 10 minutos.
+- Busca tudo, depois grava numa única `section_write`; nunca apaga. Uma fatura gravada nunca muda de cartão. Trava por usuário no cache (10 min) e estado `RUNNING`, que a tela mostra como interrompido depois de 10 minutos.
 - O comando exige a seção ativa (D-09), não usa a carência do botão e sai com código diferente de zero em erro.
 
 *Frontend*
@@ -3091,7 +3091,8 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 
 *Verificações*
 
-- Backend: 681 testes (antes, 507); cobertura 98% no total, `finances` 98%, `sections` 98%, `accounts` 98%, `base` 98%, `core` 91%, `todos`, `shopping` e `dashboard` 100%.
+- Backend: 689 testes depois das correções da revisão (681 na execução; 507 antes da sprint); cobertura 98% no total, `finances` 99%, `sections` 98%, `accounts` 98%, `base` 98%, `core` 91%, `todos`, `shopping` e `dashboard` 100%.
+- Depois das correções da revisão, limpos de novo: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check` (nenhuma migração nova), `spectacular --validate --fail-on-warn` (`schema.yml` sem diferença), `check_svg_only.py` e `pre-commit run --all-files`. O frontend não mudou, e o Vitest e o E2E **não** foram repetidos: os números abaixo são os da execução. O retrato lido da Pluggy simulada, que alimenta o E2E, saiu idêntico ao de antes das correções.
 - Frontend: 660 testes no Vitest (antes, 629); cobertura 98,28% de instruções e 90,84% de ramos (`features/finances`: 96,29% e 87,94%).
 - E2E: 137 passaram, 2 pulados (os de antes) e nenhuma falha, no host, com `testserver` e Vite em portas próprias.
 - JS inicial: 150,09 kB com gzip (antes, 145,42; teto de 200).
@@ -3104,6 +3105,7 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 - Fatura aberta estimada: seguida à letra (todas as `PENDING` sem `billId`), o que inclui parcelas futuras; a explicação na tela diz isso. Ver *Riscos e pendências*.
 - Cartão inativo: `BLOCKED`/`CANCELLED`, ou sem transações na leitura e com limite de até R$ 1,00.
 - Parcelas: a "paga" é o número da última `POSTED`; "prevista" é a `PENDING` com data à frente.
+- Id de fatura repetido em outro cartão (decidido nas correções da revisão): o sync inteiro falha com `provider_bad_response` e o espelho não muda, em vez de gravar e deixar o lançamento sem fatura. Escolher qual dos dois cartões é o dono seria adivinhar. Lançamento que aponta para a fatura de outro cartão fica sem fatura, como já ficava.
 
 *Dependências*
 
@@ -3111,7 +3113,18 @@ Nenhuma nova.
 
 *Revisão da sprint*
 
-Feita pelo próprio agente executor; **não houve revisão independente**. Os CA-24.1 a 24.16 têm teste; não há `admin.py` em `finances`, rota em `/media/`, cor literal, raster, `TODO` nem teste pulado novo; a busca pelos segredos do `.env` e pelos identificadores do teste real não achou ocorrência nos arquivos versionados. Achado e corrigido na própria execução: a colisão do código da conta do E2E.
+Auto-revisão pelo próprio agente executor; a revisão independente está abaixo. Os CA-24.1 a 24.16 têm teste; não há `admin.py` em `finances`, rota em `/media/`, cor literal, raster, `TODO` nem teste pulado novo; a busca pelos segredos do `.env` e pelos identificadores do teste real não achou ocorrência nos arquivos versionados. Achado e corrigido na própria execução: a colisão do código da conta do E2E.
+
+*Revisão independente (pós-implementação, 2026-12-24)*
+
+Subagente somente leitura sobre `d12a71d..143681b`, no escopo de revisão de código e de segurança. Nenhum achado crítico ou alto; confirmou os requisitos principais (RF24.1/CA-24.1, ordem das permissões, dados pessoais e segredos, sync, models, API, frontend e CI/fixture). Achou 1 médio e 3 baixos, todos corrigidos em commits locais, com teste que falhava antes:
+
+- **Médio, fatura trocava de cartão** (`9df955a`): um `billId` repetido em outra conta sobrescrevia o `account` da fatura e deixava lançamentos de um cartão ligados à fatura de outro. A conta agora só é definida na criação, e a repetição falha o sync (ver *Ambiguidades resolvidas*). O achado citava também o vínculo sem conferência de conta; essa parte já era garantida, porque só as faturas da conta eram consultadas. A conferência passou a ficar explícita no ponto do vínculo, com um teste que passa antes e depois e falha se as duas proteções saírem.
+- **Baixo, categoria sem filtro** (`e4645c7`): nome do titular e CPF no campo `category` eram gravados e devolvidos (RF24.11, CA-24.13).
+- **Baixo, nome cortado e documento com espaços** (`53765e2`): "PIX JOAO DA" (ou "JOAO D") e "CPF 123 456 789 01" passavam. Nome que acaba num conector no fim do texto é escondido, e CPF e CNPJ valem com espaço, ponto ou hífen. Os padrões novos rodam à parte dos antigos e se esconde a união dos trechos: numa alternação única, a primeira versão da correção deixava sobrar o dígito verificador de uma conta, o que apareceu numa comparação com entradas aleatórias contra o padrão antigo.
+- **Baixo, `next` trocava a conta** (`bd4eb10`): a query do `next` sobrescrevia `accountId`, e os lançamentos de outra conta eram atribuídos à conta em leitura.
+
+As verificações do backend foram repetidas depois das correções (números em *Verificações*). Nenhuma chamada à Pluggy real.
 
 *Riscos e pendências*
 
@@ -3120,6 +3133,8 @@ Feita pelo próprio agente executor; **não houve revisão independente**. Os CA
 - `PENDING` que o provedor deixa de informar continua no espelho (a regra é não apagar) e pode inflar a estimativa.
 - As parcelas futuras aparecem no topo do extrato, por ser do mais novo para o mais antigo.
 - Descrições podem trazer nomes de terceiros.
+- O filtro de texto é por padrão, não é garantia: um nome cortado num conector e seguido de outro texto ("JOAO DA 12/05") ainda passa, e a bandeira e o nível do cartão entram sem filtro de nome.
+- Se o provedor passar a devolver um id de fatura já gravado sob outro id de conta (por exemplo, numa reconexão do banco, caso não verificado), o sync falha em toda tentativa. A saída hoje é desativar a seção, que apaga o espelho, inclusive o histórico que o provedor não devolve mais.
 - O sync síncrono pode passar dos 60 s do gunicorn no pior caso (rever na Sprint 13, com o cron).
 - Aplicar as migrações no Compose (`docker compose up -d`), publicar os commits, conferir o CI, validar a tela e fazer a primeira atualização com a Pluggy real.
 
@@ -3645,7 +3660,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B, 5 e 6 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). A Sprint 6 foi publicada (CI run 51658826899, 7 jobs verdes), revisada de forma independente em 2026-12-24 (nenhum defeito confirmado; um desvio de especificação baixo, corrigido no commit `073d2cf`) e as migrações `todos.0001_initial` e `shopping.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor fica pendente. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto. A Sprint 5B foi implementada e verificada localmente na mesma data, com o provedor simulado; os commits ainda não foram publicados, e o CI, a revisão independente, a validação visual e o teste com a Pluggy real estão pendentes.
+**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B, 5 e 6 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). A Sprint 6 foi publicada (CI run 51658826899, 7 jobs verdes), revisada de forma independente em 2026-12-24 (nenhum defeito confirmado; um desvio de especificação baixo, corrigido no commit `073d2cf`) e as migrações `todos.0001_initial` e `shopping.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor fica pendente. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto. A Sprint 5B foi implementada e verificada localmente na mesma data, com o provedor simulado; teve revisão independente (1 achado médio e 3 baixos, corrigidos); os commits ainda não foram publicados, e o CI, a validação visual e o teste com a Pluggy real estão pendentes.
 
 ## 22. Checklist final de qualidade
 
