@@ -18,6 +18,13 @@ def load_settings(code: str = "EMAIL_FILE_PATH", **env: str) -> subprocess.Compl
         "DJANGO_SECRET_KEY": "teste-sem-valor",
         "DATABASE_URL": "postgres://u:p@127.0.0.1:5432/db",
     }
+    # Os simuladores ficam fora do ambiente herdado: o CI liga o Google na etapa
+    # inteira, e cada caso aqui manda só o que quer testar (senão um gate esconde o outro).
+    inherited = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in {"GOOGLE_OAUTH_SIMULATED", "PLUGGY_SIMULATED"}
+    }
     return subprocess.run(
         [
             sys.executable,
@@ -25,7 +32,7 @@ def load_settings(code: str = "EMAIL_FILE_PATH", **env: str) -> subprocess.Compl
             "import os, core.settings as s; print(getattr(s, os.environ['SHOW']))",
         ],
         cwd=settings.BASE_DIR,
-        env={**os.environ, **base, **env, "SHOW": code},
+        env={**inherited, **base, **env, "SHOW": code},
         capture_output=True,
         text=True,
         check=False,
