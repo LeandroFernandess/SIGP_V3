@@ -329,6 +329,23 @@ test("uma rota adulterada no sessionStorage não tira ninguém do app (RF18.8)",
   await expectTabs(page, ["Início", TASKS]);
 });
 
+test("a raiz com query ou âncora abre uma guia só (RF18.1)", async ({ page, context }) => {
+  await createAccount(page);
+  // Cada aba do navegador começa sem guias salvas.
+  for (const [tab, url] of [
+    [page, "/?x=1"],
+    [await context.newPage(), "/#abc"],
+  ] as const) {
+    await tab.goto(url);
+    await heading(tab, /^Olá, /);
+
+    await expectTabs(tab, ["Início"]);
+    // O endereço pedido fica, na única guia; ela não tem o que fechar.
+    expect(new URL(tab.url()).href.endsWith(url)).toBe(true);
+    await expect(tab.locator("[data-testid^=close-]")).toHaveCount(0);
+  }
+});
+
 test("celular: a lista suspensa troca, abre e fecha (RF18.11)", async ({ page }) => {
   test.skip(!isMobile(page), "abaixo de 768 px");
   await open(page);

@@ -80,9 +80,10 @@ export function planOpen(state: TabsState, path: string, mode: OpenMode): OpenPl
 /** Se a guia tem formulário alterado e não salvo. */
 export const isDirty = (state: TabsState, id: string): boolean => Object.hasOwn(state.dirty, id);
 
-/** A única guia já no Início não tem o que fechar (RF18.6). */
+/** A única guia já no Início, com ou sem query, não tem o que fechar (RF18.6). */
 export const canClose = (state: TabsState, id: string): boolean =>
-  state.tabs.length > 1 || state.tabs.find((tab) => tab.id === id)?.path !== HOME_ITEM.to;
+  state.tabs.length > 1 ||
+  destinationOf(state.tabs.find((tab) => tab.id === id)?.path ?? "") !== HOME_ITEM.to;
 
 const without = <T>(record: Readonly<Record<string, T>>, ids: readonly string[]) =>
   Object.fromEntries(Object.entries(record).filter(([id]) => !ids.includes(id)));

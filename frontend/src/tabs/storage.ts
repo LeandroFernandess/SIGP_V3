@@ -93,7 +93,8 @@ function targetFor(saved: SavedTabs, url: string): string {
 
 /**
  * Estado inicial das guias: o que estava salvo, com o endereço do navegador na
- * guia ativa. Sem nada salvo, o Início e, se for outro, o endereço pedido.
+ * guia ativa. Sem nada salvo, o Início e, se for outro, o endereço pedido; a raiz
+ * com query ou âncora ainda é o Início, numa guia só.
  *
  * @param saved - resultado de {@link loadTabs}
  * @param url - rota do app na barra de endereço
@@ -101,7 +102,9 @@ function targetFor(saved: SavedTabs, url: string): string {
 export function restoreTabs(saved: SavedTabs | null, url: string): TabsState {
   if (!saved) {
     const initial = createTabs();
-    if (url === HOME_ITEM.to) return initial;
+    if (destinationOf(url) === HOME_ITEM.to) {
+      return { ...initial, tabs: [{ id: "t1", path: url }] };
+    }
     return {
       ...initial,
       tabs: [...initial.tabs, { id: "t2", path: url }],

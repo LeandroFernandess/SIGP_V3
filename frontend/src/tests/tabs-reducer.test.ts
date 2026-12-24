@@ -273,6 +273,16 @@ describe("restauração pelo sessionStorage (RF18.8)", () => {
     expect(activePath(state)).toBe("/senhas?x=1");
   });
 
+  it.each(["/?x=1", "/#abc"])("sem nada salvo, %s é o próprio Início, numa guia só", (url) => {
+    const state = restoreTabs(null, url);
+
+    expect(state.tabs).toEqual([{ id: "t1", path: url }]);
+    expect(state.activeId).toBe("t1");
+    // Continua sendo a única guia no Início: não há o que fechar.
+    expect(canClose(state, "t1")).toBe(false);
+    expect(run(state, open("/tarefas")).tabs.map((tab) => tab.id)).toEqual(["t1", "t2"]);
+  });
+
   it("restaura ordem, rotas e a ativa, e continua a numeração", () => {
     const state = restoreTabs(sample, "/configuracoes/perfil");
     expect(paths(state)).toEqual(["/", "/tarefas", "/configuracoes/perfil"]);
