@@ -27,6 +27,11 @@ export interface SidebarProps {
   onToggleCollapsed?: () => void;
   /** Chamada ao escolher um destino (fecha a gaveta). */
   onNavigate?: () => void;
+  /**
+   * Ctrl/Cmd+clique e clique do meio pedem uma guia interna nova (RF18.2). O
+   * link continua com `href`: o menu do navegador e o Shift+clique funcionam.
+   */
+  onOpenInNewTab?: (to: string) => void;
 }
 
 const ITEM =
@@ -49,6 +54,7 @@ export function Sidebar({
   collapsed = false,
   onToggleCollapsed,
   onNavigate,
+  onOpenInNewTab,
 }: SidebarProps) {
   const compact = collapsed && !drawer;
   const label = (text: string) => <span className={cx(compact && "sr-only")}>{text}</span>;
@@ -58,7 +64,19 @@ export function Sidebar({
         to={item.to}
         end={item.to === "/"}
         title={compact ? item.label : undefined}
-        {...(onNavigate && { onClick: onNavigate })}
+        onClick={(event) => {
+          if (onOpenInNewTab && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
+            event.preventDefault();
+            onOpenInNewTab(item.to);
+          }
+          onNavigate?.();
+        }}
+        onAuxClick={(event) => {
+          if (!onOpenInNewTab || event.button !== 1) return;
+          event.preventDefault();
+          onOpenInNewTab(item.to);
+          onNavigate?.();
+        }}
         className={({ isActive }) =>
           cx(ITEM, isActive ? ACTIVE : IDLE, compact && "justify-center")
         }

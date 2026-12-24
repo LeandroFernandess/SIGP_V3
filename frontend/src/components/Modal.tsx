@@ -2,6 +2,7 @@ import { useId, useRef, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 
 import { useDialog } from "../hooks/useDialog";
+import { useTabActive } from "../tabs/context";
 import { IconButton } from "./IconButton";
 
 /** Conteúdo de um diálogo. */
@@ -80,7 +81,11 @@ function OpenModal(props: ModalContentProps) {
   );
 }
 
-/** Diálogo modal: foco preso, Esc fecha e o foco volta a quem abriu. */
+/**
+ * Diálogo modal: foco preso, Esc fecha e o foco volta a quem abriu. Numa guia
+ * oculta ele espera: senão prenderia o teclado sem aparecer.
+ */
 export function Modal({ open, ...props }: ModalProps) {
-  return open ? createPortal(<OpenModal {...props} />, document.body) : null;
+  const active = useTabActive();
+  return open && active ? createPortal(<OpenModal {...props} />, document.body) : null;
 }

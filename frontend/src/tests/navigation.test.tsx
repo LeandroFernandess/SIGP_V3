@@ -153,16 +153,43 @@ describe("TabBar", () => {
     expect(screen.queryByTestId("close-home")).toBeNull();
   });
 
-  it("fechando pelo teclado, o foco passa para a guia vizinha", async () => {
-    renderTabs("todos");
+  it("fechando pelo teclado, o foco passa para a guia que ficou ativa", async () => {
+    function Removing() {
+      const [open, setOpen] = useState(tabs);
+      const [active, setActive] = useState("todos");
+      return (
+        <TabBar
+          tabs={open}
+          activeId={active}
+          onSelect={setActive}
+          onNew={vi.fn()}
+          onClose={(id) => {
+            const rest = open.filter((tab) => tab.id !== id);
+            setOpen(rest);
+            setActive(rest.at(-1)?.id ?? "");
+          }}
+        />
+      );
+    }
+    render(<Removing />);
 
     screen.getByRole("tab", { name: "Tarefas" }).focus();
     await userEvent.keyboard("{Delete}");
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Senhas" }));
-
-    // Na última, volta para a anterior.
     await userEvent.keyboard("{Delete}");
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Tarefas" }));
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Início" }));
+  });
+
+  it("anuncia os atalhos das guias e do botão de nova guia", () => {
+    renderTabs("todos");
+
+    const shortcuts = screen
+      .getAllByRole("tab")
+      .map((tab) => tab.getAttribute("aria-keyshortcuts"));
+    expect(shortcuts).toEqual(["Alt+1", "Alt+2 Delete Alt+W", "Alt+3 Delete Alt+W"]);
+    expect(
+      screen.getByRole("button", { name: "Nova guia" }).getAttribute("aria-keyshortcuts"),
+    ).toBe("Alt+T");
   });
 
   it("no celular, troca e fecha pela lista suspensa", async () => {

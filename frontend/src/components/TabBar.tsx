@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/registry";
@@ -14,6 +14,8 @@ export interface TabItem {
   closable?: boolean;
   /** `id` do painel controlado pela guia. */
   panelId?: string;
+  /** `id` do botão, para o painel se rotular por ele. */
+  buttonId?: string;
 }
 
 /** Propriedades da {@link TabBar}. */
@@ -29,19 +31,35 @@ export interface TabBarProps {
  * Barra de guias (WAI-ARIA tabs): setas, Home e End trocam de guia e Delete
  * fecha. Abaixo de 768 px vira uma lista suspensa (RF18.11).
  *
- * Só desenha e avisa: o estado das guias é da Sprint 4B.
+ * Só desenha e avisa: o estado é de `tabs/`. Quando a guia em foco some, o foco
+ * vai para a que ficou ativa.
  */
 export function TabBar({ tabs, activeId, onSelect, onClose, onNew }: TabBarProps) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const select = useRef<HTMLSelectElement>(null);
+  const shown = useRef(tabs);
   const active = tabs.find((tab) => tab.id === activeId);
+
+  useEffect(() => {
+    const closed = shown.current.some((old) => !tabs.some((tab) => tab.id === old.id));
+    shown.current = tabs;
+    // Só quando o foco se perdeu com o que foi fechado.
+    if (!closed || document.activeElement !== document.body) return;
+    buttons.current.get(activeId)?.focus();
+    // No celular a barra está oculta: o foco vai para a lista suspensa.
+    if (document.activeElement === document.body) select.current?.focus();
+  }, [tabs, activeId]);
+
+  // Com a barra rolando na horizontal, a guia ativa fica à vista.
+  useEffect(() => {
+    const button = buttons.current.get(activeId) as Partial<HTMLButtonElement> | undefined;
+    button?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [activeId]);
 
   const move = (event: KeyboardEvent, index: number) => {
     const current = tabs[index];
     if (event.key === "Delete" && current && current.closable !== false) {
       event.preventDefault();
-      // A guia focada vai sumir: o foco passa antes para a vizinha.
-      const neighbor = tabs[index + 1] ?? tabs[index - 1];
-      if (neighbor) buttons.current.get(neighbor.id)?.focus();
       onClose(current.id);
       return;
     }
@@ -74,9 +92,14 @@ export function TabBar({ tabs, activeId, onSelect, onClose, onNew }: TabBarProps
             }}
             type="button"
             role="tab"
+            id={tab.buttonId}
             aria-selected={tab.id === activeId}
             aria-controls={tab.panelId}
-            aria-keyshortcuts={tab.closable === false ? undefined : "Delete"}
+            aria-keyshortcuts={
+              [index < 8 && `Alt+${index + 1}`, tab.closable !== false && "Delete Alt+W"]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             tabIndex={tab.id === activeId ? 0 : -1}
             onClick={() => {
               onSelect(tab.id);
@@ -113,6 +136,7 @@ export function TabBar({ tabs, activeId, onSelect, onClose, onNew }: TabBarProps
         ))}
       </div>
       <select
+        ref={select}
         aria-label="Guia atual"
         value={activeId}
         onChange={(event) => {
@@ -136,7 +160,7 @@ export function TabBar({ tabs, activeId, onSelect, onClose, onNew }: TabBarProps
           }}
         />
       )}
-      <IconButton icon="plus" label="Nova guia" onClick={onNew} />
+      <IconButton icon="plus" label="Nova guia" aria-keyshortcuts="Alt+T" onClick={onNew} />
     </div>
   );
 }
