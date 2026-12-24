@@ -263,6 +263,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/todos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tarefas do usuário. */
+        get: operations["todos_list"];
+        put?: never;
+        /** @description Tarefas do usuário. */
+        post: operations["todos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/todos/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tarefas do usuário. */
+        get: operations["todos_retrieve"];
+        /** @description Tarefas do usuário. */
+        put: operations["todos_update"];
+        post?: never;
+        /** @description Tarefas do usuário. */
+        delete: operations["todos_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Tarefas do usuário. */
+        patch: operations["todos_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/todos/{id}/complete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Marca como concluída. */
+        post: operations["todos_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/todos/{id}/reopen/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Volta a pendente. */
+        post: operations["todos_reopen_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/todos/counters/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todas, pendentes e concluídas. */
+        get: operations["todos_counters_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/todos/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Categorias e prioridades com os rótulos. */
+        get: operations["todos_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -283,6 +389,27 @@ export interface components {
              */
             avatar: string;
         };
+        /**
+         * @description * `personal` - Pessoal
+         *     * `work` - Trabalho
+         *     * `studies` - Estudos
+         *     * `health` - Saúde
+         *     * `finance` - Finanças
+         *     * `shopping` - Compras
+         *     * `projects` - Projetos
+         *     * `other` - Outros
+         * @enum {string}
+         */
+        CategoryEnum: "personal" | "work" | "studies" | "health" | "finance" | "shopping" | "projects" | "other";
+        /**
+         * @description Uma escolha fixa: o valor gravado e o rótulo em português.
+         *
+         *     A tela monta os seletores com isto, sem repetir a lista de rótulos.
+         */
+        Choice: {
+            readonly value: string;
+            readonly label: string;
+        };
         /** @description Aceite da política depois do primeiro login pelo Google (RF17.1). */
         Consent: {
             accept_privacy: boolean;
@@ -296,6 +423,21 @@ export interface components {
             /** Usuário */
             username: string;
             password: string;
+        };
+        PaginatedTodoList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Todo"][];
         };
         /** @description Senha atual e a nova, que precisa ser diferente (RF05.4). */
         PasswordChange: {
@@ -328,6 +470,44 @@ export interface components {
             /** @description Exigida para trocar o e-mail de uma conta com senha. */
             current_password?: string;
         };
+        /** @description Uma tarefa. A conclusão muda só pelas ações ``complete`` e ``reopen``. */
+        PatchedTodo: {
+            readonly id?: number;
+            /** Título */
+            title?: string;
+            /** Descrição */
+            description?: string;
+            /** Categoria */
+            category?: components["schemas"]["CategoryEnum"];
+            readonly category_label?: string;
+            /** Prioridade */
+            priority?: components["schemas"]["PriorityEnum"];
+            readonly priority_label?: string;
+            /** Concluída */
+            readonly is_completed?: boolean;
+            /**
+             * Concluída em
+             * Format: date-time
+             */
+            readonly completed_at?: string | null;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at?: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at?: string;
+        };
+        /**
+         * @description * `high` - Alta
+         *     * `medium` - Média
+         *     * `low` - Baixa
+         * @enum {string}
+         */
+        PriorityEnum: "high" | "medium" | "low";
         /** @description O perfil da conta. O código não muda (RF02.4). */
         Profile: {
             /** Código SIGP */
@@ -425,6 +605,48 @@ export interface components {
          * @enum {string}
          */
         ThemeEnum: "light" | "dark";
+        /** @description Uma tarefa. A conclusão muda só pelas ações ``complete`` e ``reopen``. */
+        Todo: {
+            readonly id: number;
+            /** Título */
+            title: string;
+            /** Descrição */
+            description?: string;
+            /** Categoria */
+            category?: components["schemas"]["CategoryEnum"];
+            readonly category_label: string;
+            /** Prioridade */
+            priority?: components["schemas"]["PriorityEnum"];
+            readonly priority_label: string;
+            /** Concluída */
+            readonly is_completed: boolean;
+            /**
+             * Concluída em
+             * Format: date-time
+             */
+            readonly completed_at: string | null;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /** @description Totais das tarefas do usuário. */
+        TodoCounters: {
+            readonly total: number;
+            readonly pending: number;
+            readonly completed: number;
+        };
+        /** @description Categorias e prioridades, na ordem de exibição. */
+        TodoOptions: {
+            readonly categories: components["schemas"]["Choice"][];
+            readonly priorities: components["schemas"]["Choice"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -851,6 +1073,259 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SectionImpact"];
+                };
+            };
+        };
+    };
+    todos_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `personal` - Pessoal
+                 *     * `work` - Trabalho
+                 *     * `studies` - Estudos
+                 *     * `health` - Saúde
+                 *     * `finance` - Finanças
+                 *     * `shopping` - Compras
+                 *     * `projects` - Projetos
+                 *     * `other` - Outros
+                 */
+                category?: "personal" | "work" | "studies" | "health" | "finance" | "shopping" | "projects" | "other";
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+                /**
+                 * @description * `high` - Alta
+                 *     * `medium` - Média
+                 *     * `low` - Baixa
+                 */
+                priority?: "high" | "medium" | "low";
+                /**
+                 * @description Sem o parâmetro, todas.
+                 *
+                 *     * `all` - Todas
+                 *     * `pending` - Pendentes
+                 *     * `completed` - Concluídas
+                 */
+                status?: "all" | "pending" | "completed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedTodoList"];
+                };
+            };
+        };
+    };
+    todos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Todo"];
+                "application/x-www-form-urlencoded": components["schemas"]["Todo"];
+                "multipart/form-data": components["schemas"]["Todo"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Todo"];
+                };
+            };
+        };
+    };
+    todos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este tarefa. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Todo"];
+                };
+            };
+        };
+    };
+    todos_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este tarefa. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Todo"];
+                "application/x-www-form-urlencoded": components["schemas"]["Todo"];
+                "multipart/form-data": components["schemas"]["Todo"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Todo"];
+                };
+            };
+        };
+    };
+    todos_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este tarefa. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    todos_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este tarefa. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTodo"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTodo"];
+                "multipart/form-data": components["schemas"]["PatchedTodo"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Todo"];
+                };
+            };
+        };
+    };
+    todos_complete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este tarefa. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Todo"];
+                };
+            };
+        };
+    };
+    todos_reopen_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este tarefa. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Todo"];
+                };
+            };
+        };
+    };
+    todos_counters_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodoCounters"];
+                };
+            };
+        };
+    };
+    todos_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodoOptions"];
                 };
             };
         };

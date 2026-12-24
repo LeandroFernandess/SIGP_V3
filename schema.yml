@@ -398,6 +398,283 @@ paths:
               schema:
                 $ref: '#/components/schemas/SectionImpact'
           description: ''
+  /api/v1/todos/:
+    get:
+      operationId: todos_list
+      description: Tarefas do usuário.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          enum:
+          - personal
+          - work
+          - studies
+          - health
+          - finance
+          - shopping
+          - projects
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `personal` - Pessoal
+          * `work` - Trabalho
+          * `studies` - Estudos
+          * `health` - Saúde
+          * `finance` - Finanças
+          * `shopping` - Compras
+          * `projects` - Projetos
+          * `other` - Outros
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          enum:
+          - high
+          - medium
+          - low
+          type: string
+          minLength: 1
+        description: |-
+          * `high` - Alta
+          * `medium` - Média
+          * `low` - Baixa
+      - in: query
+        name: status
+        schema:
+          enum:
+          - all
+          - pending
+          - completed
+          type: string
+          minLength: 1
+        description: |-
+          Sem o parâmetro, todas.
+
+          * `all` - Todas
+          * `pending` - Pendentes
+          * `completed` - Concluídas
+      tags:
+      - todos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTodoList'
+          description: ''
+    post:
+      operationId: todos_create
+      description: Tarefas do usuário.
+      tags:
+      - todos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Todo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Todo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Todo'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+          description: ''
+  /api/v1/todos/{id}/:
+    get:
+      operationId: todos_retrieve
+      description: Tarefas do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este tarefa.
+        required: true
+      tags:
+      - todos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+          description: ''
+    put:
+      operationId: todos_update
+      description: Tarefas do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este tarefa.
+        required: true
+      tags:
+      - todos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Todo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Todo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Todo'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+          description: ''
+    patch:
+      operationId: todos_partial_update
+      description: Tarefas do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este tarefa.
+        required: true
+      tags:
+      - todos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTodo'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTodo'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTodo'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+          description: ''
+    delete:
+      operationId: todos_destroy
+      description: Tarefas do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este tarefa.
+        required: true
+      tags:
+      - todos
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/todos/{id}/complete/:
+    post:
+      operationId: todos_complete_create
+      description: Marca como concluída.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este tarefa.
+        required: true
+      tags:
+      - todos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+          description: ''
+  /api/v1/todos/{id}/reopen/:
+    post:
+      operationId: todos_reopen_create
+      description: Volta a pendente.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este tarefa.
+        required: true
+      tags:
+      - todos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+          description: ''
+  /api/v1/todos/counters/:
+    get:
+      operationId: todos_counters_retrieve
+      description: Todas, pendentes e concluídas.
+      tags:
+      - todos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoCounters'
+          description: ''
+  /api/v1/todos/options/:
+    get:
+      operationId: todos_options_retrieve
+      description: Categorias e prioridades com os rótulos.
+      tags:
+      - todos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoOptions'
+          description: ''
 components:
   schemas:
     ApiError:
@@ -429,6 +706,42 @@ components:
           description: JPEG, PNG ou WebP de até 2 MB.
       required:
       - avatar
+    CategoryEnum:
+      enum:
+      - personal
+      - work
+      - studies
+      - health
+      - finance
+      - shopping
+      - projects
+      - other
+      type: string
+      description: |-
+        * `personal` - Pessoal
+        * `work` - Trabalho
+        * `studies` - Estudos
+        * `health` - Saúde
+        * `finance` - Finanças
+        * `shopping` - Compras
+        * `projects` - Projetos
+        * `other` - Outros
+    Choice:
+      type: object
+      description: |-
+        Uma escolha fixa: o valor gravado e o rótulo em português.
+
+        A tela monta os seletores com isto, sem repetir a lista de rótulos.
+      properties:
+        value:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+      required:
+      - label
+      - value
     Consent:
       type: object
       description: Aceite da política depois do primeiro login pelo Google (RF17.1).
@@ -461,6 +774,29 @@ components:
       required:
       - password
       - username
+    PaginatedTodoList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Todo'
     PasswordChange:
       type: object
       description: Senha atual e a nova, que precisa ser diferente (RF05.4).
@@ -537,6 +873,65 @@ components:
           type: string
           writeOnly: true
           description: Exigida para trocar o e-mail de uma conta com senha.
+    PatchedTodo:
+      type: object
+      description: Uma tarefa. A conclusão muda só pelas ações ``complete`` e ``reopen``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          title: Prioridade
+        priority_label:
+          type: string
+          readOnly: true
+        is_completed:
+          type: boolean
+          readOnly: true
+          title: Concluída
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Concluída em
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+    PriorityEnum:
+      enum:
+      - high
+      - medium
+      - low
+      type: string
+      description: |-
+        * `high` - Alta
+        * `medium` - Média
+        * `low` - Baixa
     Profile:
       type: object
       description: O perfil da conta. O código não muda (RF02.4).
@@ -789,6 +1184,98 @@ components:
       description: |-
         * `light` - Claro
         * `dark` - Escuro
+    Todo:
+      type: object
+      description: Uma tarefa. A conclusão muda só pelas ações ``complete`` e ``reopen``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          title: Prioridade
+        priority_label:
+          type: string
+          readOnly: true
+        is_completed:
+          type: boolean
+          readOnly: true
+          title: Concluída
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Concluída em
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - category_label
+      - completed_at
+      - created_at
+      - id
+      - is_completed
+      - priority_label
+      - title
+      - updated_at
+    TodoCounters:
+      type: object
+      description: Totais das tarefas do usuário.
+      properties:
+        total:
+          type: integer
+          readOnly: true
+        pending:
+          type: integer
+          readOnly: true
+        completed:
+          type: integer
+          readOnly: true
+      required:
+      - completed
+      - pending
+      - total
+    TodoOptions:
+      type: object
+      description: Categorias e prioridades, na ordem de exibição.
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+        priorities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+      required:
+      - categories
+      - priorities
   securitySchemes:
     cookieAuth:
       type: apiKey

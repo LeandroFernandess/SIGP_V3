@@ -166,11 +166,15 @@ class PrivateRouteTests(TestCase):
                 "api/v1/me/avatar/",
                 "api/v1/sections/",
                 "api/v1/sections/<str:key>/impact/",
+                "api/v1/todos/$",
+                "api/v1/todos/(?P<pk>[^/.]+)/complete/$",
             },
             {route for route, _ in private},
         )
         for route, view in private:
-            for method in implemented_methods(view, view.view_class):
+            # ``cls``: rotas de ViewSet; ``view_class``: views comuns.
+            view_class: Any = getattr(view, "cls", getattr(view, "view_class", None))
+            for method in implemented_methods(view, view_class):
                 with self.subTest(route=route, method=method):
                     response = APIClient().generic(method.upper(), concrete_url(route))
                     self.assertEqual(response.status_code, 401)
