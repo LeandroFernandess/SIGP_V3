@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { Card } from "../../components/Card";
@@ -45,9 +45,11 @@ export function AuthLayout({
 
 /** Erro que vale para o formulário todo. A região existe antes, para ser anunciada. */
 export function FormError({ message }: { message: string | undefined }) {
+  // Cada guia mantém a própria cópia da tela montada: o id não pode ser fixo.
+  const id = useId();
   return (
     <div role="alert" className="empty:-mb-4">
-      {message && <FieldError id="erro-do-formulario" message={message} />}
+      {message && <FieldError id={id} message={message} />}
     </div>
   );
 }

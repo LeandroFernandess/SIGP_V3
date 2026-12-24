@@ -959,6 +959,61 @@ describe("seção desativada com diálogo e histórico", () => {
   });
 });
 
+describe("várias cópias da mesma tela (ids)", () => {
+  /** Ids do documento inteiro, também os das guias ocultas, que seguem montadas. */
+  const allIds = () => [...document.querySelectorAll("[id]")].map((element) => element.id);
+  const repeated = () => allIds().filter((id, index, ids) => ids.indexOf(id) !== index);
+  /** Referências de acessibilidade que não encontram o elemento. */
+  const broken = () =>
+    ["aria-describedby", "aria-labelledby", "aria-controls"].flatMap((attribute) =>
+      [...document.querySelectorAll(`[${attribute}]`)].flatMap((element) =>
+        (element.getAttribute(attribute) ?? "")
+          .split(" ")
+          .filter((id) => id !== "" && !document.getElementById(id)),
+      ),
+    );
+
+  async function openSettings(page: "Perfil" | "Seções" | "Segurança") {
+    ctrlClick("Configurações");
+    await userEvent.click(
+      await within(panel()).findByRole("link", { name: new RegExp(`^${page}`) }),
+    );
+    await title(page);
+  }
+
+  it("duas guias com erro de formulário têm ids distintos", async () => {
+    const { fake } = start();
+    await loaded();
+    fake.on(PATCH, refusal(500, "server_error", "Não foi possível salvar."));
+    for (let copy = 0; copy < 2; copy++) {
+      await openSettings("Perfil");
+      await userEvent.type(await within(panel()).findByLabelText(/^Nome completo/), "!");
+      await userEvent.click(within(panel()).getByRole("button", { name: "Salvar" }));
+      await within(panel()).findByText("Não foi possível salvar.");
+    }
+
+    expect(screen.getAllByText("Não foi possível salvar.")).toHaveLength(2);
+    expect(repeated()).toEqual([]);
+    expect(broken()).toEqual([]);
+  });
+
+  it("Seções e Segurança em duplicata não repetem ids", async () => {
+    start("/", {
+      "GET /_allauth/browser/v1/account/providers": json(200, { data: [] }),
+    });
+    await loaded();
+    for (let copy = 0; copy < 2; copy++) {
+      await openSettings("Seções");
+      await within(panel()).findByRole("switch", { name: "IA" });
+      await openSettings("Segurança");
+      await within(panel()).findByRole("heading", { level: 2, name: /Google/ });
+    }
+
+    expect(repeated()).toEqual([]);
+    expect(broken()).toEqual([]);
+  });
+});
+
 describe("dados entre guias (RF18.5, CA-18.7)", () => {
   it("ativar uma seção numa guia aparece na outra, sem recarregar", async () => {
     const { fake } = start();
