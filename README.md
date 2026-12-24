@@ -3,10 +3,10 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 3 (login com Google). Há cadastro, login pelo código SIGP ou pelo Google,
-logout, recuperação de senha, definição de senha e vínculo do Google em Configurações → Segurança
-e a política de privacidade, sobre o design system e o layout interno da Sprint 1. A escolha de
-seções chega na Sprint 4.
+**Estado:** Sprint 4 (seções). Há cadastro, login pelo código SIGP ou pelo Google, logout,
+recuperação de senha, definição de senha, vínculo do Google, a política de privacidade, a escolha
+das seções, a sidebar que acompanha a escolha, o perfil e o Início, sobre o design system da
+Sprint 1. As telas de cada seção (tarefas, compras etc.) chegam a partir da Sprint 6.
 
 ## Pré-requisitos
 
@@ -200,6 +200,101 @@ console do navegador:
 document.cookie = "sigp_google_simulado=email=ana@example.com&name=Ana; path=/";
 ```
 
+## Seções, onboarding e Configurações
+
+- **Escolha inicial** (`/boas-vindas/secoes`): cartões com as seções do catálogo. Dá para concluir
+  sem marcar nenhuma. Enquanto não concluir, qualquer tela do app volta para ela, e os endpoints
+  das seções respondem 403 `onboarding_required`. Depois de concluída, o endereço leva ao Início.
+- **Sidebar:** Início, as seções ativas na ordem do catálogo e Configurações.
+- **Seção desativada:** a rota dela leva a `/configuracoes/secoes?desativada=<chave>` com o aviso
+  "A seção X está desativada. Ative-a para acessar."; a API responde 403 `section_inactive`.
+- **Configurações → Seções:** desativar uma seção **apaga os dados dela** (registros e arquivos),
+  sem como desfazer. Se houver dados, a tela mostra as contagens e exige digitar o nome da seção.
+  Cópias em backup expiram conforme a retenção. O log técnico registra só
+  `sections.purge user=<id> section=<chave> rows=<n> files=<n>`.
+- **Configurações → Perfil:** nome e e-mail. Trocar o e-mail de uma conta com senha pede a senha
+  atual (senhas erradas contam no limite do login). O código SIGP nunca muda.
+- **Início:** saudação e código; sem seção ativa, o convite para ativar.
+
+### API
+
+Todas exigem sessão (401 sem ela) e, para escrever, o cabeçalho `X-CSRFToken`.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/v1/sections/` | `{"onboarding_completed": bool, "sections": [{key, label, description, icon, path, available, enabled}]}`: o catálogo inteiro, na ordem da sidebar |
+| `PUT /api/v1/sections/` | Recebe `{"enabled": [...], "confirm_delete": [...]}` e responde como o `GET`. O primeiro envio conclui o onboarding |
+| `GET /api/v1/sections/<key>/impact/` | `{key, label, has_data, records, files, size_bytes, details}`; `details` são linhas prontas (`"2 arquivos, 48 MB"`). Exige onboarding concluído |
+| `GET /api/v1/me/` | `{code, full_name, email}` |
+| `PATCH /api/v1/me/` | `full_name`, `email` e, para trocar o e-mail de conta com senha, `current_password`. `code` é ignorado |
+
+No `PUT`, `enabled` é o **conjunto completo** de seções ativas. `confirm_delete` (lista, ou um texto
+só) autoriza apagar os dados das seções que estão sendo desativadas; chaves que continuam ativas
+são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indisponível, no campo
+`enabled` ou `confirm_delete`; e `confirm_delete_required`, quando há dados e falta a confirmação
+(nada é alterado).
+
+## Como adicionar uma seção nova ao catálogo
+
+Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da ilustração.
+
+1. **Catálogo** (`sections/registry.py`): acrescente um `Section` na posição em que ele deve
+   aparecer na sidebar, com chave, rótulo, descrição de uma linha, nome do ícone SVG e rota.
+   `available=False` esconde a seção e faz a API recusar ativá-la.
+2. **Migração:** as `choices` de `SectionPreference` vêm do catálogo:
+   `python manage.py makemigrations sections`.
+3. **App de domínio:** models com `OwnedModel` e viewsets com `OwnedViewSet` e
+   `section_key = "recipes"`. Isso já traz o isolamento por dono e os 403 `onboarding_required` e
+   `section_inactive`. Endpoint fora do `OwnedViewSet` (ex.: download de arquivo) precisa das
+   mesmas permissões, `OnboardingCompleted` e `SectionEnabled`.
+4. **Exclusão dos dados** (obrigatória, D-09): a app diz o que há e como apagar, sempre só do
+   usuário informado. Sem isso, desativar a seção não apaga nada.
+
+   ```python
+   # recipes/section_data.py
+   from accounts.models import User
+   from recipes.models import Recipe
+   from sections.purge import Impact, PurgeResult, StoredFile
+
+
+   class RecipeData:
+       def impact(self, user: User) -> Impact:
+           total = Recipe.objects.for_user(user).count()
+           # ``details``: o que o modal mostra. Só contagens, nunca o conteúdo.
+           return Impact(records=total, details=(f"{total} receitas",) if total else ())
+
+       def purge(self, user: User) -> PurgeResult:
+           recipes = Recipe.objects.for_user(user)
+           # Guarde os arquivos antes de apagar os registros. Não os apague aqui:
+           # o serviço faz isso depois do commit (``transaction.on_commit``).
+           files = tuple(StoredFile(r.photo.storage, r.photo.name) for r in recipes if r.photo)
+           rows, _ = recipes.delete()
+           return PurgeResult(rows=rows, files=files)
+
+
+   # recipes/apps.py
+   class RecipesConfig(AppConfig):
+       name = "recipes"
+
+       def ready(self) -> None:
+           from recipes.section_data import RecipeData
+           from sections.purge import register_section_data
+
+           register_section_data("recipes", RecipeData())
+   ```
+
+   Se a app tiver arquivos, preencha também `files` e `size_bytes` no `Impact`.
+5. **Frontend:** acrescente a chave a `SectionKey` e a rota a `SECTION_PATHS`
+   (`frontend/src/app/sections.ts`; o `path` é o mesmo do catálogo); o ícone a
+   `src/icons/registry.ts`, se for novo; e a ilustração em `src/illustrations/svg/recipes.svg`,
+   registrada em `Illustration.tsx`. Rótulo, ícone, ordem e quem está ativo vêm da API. Quando a
+   seção ganhar tela própria, o `SectionRoute` passa a mostrá-la no lugar do provisório.
+6. **Testes:** o catálogo de mentira do Vitest (`src/tests/fakeApi.tsx`), as listas e contagens dos
+   testes de `sections/tests/` e do frontend e E2E que citam as 11 seções, e testes da app para o
+   impacto e a purga (inclusive que os dados de outro usuário ficam intactos). O teste
+   `sections/tests/test_registry.py` acusa rota, ícone ou ilustração faltando no frontend.
+   Depois: `npm run design:build --prefix frontend` (ícone ou ilustração nova).
+
 ## Superusuário `SIGP01`
 
 O `createsuperuser` precisa ser a **primeira criação de usuário** em cada banco novo (dev e
@@ -306,7 +401,7 @@ As cores de estado (`danger`, `success`, `warning`) vão sempre com ícone e tex
 Ficam em `frontend/src/components/`, um por arquivo, com TSDoc: `Button`, `IconButton`, `Input`,
 `Textarea`, `Select`, `Checkbox`, `Switch`, `Card`, `List` (tabela que vira cartões abaixo de
 768 px), `Badge`, `Modal`, `ConfirmModal`, `Toast` (`ToastProvider` e `useToast`), `EmptyState`,
-`Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar` e `Spinner`. O layout interno é o
+`Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar`, `Spinner` e `LoadError`. O layout interno é o
 `app/AppShell.tsx`: sidebar fixa a partir de 1024 px e gaveta abaixo disso.
 
 Camada modal nova usa o hook `hooks/useDialog.ts` (foco preso, Esc e devolução do foco). Cada tela
@@ -317,7 +412,8 @@ define o título com `hooks/useDocumentTitle.ts`.
 - **Ícones:** `<Icon name="bell" />` (`src/icons/`), em 16, 20 ou 24 px, com `label` quando o ícone
   tiver significado. Para um ícone novo, importe-o do Lucide em `src/icons/registry.ts`; o ESLint
   barra `lucide-react` fora dessa pasta. Se o Lucide não tiver, desenhe-o ali (grade de 24 px, traço
-  de 2 px, cantos arredondados). O ícone de cada seção está em `app/sectionIcons.ts`.
+  de 2 px, cantos arredondados). O ícone de cada seção vem do catálogo do backend
+  (`sections/registry.py`); um nome desconhecido vira o ícone `info`.
 - **Logo e ilustrações:** arquivos em `src/illustrations/svg/`, com `viewBox`, sem `width`/`height`
   e só com `currentColor` ou `var(--color-*)`. São importados com `?react` e otimizados pelo SVGO
   no build (`svgr.config.ts`). Use-os por `<Illustration name="todos" />` e `<Logo />`.
@@ -340,13 +436,14 @@ logado (`User.theme`) ou, sem sessão, o do cookie. Gravar o tema no usuário ch
 ```text
 core/      projeto Django (settings único, rotas)
 base/      models base, isolamento por dono, erros da API, health, página da SPA
-accounts/  usuário, código SIGP, login, Google (allauth e simulador), /api/v1/auth/
+accounts/  usuário, código SIGP, login, Google (allauth e simulador), perfil, /api/v1/auth/ e /me/
+sections/  catálogo, escolha das seções, exclusão de dados ao desativar, /api/v1/sections/
 frontend/  SPA (Vite)
   src/app/            rotas, layout interno e provedores
   src/components/     componentes do design system
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
-  src/features/       sessão e fluxo do Google
+  src/features/       sessão, fluxo do Google, catálogo de seções e perfil
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste
