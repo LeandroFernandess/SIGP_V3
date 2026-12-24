@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -18,6 +20,8 @@ const djangoEnv = {
   EMAIL_BACKEND: "django.core.mail.backends.filebased.EmailBackend",
   EMAIL_FILE_PATH: process.env.E2E_MAIL_DIR ?? fromHere("../.mail"),
   FRONTEND_BASE_URL: "http://127.0.0.1:5173",
+  // As fotos dos testes não entram na `media/` do projeto.
+  MEDIA_ROOT: join(tmpdir(), "sigp-e2e-media"),
   // Google de mentira: as jornadas J3 não saem para a rede (README).
   GOOGLE_OAUTH_SIMULATED: "true",
 };
