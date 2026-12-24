@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
@@ -12,7 +12,6 @@ import { returnNotice } from "../features/auth/google";
 import { GoogleForm } from "../features/auth/GoogleForm";
 import { ReauthModal } from "../features/auth/ReauthModal";
 import { useSession, type AccountState } from "../features/auth/sessionContext";
-import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { Icon } from "../icons/Icon";
 import { api, ApiError } from "../lib/api";
 import {
@@ -21,7 +20,7 @@ import {
   type ProviderAccount,
 } from "../lib/api/allauth";
 import type { components } from "../lib/api/schema";
-import { LINK_CLASS } from "./auth/AuthLayout";
+import { SettingsHeader } from "./SettingsHeader";
 
 const PATH = "/configuracoes/seguranca";
 
@@ -264,7 +263,6 @@ export function SecurityPage() {
   useEffect(() => {
     if (params.size > 0) setParams({}, { replace: true });
   }, [params, setParams]);
-  useDocumentTitle("Segurança");
 
   // A rota já é privada (`RequireSession`).
   if (session.status !== "authenticated") return null;
@@ -272,12 +270,7 @@ export function SecurityPage() {
 
   return (
     <div className="max-w-md">
-      <Link to="/configuracoes" className={`${LINK_CLASS} gap-1`}>
-        <Icon name="chevron-left" size={16} />
-        Configurações
-      </Link>
-      <h1 className="text-2xl font-semibold">Segurança</h1>
-      <p className="mb-4 text-muted">Código {user.code}</p>
+      <SettingsHeader title="Segurança" />
       {arrival && <Notice {...arrival} />}
       <div className="flex flex-col gap-4">
         <PasswordCard account={account} code={user.code} />

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "./Button";
 import { Input } from "./Input";
@@ -13,6 +13,8 @@ export interface ConfirmModalProps {
   /** Texto que a pessoa precisa digitar para liberar a confirmação. */
   confirmationText?: string;
   loading?: boolean;
+  /** Detalhes do que será perdido, acima do campo de confirmação. */
+  children?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -23,6 +25,7 @@ function Confirmation({
   confirmLabel = "Excluir",
   confirmationText,
   loading = false,
+  children,
   onConfirm,
   onCancel,
 }: Omit<ConfirmModalProps, "open">) {
@@ -63,6 +66,7 @@ function Confirmation({
         </>
       }
     >
+      {children && <div className="flex flex-col gap-2">{children}</div>}
       <form
         id={formId}
         onSubmit={(event) => {

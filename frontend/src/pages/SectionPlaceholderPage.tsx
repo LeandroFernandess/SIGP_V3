@@ -1,15 +1,21 @@
-import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import type { SectionKey } from "../app/sections";
 import { EmptyState } from "../components/EmptyState";
-import type { Section } from "../app/sections";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 /** Seção ainda sem tela própria: o estado vazio dela. */
-export function SectionPlaceholderPage({ section }: { section: Section }) {
-  useDocumentTitle(section.label);
+export function SectionPlaceholderPage({
+  sectionKey,
+  label,
+}: {
+  sectionKey: SectionKey;
+  label: string;
+}) {
+  useDocumentTitle(label);
   return (
     <EmptyState
-      illustration={section.key}
+      illustration={sectionKey}
       headingLevel={1}
-      title={section.label}
+      title={label}
       description="Esta seção chega em uma próxima etapa."
     />
   );

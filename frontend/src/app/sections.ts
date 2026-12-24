@@ -1,35 +1,54 @@
 /*
- * Endereços das seções (PRD §9.5) e os itens fixos da navegação. O catálogo e as
- * seções ativas de cada pessoa passam a vir da API na Sprint 4.
+ * Endereços das seções (PRD §9.5) e os itens fixos da navegação. Rótulo, ícone,
+ * ordem e quais estão ativas vêm do catálogo da API (`features/sections`). As
+ * rotas existem mesmo com a seção desativada: quem decide é o `SectionRoute`.
  */
 import type { NavItem } from "../components/navigation";
-import { SECTION_ICONS, type SectionKey } from "./sectionIcons";
 
-/** Uma seção como as rotas precisam dela. A chave também nomeia a ilustração. */
-export interface Section {
+/** Chave de uma seção do catálogo (`sections/registry.py`). Também nomeia a ilustração. */
+export type SectionKey =
+  | "shopping"
+  | "todos"
+  | "income"
+  | "health"
+  | "documents"
+  | "bookmarks"
+  | "studies"
+  | "ai"
+  | "vault"
+  | "wishlist"
+  | "reminders";
+
+/** Uma rota de seção. O `path` é o mesmo do catálogo (um teste do backend confere). */
+export interface SectionPath {
   key: SectionKey;
   path: string;
-  label: string;
 }
 
-export const SECTIONS: readonly Section[] = [
-  { key: "todos", path: "/tarefas", label: "Tarefas" },
-  { key: "shopping", path: "/compras", label: "Compras" },
-  { key: "income", path: "/renda", label: "Renda" },
-  { key: "health", path: "/exames", label: "Exames" },
-  { key: "documents", path: "/documentos", label: "Documentos" },
-  { key: "bookmarks", path: "/links", label: "Links úteis" },
-  { key: "vault", path: "/senhas", label: "Senhas" },
-  { key: "wishlist", path: "/desejos", label: "Desejos" },
-  { key: "reminders", path: "/lembretes", label: "Lembretes" },
-  { key: "studies", path: "/estudos", label: "Estudos" },
-  { key: "ai", path: "/ia", label: "IA" },
+// prettier-ignore
+export const SECTION_PATHS: readonly SectionPath[] = [
+  { key: "shopping", path: "/compras" },
+  { key: "todos", path: "/tarefas" },
+  { key: "income", path: "/renda" },
+  { key: "health", path: "/exames" },
+  { key: "documents", path: "/documentos" },
+  { key: "bookmarks", path: "/links" },
+  { key: "studies", path: "/estudos" },
+  { key: "ai", path: "/ia" },
+  { key: "vault", path: "/senhas" },
+  { key: "wishlist", path: "/desejos" },
+  { key: "reminders", path: "/lembretes" },
 ];
 
-export const HOME_ITEM: NavItem = { to: "/", label: "Início", icon: SECTION_ICONS.home };
+export const ONBOARDING_PATH = "/boas-vindas/secoes";
+export const SECTION_SETTINGS_PATH = "/configuracoes/secoes";
+/** Parâmetro que leva a chave da seção desativada até Configurações → Seções. */
+export const DISABLED_PARAM = "desativada";
+
+export const HOME_ITEM: NavItem = { to: "/", label: "Início", icon: "home" };
 
 export const SETTINGS_ITEM: NavItem = {
   to: "/configuracoes",
   label: "Configurações",
-  icon: SECTION_ICONS.settings,
+  icon: "settings",
 };

@@ -14,7 +14,7 @@ export const USER = {
   code: "SIGP07",
   full_name: "Ana Beatriz",
   email: "ana@example.com",
-  onboarding_completed: false,
+  onboarding_completed: true,
 };
 
 export const anonymous = {
@@ -26,6 +26,44 @@ export const anonymous = {
   build_version: "teste",
 };
 export const signedIn = { ...anonymous, user: USER, has_password: true };
+/** Conta que ainda não passou pela escolha de seções. */
+export const pending = { ...signedIn, user: { ...USER, onboarding_completed: false } };
+
+/** O catálogo do backend (`sections/registry.py`), na mesma ordem. */
+export const CATALOG = (
+  [
+    ["shopping", "Compras", "cart", "/compras"],
+    ["todos", "Lista de tarefas", "list-checks", "/tarefas"],
+    ["income", "Renda mensal", "wallet", "/renda"],
+    ["health", "Exames médicos e controles", "stethoscope", "/exames"],
+    ["documents", "Documentos", "folder", "/documentos"],
+    ["bookmarks", "Links úteis", "link", "/links"],
+    ["studies", "Estudos", "book-open", "/estudos"],
+    ["ai", "IA", "sparkles", "/ia"],
+    ["vault", "Senhas", "lock", "/senhas"],
+    ["wishlist", "Lista de desejos", "heart", "/desejos"],
+    ["reminders", "Lembretes", "bell", "/lembretes"],
+  ] as const
+).map(([key, label, icon, path]) => ({
+  key,
+  label,
+  description: `Sobre ${label}.`,
+  icon,
+  path,
+  available: true,
+}));
+
+export const ALL_KEYS = CATALOG.map((section) => section.key);
+
+/** Resposta de `/api/v1/sections/` com as seções `enabled` ativas. */
+export function sectionList(enabled: readonly string[] = [], onboardingCompleted = true) {
+  return {
+    onboarding_completed: onboardingCompleted,
+    sections: CATALOG.map((section) => ({ ...section, enabled: enabled.includes(section.key) })),
+  };
+}
+
+export const profile = { code: USER.code, full_name: USER.full_name, email: USER.email };
 
 export interface Call {
   method: string;
@@ -59,7 +97,12 @@ const SESSION = "GET /api/v1/auth/session/";
  */
 export function fakeApi(routes: Record<string, Handler> = {}) {
   const calls: Call[] = [];
-  const handlers: Record<string, Handler> = { [SESSION]: json(200, anonymous), ...routes };
+  const handlers: Record<string, Handler> = {
+    [SESSION]: json(200, anonymous),
+    "GET /api/v1/sections/": json(200, sectionList()),
+    "GET /api/v1/me/": json(200, profile),
+    ...routes,
+  };
   vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     const call: Call = {

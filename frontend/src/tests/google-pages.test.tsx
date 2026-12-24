@@ -10,10 +10,11 @@ import {
   heading,
   json,
   noContent,
+  pending,
   refusal,
   renderAt,
+  sectionList,
   signedIn,
-  USER,
 } from "./fakeApi";
 
 const SESSION = "GET /api/v1/auth/session/";
@@ -22,8 +23,7 @@ const SEEN = "POST /api/v1/auth/code/seen/";
 const LOGOUT = "POST /api/v1/auth/logout/";
 
 /** Conta recém-criada pelo Google, antes do aceite. */
-const newAccount = { ...signedIn, has_password: false, consent_required: true, show_code: true };
-const onboarded = { ...signedIn, user: { ...USER, onboarding_completed: true } };
+const newAccount = { ...pending, has_password: false, consent_required: true, show_code: true };
 
 const EMAIL_IN_USE =
   "Já existe uma conta com este e-mail. Entre com seu usuário e senha e vincule o Google em Configurações → Segurança.";
@@ -118,8 +118,8 @@ describe("/retorno-google", () => {
     ["conta nova", newAccount, "/aceite"],
     ["aceite pendente", { ...signedIn, consent_required: true }, "/aceite"],
     ["conta nova já aceita", { ...newAccount, consent_required: false }, "/seu-codigo"],
-    ["sem onboarding", signedIn, "/boas-vindas/secoes"],
-    ["com onboarding", onboarded, "/"],
+    ["sem onboarding", pending, "/boas-vindas/secoes"],
+    ["com onboarding", signedIn, "/"],
   ])("com sessão (%s) vai para %s", async (_name, session, destination) => {
     fakeApi({ [SESSION]: json(200, session) });
     renderAt("/retorno-google");
@@ -130,7 +130,10 @@ describe("/retorno-google", () => {
   });
 
   it("volta à rota pedida quando o onboarding já foi feito", async () => {
-    fakeApi({ [SESSION]: json(200, onboarded) });
+    fakeApi({
+      [SESSION]: json(200, signedIn),
+      "GET /api/v1/sections/": json(200, sectionList(["todos"])),
+    });
     renderAt("/retorno-google?next=%2Ftarefas");
 
     await waitFor(() => {
@@ -223,7 +226,7 @@ describe("/aceite", () => {
   });
 
   it("sem aceite pendente, segue adiante", async () => {
-    fakeApi({ [SESSION]: json(200, signedIn) });
+    fakeApi({ [SESSION]: json(200, pending) });
     renderAt("/aceite");
 
     await waitFor(() => {
@@ -276,7 +279,7 @@ describe("/seu-codigo", () => {
   });
 
   it.each([
-    ["sem conta recém-criada", signedIn, "/boas-vindas/secoes"],
+    ["sem conta recém-criada", pending, "/boas-vindas/secoes"],
     ["com aceite pendente", newAccount, "/aceite"],
   ])("%s, não mostra o código", async (_name, session, destination) => {
     fakeApi({ [SESSION]: json(200, session) });

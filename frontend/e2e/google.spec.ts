@@ -6,7 +6,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectAccessible } from "./axe";
-import { checkScreen, createAccount, fillLogin, PASSWORD, signOut, uniqueEmail } from "./support";
+import {
+  checkScreen,
+  createAccount,
+  expectMenu,
+  fillLogin,
+  PASSWORD,
+  signOut,
+  uniqueEmail,
+} from "./support";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -37,7 +45,7 @@ async function confirmCurrentPassword(page: Page) {
   await expect(dialog).toHaveCount(0);
 }
 
-/** Primeiro acesso pelo Google: aceite e código. Termina na escolha de seções. */
+/** Primeiro acesso pelo Google: aceite, código e onboarding sem seções. Termina no Início. */
 async function createGoogleAccount(page: Page): Promise<string> {
   await page.goto("/entrar");
   await continueWithGoogle(page);
@@ -48,6 +56,8 @@ async function createGoogleAccount(page: Page): Promise<string> {
   const code = await page.getByTestId("codigo").innerText();
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page).toHaveURL(/\/boas-vindas\/secoes$/);
+  await page.getByRole("button", { name: "Concluir" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Olá, / })).toBeVisible();
   return code;
 }
 
@@ -76,17 +86,18 @@ test("J3: primeiro acesso pelo Google com aceite e código; o segundo entra dire
   expect(code).toMatch(/^SIGP\d{2,}$/);
   await page.getByRole("button", { name: "Continuar" }).click();
   await checkScreen(page, "Escolha suas seções");
-  await page.getByRole("link", { name: "Ir para o Início" }).click();
+  await page.getByRole("button", { name: /^Lista de tarefas / }).click();
+  await page.getByRole("button", { name: "Concluir" }).click();
   await checkScreen(page, /^Olá, Pessoa do Google/);
+  await expectMenu(page, ["Início", "Lista de tarefas", "Configurações"]);
   await signOut(page);
   await expect(page).toHaveURL(/\/entrar$/);
 
   await continueWithGoogle(page);
 
-  // Sem aceite nem código; o onboarding ainda não foi feito.
-  await expect(page).toHaveURL(/\/boas-vindas\/secoes$/);
-  await page.goto("/");
+  // Sem aceite, código nem onboarding: direto ao Início da mesma conta.
   await expect(page.getByText(`Código ${code}`)).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("J3b: conta Google define a senha depois de confirmar no Google", async ({
@@ -161,8 +172,6 @@ test("J3c: conta local vincula o Google e depois entra por ele na mesma conta", 
 
   await continueWithGoogle(page);
 
-  await expect(page).toHaveURL(/\/boas-vindas\/secoes$/);
-  await page.goto("/");
   await expect(page.getByText(`Código ${code}`)).toBeVisible();
 
   // Com senha definida, dá para desvincular — também depois de confirmar a senha.

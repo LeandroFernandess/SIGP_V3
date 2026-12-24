@@ -11,6 +11,7 @@ import {
   noContent,
   refusal,
   renderAt,
+  pending,
   signedIn,
 } from "./fakeApi";
 
@@ -122,7 +123,7 @@ describe("/cadastro", () => {
   }
 
   it("cria a conta, mostra o código e leva ao onboarding (J1)", async () => {
-    const api = fakeApi({ [SIGNUP]: json(201, signedIn) });
+    const api = fakeApi({ [SIGNUP]: json(201, pending) });
     renderAt("/cadastro");
 
     await fill();

@@ -47,6 +47,9 @@ test("o build não viola a CSP, nem no cadastro", async ({ page }) => {
   await page.getByRole("button", { name: "Criar conta" }).click();
   await page.getByRole("link", { name: "Continuar" }).click();
   await expect(page.getByRole("heading", { name: "Escolha suas seções" })).toBeVisible();
+  await page.getByRole("button", { name: /^Compras / }).click();
+  await page.getByRole("button", { name: "Concluir" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Olá, / })).toBeVisible();
   await page.goto(`${django}/nao-existe`);
   await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
 

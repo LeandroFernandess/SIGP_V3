@@ -37,7 +37,7 @@ test("J1: cadastro, tela do código e onboarding", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/boas-vindas\/secoes$/);
   await checkScreen(page, "Escolha suas seções");
-  await page.getByRole("link", { name: "Ir para o Início" }).click();
+  await page.getByRole("button", { name: "Concluir" }).click();
   await checkScreen(page, /^Olá, Pessoa de Teste/);
   await expect(page.getByText(`Código ${code}`)).toBeVisible();
 });
@@ -45,7 +45,7 @@ test("J1: cadastro, tela do código e onboarding", async ({ page }) => {
 test("login com o código em minúsculas volta à rota pedida (CA-01.4, CA-01.11)", async ({
   page,
 }) => {
-  const { code } = await createAccount(page);
+  const { code } = await createAccount(page, { sections: ["todos"] });
   await page.context().clearCookies();
 
   await page.goto("/tarefas");
@@ -58,7 +58,7 @@ test("login com o código em minúsculas volta à rota pedida (CA-01.4, CA-01.11
   await fillLogin(page, code.toLowerCase());
 
   await expect(page).toHaveURL(/\/tarefas$/);
-  await checkScreen(page, "Tarefas");
+  await checkScreen(page, "Lista de tarefas");
 });
 
 test("J9: recuperar a senha pelo e-mail e entrar com a nova", async ({ page }) => {
@@ -115,12 +115,12 @@ test("logout exige CSRF; com ele encerra a sessão em todas as guias (CA-01.10)"
 
 test("duas abas e várias telas sem pedir login de novo (CA-01.17)", async ({ page, context }) => {
   // As guias internas são da Sprint 4B: aqui são telas e abas do navegador.
-  await createAccount(page);
+  await createAccount(page, { sections: ["todos", "vault"] });
   const otherTab = await context.newPage();
 
   for (const [tab, path, heading] of [
     [page, "/", /^Olá, /],
-    [otherTab, "/tarefas", "Tarefas"],
+    [otherTab, "/tarefas", "Lista de tarefas"],
     [page, "/configuracoes", "Configurações"],
     [otherTab, "/senhas", "Senhas"],
   ] as const) {

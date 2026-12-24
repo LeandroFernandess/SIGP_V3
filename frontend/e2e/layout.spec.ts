@@ -1,26 +1,29 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectAccessible, expectNoOverflow } from "./axe";
-import { createAccount } from "./support";
+import { createAccount, expectMenu, goTo, isDesktop, sidebar } from "./support";
 
 // Layout interno com uma conta de verdade (PRD §12.5).
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
 const menuButton = (page: Page) => page.getByRole("button", { name: "Abrir menu" });
-const sidebar = (page: Page) => page.locator("#menu-lateral");
 
 async function openLayout(page: Page, path = "/") {
-  await createAccount(page);
+  await createAccount(page, { sections: ["health", "todos"] });
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-/** Vai a um destino pela sidebar, abrindo a gaveta quando ela existe. */
-async function goTo(page: Page, name: string) {
-  if (!isDesktop(page)) await menuButton(page).click();
-  await sidebar(page).getByRole("link", { name, exact: true }).click();
-}
+test("a sidebar mostra só as seções ativas, na ordem do catálogo (RF03.6)", async ({ page }) => {
+  await openLayout(page);
+
+  await expectMenu(page, [
+    "Início",
+    "Lista de tarefas",
+    "Exames médicos e controles",
+    "Configurações",
+  ]);
+});
 
 test("sidebar fixa no desktop e gaveta nas telas menores (CA-04.5)", async ({ page }) => {
   await openLayout(page);
@@ -73,7 +76,14 @@ for (const theme of ["light", "dark"] as const) {
     await check();
     await goTo(page, "Configurações");
     await check();
-    for (const path of ["/tarefas", "/exames"]) {
+    for (const path of [
+      "/tarefas",
+      "/exames",
+      "/configuracoes/perfil",
+      "/configuracoes/secoes",
+      // Seção desativada: a tela de Seções com a mensagem.
+      "/compras",
+    ]) {
       await page.goto(path);
       await check();
     }

@@ -9,13 +9,16 @@ import { api } from "../lib/api";
 import { ApiError } from "../lib/api/client";
 import {
   address,
+  ALL_KEYS,
   anonymous,
   fakeApi,
   heading,
   json,
   noContent,
+  pending,
   refusal,
   renderAt,
+  sectionList,
   signedIn,
 } from "./fakeApi";
 
@@ -25,7 +28,6 @@ const LOGOUT = "POST /api/v1/auth/logout/";
 
 /** Todas as rotas privadas do PRD §9.5 que a SPA já tem. */
 const PRIVATE_ROUTES = [
-  "/boas-vindas/secoes",
   "/tarefas",
   "/compras",
   "/renda",
@@ -41,6 +43,8 @@ const PRIVATE_ROUTES = [
   "/ia/7",
   "/ia/melhorias",
   "/configuracoes",
+  "/configuracoes/perfil",
+  "/configuracoes/secoes",
   "/configuracoes/seguranca",
   "/tarefas?pagina=2",
 ];
@@ -68,7 +72,10 @@ describe("app (fumaça)", () => {
 
 describe("guarda de sessão (CA-01.11)", () => {
   it.each(PRIVATE_ROUTES)("%s: sem sessão vai ao login e volta depois de entrar", async (route) => {
-    fakeApi({ [LOGIN]: json(200, signedIn) });
+    fakeApi({
+      [LOGIN]: json(200, signedIn),
+      "GET /api/v1/sections/": json(200, sectionList(ALL_KEYS)),
+    });
     renderAt(route);
 
     expect(await heading("Entrar")).toBeDefined();
@@ -79,6 +86,18 @@ describe("guarda de sessão (CA-01.11)", () => {
     await waitFor(() => {
       expect(address()).toBe(route);
     });
+    expect(screen.getByRole("button", { name: "Sair" })).toBeDefined();
+  });
+
+  it("/boas-vindas/secoes: sem sessão vai ao login e volta à escolha pendente", async () => {
+    fakeApi({ [LOGIN]: json(200, pending) });
+    renderAt("/boas-vindas/secoes");
+
+    await heading("Entrar");
+    expect(address()).toBe("/entrar?next=%2Fboas-vindas%2Fsecoes");
+    await fillLogin();
+
+    expect(await heading("Escolha suas seções")).toBeDefined();
     expect(screen.getByRole("button", { name: "Sair" })).toBeDefined();
   });
 
@@ -136,7 +155,7 @@ describe("com sessão", () => {
     renderAt("/");
 
     expect(await heading("Olá, Ana Beatriz!")).toBeDefined();
-    expect(screen.getByRole("heading", { name: "Nenhuma seção ativa" })).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Nenhuma seção ativa" })).toBeDefined();
     const nav = screen.getByRole("navigation", { name: "Principal", hidden: true });
     expect(within(nav).getAllByRole("link", { hidden: true })).toHaveLength(2);
     expect(screen.getAllByText("SIGP07", { exact: false }).length).toBeGreaterThan(0);
@@ -221,9 +240,12 @@ describe("rotas públicas e desconhecidas", () => {
 
 describe("sessão encerrada", () => {
   it("401 da API leva ao login e guarda a rota atual em next", async () => {
-    const fake = fakeApi({ [SESSION]: json(200, signedIn) });
+    const fake = fakeApi({
+      [SESSION]: json(200, signedIn),
+      "GET /api/v1/sections/": json(200, sectionList(["todos"])),
+    });
     renderAt("/tarefas?pagina=2");
-    await heading("Tarefas");
+    await heading("Lista de tarefas");
     fake.on("GET /api/v1/qualquer/", refusal(401, "not_authenticated", "x"));
     fake.on(SESSION, json(200, { ...signedIn, user: null }));
 

@@ -4,7 +4,13 @@ import { useCurrentUser } from "../features/auth/useCurrentUser";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { setTheme, useTheme } from "../lib/theme";
 
-/** Configurações. Por ora o tema e a Segurança; as outras subpáginas do RF05 vêm depois. */
+const PAGES = [
+  { to: "/configuracoes/perfil", title: "Perfil", summary: "Nome e e-mail." },
+  { to: "/configuracoes/secoes", title: "Seções", summary: "O que aparece no seu SIGP." },
+  { to: "/configuracoes/seguranca", title: "Segurança", summary: "Senha e conta Google." },
+] as const;
+
+/** Configurações. A foto e a Privacidade (RF05) chegam em sprints próprias. */
 export function SettingsPage() {
   const user = useCurrentUser();
   useDocumentTitle("Configurações");
@@ -14,18 +20,22 @@ export function SettingsPage() {
     <>
       <h1 className="text-2xl font-semibold">Configurações</h1>
       <p className="mb-4 text-muted">Código {user.code}</p>
-      <Card title="Segurança" to="/configuracoes/seguranca" className="mb-4 max-w-md">
-        <p className="text-fg-soft">Senha e conta Google.</p>
-      </Card>
-      <Card title="Aparência" className="max-w-md">
-        <Switch
-          label="Tema escuro"
-          checked={theme === "dark"}
-          onChange={(dark) => {
-            setTheme(dark ? "dark" : "light");
-          }}
-        />
-      </Card>
+      <div className="flex max-w-md flex-col gap-4">
+        {PAGES.map((page) => (
+          <Card key={page.to} title={page.title} to={page.to}>
+            <p className="text-fg-soft">{page.summary}</p>
+          </Card>
+        ))}
+        <Card title="Aparência">
+          <Switch
+            label="Tema escuro"
+            checked={theme === "dark"}
+            onChange={(dark) => {
+              setTheme(dark ? "dark" : "light");
+            }}
+          />
+        </Card>
+      </div>
     </>
   );
 }

@@ -22,13 +22,33 @@ export interface Account {
   email: string;
 }
 
-/** Cria uma conta pela API; o contexto do navegador fica logado nela. */
-export async function createAccount(page: Page): Promise<Account> {
-  await page.request.get("/api/v1/auth/session/");
+/** Cabeçalho de CSRF para escrever pela API com os cookies do navegador. */
+async function csrfHeaders(page: Page): Promise<Record<string, string>> {
   const cookies = await page.context().cookies();
+  return { "X-CSRFToken": cookies.find((item) => item.name === "csrftoken")?.value ?? "" };
+}
+
+/** Conclui o onboarding (ou troca a escolha) pela API, com as seções informadas. */
+export async function completeOnboarding(page: Page, sections: string[] = []): Promise<void> {
+  const response = await page.request.put("/api/v1/sections/", {
+    headers: await csrfHeaders(page),
+    data: { enabled: sections },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
+/**
+ * Cria uma conta pela API; o contexto do navegador fica logado nela. Por padrão o
+ * onboarding já sai concluído com `sections`; `onboard: false` o deixa pendente.
+ */
+export async function createAccount(
+  page: Page,
+  { onboard = true, sections = [] }: { onboard?: boolean; sections?: string[] } = {},
+): Promise<Account> {
+  await page.request.get("/api/v1/auth/session/");
   const email = uniqueEmail();
   const response = await page.request.post("/api/v1/auth/signup/", {
-    headers: { "X-CSRFToken": cookies.find((item) => item.name === "csrftoken")?.value ?? "" },
+    headers: await csrfHeaders(page),
     data: {
       full_name: "Pessoa de Teste",
       email,
@@ -39,7 +59,29 @@ export async function createAccount(page: Page): Promise<Account> {
   });
   expect(response.status(), await response.text()).toBe(201);
   const body = (await response.json()) as { user: { code: string } };
+  if (onboard) await completeOnboarding(page, sections);
   return { code: body.user.code, email };
+}
+
+export const isDesktop = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024;
+
+export const sidebar = (page: Page) => page.locator("#menu-lateral");
+
+const openMenu = (page: Page) => page.getByRole("button", { name: "Abrir menu" }).click();
+
+/** Vai a um destino pela sidebar, abrindo a gaveta quando ela existe. */
+export async function goTo(page: Page, name: string): Promise<void> {
+  if (!isDesktop(page)) await openMenu(page);
+  await sidebar(page).getByRole("link", { name, exact: true }).click();
+}
+
+/** Os destinos da sidebar, na ordem; fecha a gaveta se a abriu. */
+export async function expectMenu(page: Page, names: string[]): Promise<void> {
+  if (!isDesktop(page)) await openMenu(page);
+  await expect(
+    sidebar(page).getByRole("navigation", { name: "Principal" }).getByRole("link"),
+  ).toHaveText(names);
+  if (!isDesktop(page)) await page.keyboard.press("Escape");
 }
 
 /** Título da tela, sem violações graves e sem rolagem horizontal. */
