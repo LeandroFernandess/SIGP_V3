@@ -1,16 +1,18 @@
 """Regras da escolha de seções e da exclusão de dados (RF03, D-09)."""
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from accounts.models import User
+from base.api import SectionEnabled
 from sections import registry
 from sections.models import SectionPreference
 from sections.purge import Impact, PurgeResult, get_section_data
@@ -26,6 +28,13 @@ class ConfirmDeleteRequired(APIException):
     status_code = 400
     default_code = "confirm_delete_required"
     default_detail = "Confirme a exclusão dos dados para desativar a seção."
+
+
+class SectionInactive(PermissionDenied):
+    """Gravação recusada: a seção não está ativa (a mesma resposta do ``SectionEnabled``)."""
+
+    default_code = "section_inactive"
+    default_detail = SectionEnabled.message
 
 
 @dataclass(frozen=True)
@@ -67,6 +76,35 @@ def enabled_keys(user: User) -> list[str]:
 def is_section_enabled(user: User, key: str) -> bool:
     """Se o usuário ativou a seção e ela continua disponível."""
     return key in enabled_keys(user)
+
+
+@contextmanager
+def section_write(user: User, key: str) -> Iterator[None]:
+    """Transação de escrita nos dados da seção ``key`` de ``user``.
+
+    Toda gravação de uma app de seção (criar, editar, excluir e ações) roda
+    dentro deste bloco. Ele trava a linha de ``SectionPreference`` até o fim da
+    transação: a desativação, que atualiza essa linha antes de apagar os dados,
+    espera a gravação em andamento, e a gravação que chega durante ela espera e
+    encontra a seção desativada. Assim nenhum registro sobra numa seção
+    desativada (D-09).
+
+    Raises:
+        SectionInactive: seção desativada, indisponível ou nunca ativada.
+
+    """
+    with transaction.atomic():
+        # Sem ``is_enabled`` no filtro: depois de esperar a trava, o PostgreSQL
+        # devolve a versão nova da linha, e é ela que decide.
+        preference = (
+            SectionPreference.objects.for_user(user)
+            .select_for_update()
+            .filter(section_key=key)
+            .first()
+        )
+        if preference is None or not preference.is_enabled or not registry.is_available(key):
+            raise SectionInactive
+        yield
 
 
 def catalog_for(user: User) -> list[CatalogEntry]:
@@ -151,6 +189,13 @@ def set_enabled_sections(
         locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
         current = enabled_keys(locked)
         removed = [key for key in current if key not in wanted]
+        # Antes de contar e apagar: o UPDATE trava as linhas que o ``section_write``
+        # também trava. A gravação em andamento é esperada (e entra na contagem); a
+        # que chegar depois espera o fim daqui e encontra a seção desativada. Se a
+        # confirmação faltar, a transação volta atrás e a seção continua ativa.
+        SectionPreference.objects.for_user(locked).filter(section_key__in=removed).update(
+            is_enabled=False, updated_at=timezone.now()
+        )
         blocked = [
             impact
             for impact in (impact_of(locked, key) for key in removed if key not in confirmed)
@@ -165,9 +210,6 @@ def set_enabled_sections(
         for key in removed:
             if key in confirmed:
                 purge_section(locked, key)
-        SectionPreference.objects.for_user(locked).filter(section_key__in=removed).update(
-            is_enabled=False, updated_at=timezone.now()
-        )
         for key in wanted.difference(current):
             SectionPreference.objects.update_or_create(
                 owner=locked, section_key=key, defaults={"is_enabled": True}
