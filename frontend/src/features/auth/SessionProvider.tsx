@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
 import { api, ApiError } from "../../lib/api";
+import { clearTabs } from "../../tabs/storage";
 import { SESSION_KEY, type SessionData } from "./session";
 import { SessionContext, type Session } from "./sessionContext";
 
@@ -83,6 +84,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // 401: a sessão já tinha acabado.
           if (!(error instanceof ApiError && error.status === 401)) throw error;
         }
+        // Quem sai não deixa as guias para a próxima conta neste navegador.
+        clearTabs();
         end(true);
       },
       expire: () => {

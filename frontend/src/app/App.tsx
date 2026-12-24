@@ -1,14 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { BrowserRouter } from "react-router";
 
 import { ToastProvider } from "../components/Toast";
 import { SessionProvider } from "../features/auth/SessionProvider";
-import { AppRoutes } from "./AppRoutes";
+import { AppRoot } from "./AppRoot";
 import { createQueryClient } from "./queryClient";
-import { UnauthorizedRedirect } from "./UnauthorizedRedirect";
 
-/** Raiz do app: provedores e roteador. */
+/** Raiz do app: provedores, guias e rotas. */
 export function App() {
   const [queryClient] = useState(createQueryClient);
 
@@ -16,10 +14,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <ToastProvider>
-          <BrowserRouter>
-            <UnauthorizedRedirect />
-            <AppRoutes />
-          </BrowserRouter>
+          <AppRoot />
         </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>

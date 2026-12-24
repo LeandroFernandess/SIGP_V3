@@ -9,6 +9,7 @@ import { fieldError, formError, textValue, useFocusOnError } from "../features/a
 import { useSession } from "../features/auth/sessionContext";
 import { useProfile, useSaveProfile, type Profile } from "../features/settings/profile";
 import { Icon } from "../icons/Icon";
+import { useDirtyForm } from "../tabs/useDirtyForm";
 import { FormError } from "./auth/AuthLayout";
 import { SettingsHeader } from "./SettingsHeader";
 
@@ -20,6 +21,14 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const form = useFocusOnError(save.error);
   const [fullName, setFullName] = useState(profile.full_name);
   const [email, setEmail] = useState(profile.email);
+  const [loaded, setLoaded] = useState(profile);
+  // O perfil salvo noutra guia chega aqui: o campo não mexido o adota (RF18.5).
+  if (loaded !== profile) {
+    setLoaded(profile);
+    if (fullName === loaded.full_name) setFullName(profile.full_name);
+    if (email === loaded.email) setEmail(profile.email);
+  }
+  useDirtyForm(fullName !== profile.full_name || email !== profile.email);
   const passwordError = fieldError(save.error, "current_password");
   // Trocar o e-mail de uma conta com senha pede a senha atual (RF05.1). Se a API
   // a pedir de todo jeito (senha definida em outra aba), o campo aparece.

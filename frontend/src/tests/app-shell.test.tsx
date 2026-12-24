@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell, DESKTOP_QUERY } from "../app/AppShell";
@@ -15,48 +15,71 @@ function viewport(desktop: boolean) {
   }));
 }
 
-function History() {
-  const navigate = useNavigate();
+/** A casca com um histórico mínimo, como o que as guias lhe entregam. */
+function Demo() {
+  const [history, setHistory] = useState({ entries: ["/"], index: 0 });
+  const path = history.entries[history.index] ?? "/";
+  const push = (to: unknown) => {
+    const next = typeof to === "string" ? to : ((to as { pathname?: string }).pathname ?? "/");
+    setHistory(({ entries, index }) => ({
+      entries: [...entries.slice(0, index + 1), next],
+      index: index + 1,
+    }));
+  };
+  const go = (delta: number) => {
+    setHistory(({ entries, index }) => ({ entries, index: index + delta }));
+  };
+
   return (
-    <p>
-      guias
-      <button type="button" onClick={() => void navigate(-1)}>
-        voltar
-      </button>
-      <button type="button" onClick={() => void navigate(1)}>
-        avançar
-      </button>
-    </p>
+    <AppShell
+      items={[
+        { to: "/", label: "Início", icon: "home" },
+        { to: "/tarefas", label: "Tarefas", icon: "list-checks" },
+      ]}
+      footerItems={[]}
+      user={{ name: "Ana", code: "SIGP07" }}
+      onSignOut={vi.fn()}
+      location={path}
+      locationKey={`${history.index}:${path}`}
+      navigator={{
+        createHref: (to) => (typeof to === "string" ? to : (to.pathname ?? "/")),
+        push,
+        replace: push,
+        go,
+      }}
+      tabBar={
+        <p>
+          guias
+          <button
+            type="button"
+            onClick={() => {
+              go(-1);
+            }}
+          >
+            voltar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              go(1);
+            }}
+          >
+            avançar
+          </button>
+        </p>
+      }
+    >
+      <h1>{path === "/" ? "Início" : "Tarefas"}</h1>
+    </AppShell>
   );
 }
 
-function renderShell() {
-  return render(
+const renderShell = () =>
+  render(
     <ToastProvider>
-      <MemoryRouter>
-        <Routes>
-          <Route
-            element={
-              <AppShell
-                items={[
-                  { to: "/", label: "Início", icon: "home" },
-                  { to: "/tarefas", label: "Tarefas", icon: "list-checks" },
-                ]}
-                footerItems={[]}
-                user={{ name: "Ana", code: "SIGP07" }}
-                onSignOut={vi.fn()}
-                tabBar={<History />}
-              />
-            }
-          >
-            <Route path="/" element={<h1>Início</h1>} />
-            <Route path="/tarefas" element={<h1>Tarefas</h1>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <Demo />
     </ToastProvider>,
   );
-}
 
 const menuButton = () => screen.getByRole("button", { name: "Abrir menu" });
 
@@ -109,6 +132,18 @@ describe("AppShell abaixo de 1024 px", () => {
     await userEvent.click(menuButton());
     await userEvent.click(screen.getByTestId("drawer-backdrop"));
     expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("Pular para o conteúdo", () => {
+  it("leva o foco ao conteúdo sem mexer no endereço, que é o da guia", async () => {
+    renderShell();
+    window.history.replaceState(null, "", "/tarefas");
+
+    await userEvent.click(screen.getByRole("link", { name: "Pular para o conteúdo" }));
+
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+    expect(window.location.hash).toBe("");
   });
 });
 

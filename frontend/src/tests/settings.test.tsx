@@ -46,7 +46,7 @@ describe("/configuracoes", () => {
 
     await heading("Configurações");
 
-    expect(screen.getByText("Código SIGP07")).toBeDefined();
+    expect(within(screen.getByRole("tabpanel")).getByText("Código SIGP07")).toBeDefined();
     for (const [name, path] of [
       [/^Perfil/, "/configuracoes/perfil"],
       [/^Seções/, "/configuracoes/secoes"],
@@ -62,7 +62,7 @@ describe("/configuracoes", () => {
     async (path) => {
       fakeApi({ [SESSION]: json(200, signedIn) });
       renderAt(path);
-      await screen.findByText("Código SIGP07");
+      await within(await screen.findByRole("tabpanel")).findByText("Código SIGP07");
       await waitFor(() => {
         expect(screen.queryByText("Carregando")).toBeNull();
       });
@@ -94,7 +94,7 @@ describe("Perfil (CA-05.2)", () => {
 
     expect((await name()).value).toBe("Ana Beatriz");
     expect(email().value).toBe("ana@example.com");
-    expect(screen.getByText("Código SIGP07")).toBeDefined();
+    expect(within(screen.getByRole("tabpanel")).getByText("Código SIGP07")).toBeDefined();
     expect(screen.queryByDisplayValue("SIGP07")).toBeNull();
     expect(password()).toBeNull();
   });

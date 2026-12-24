@@ -375,5 +375,7 @@ describe("restauração pelo sessionStorage (RF18.8)", () => {
       saveTabs(createTabs(), "SIGP07");
       clearTabs();
     }).not.toThrow();
+    // A limpeza entre testes usa o armazenamento de verdade.
+    vi.unstubAllGlobals();
   });
 });

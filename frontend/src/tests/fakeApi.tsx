@@ -1,12 +1,10 @@
 /* API falsa e o app montado numa rota, para os testes de tela. */
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
 import { vi } from "vitest";
 
-import { AppRoutes } from "../app/AppRoutes";
+import { AppRoot } from "../app/AppRoot";
 import { createQueryClient } from "../app/queryClient";
-import { UnauthorizedRedirect } from "../app/UnauthorizedRedirect";
 import { ToastProvider } from "../components/Toast";
 import { SessionProvider } from "../features/auth/SessionProvider";
 
@@ -128,25 +126,19 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
   };
 }
 
-function Address() {
-  const { pathname, search } = useLocation();
-  return <output data-testid="address">{`${pathname}${search}`}</output>;
-}
+/** O endereço na barra do navegador. */
+export const address = () => `${window.location.pathname}${window.location.search}`;
 
-export const address = () => screen.getByTestId("address").textContent;
-
+/** O app como no navegador, aberto em `path`. */
 export function renderAt(path: string) {
+  window.history.replaceState(null, "", path);
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ queries: { retry: false } });
   const view = render(
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]}>
-            <UnauthorizedRedirect />
-            <AppRoutes />
-            <Address />
-          </MemoryRouter>
+          <AppRoot />
         </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>,

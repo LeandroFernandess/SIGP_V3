@@ -2,11 +2,14 @@
  * Escolha de seções, guarda do onboarding, sidebar dinâmica, seção desativada e
  * Início (RF03, RF06): CA-03.1, CA-03.2, CA-03.3, CA-03.4 e CA-06.2.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SessionContext, type SessionApi } from "../features/auth/sessionContext";
 import { sectionIcon } from "../features/sections/catalog";
+import { RequireOnboarding } from "../features/sections/RequireOnboarding";
 import {
   address,
   ALL_KEYS,
@@ -351,5 +354,41 @@ describe("Início (RF06)", () => {
     await userEvent.click(retry);
 
     expect(await screen.findByRole("heading", { name: "Nenhuma seção ativa" })).toBeDefined();
+  });
+});
+
+describe("RequireOnboarding", () => {
+  it("com a escolha feita, deixa a rota passar", () => {
+    const session: SessionApi = {
+      session: {
+        status: "authenticated",
+        user: { name: "Ana", code: "SIGP07" },
+        account: {
+          consentRequired: false,
+          hasPassword: true,
+          reauthRecent: false,
+          showCode: false,
+          onboardingCompleted: true,
+        },
+      },
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      expire: vi.fn(),
+      refresh: vi.fn(),
+    };
+
+    render(
+      <SessionContext value={session}>
+        <MemoryRouter>
+          <Routes>
+            <Route element={<RequireOnboarding />}>
+              <Route path="/" element={<p>tela do app</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SessionContext>,
+    );
+
+    expect(screen.getByText("tela do app")).toBeDefined();
   });
 });

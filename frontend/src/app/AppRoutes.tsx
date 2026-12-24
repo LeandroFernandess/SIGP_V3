@@ -1,8 +1,7 @@
-import { Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 
 import { RequireSession } from "../features/auth/RequireSession";
 import { RequireOnboarding } from "../features/sections/RequireOnboarding";
-import { SectionRoute } from "../features/sections/SectionRoute";
 import { ConsentPage } from "../pages/auth/ConsentPage";
 import { GoogleReturnPage } from "../pages/auth/GoogleReturnPage";
 import { LoginPage } from "../pages/auth/LoginPage";
@@ -10,19 +9,25 @@ import { NewCodePage } from "../pages/auth/NewCodePage";
 import { PasswordRecoveryPage } from "../pages/auth/PasswordRecoveryPage";
 import { PasswordResetPage } from "../pages/auth/PasswordResetPage";
 import { SignupPage } from "../pages/auth/SignupPage";
-import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { OnboardingPage } from "../pages/OnboardingPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
-import { ProfilePage } from "../pages/ProfilePage";
-import { SectionsPage } from "../pages/SectionsPage";
-import { SecurityPage } from "../pages/SecurityPage";
-import { SettingsPage } from "../pages/SettingsPage";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { PrivateLayout } from "./PrivateLayout";
-import { ONBOARDING_PATH, SECTION_PATHS } from "./sections";
+import { ONBOARDING_PATH, SECTION_PATHS, SETTINGS_ITEM, HOME_ITEM } from "./sections";
 
-/** Rotas da SPA (PRD §9.5): públicas, privadas com guarda e 404. */
+/** Endereços que viram guias; aqui só passam pelas guardas. */
+const APP_PATHS = [
+  HOME_ITEM.to,
+  ...SECTION_PATHS.map((section) => `${section.path}/*`),
+  `${SETTINGS_ITEM.to}/*`,
+];
+
+/**
+ * Rotas de fora das guias (PRD §9.5): públicas, passos antes do app e 404.
+ *
+ * Com sessão e seções escolhidas, o `AppRoot` mostra as guias no lugar dos
+ * endereços do app; as telas deles ficam em `tabs/routes.tsx`.
+ */
 export function AppRoutes() {
   const { pathname } = useLocation();
 
@@ -41,21 +46,10 @@ export function AppRoutes() {
           <Route path="/seu-codigo" element={<NewCodePage />} />
           <Route path={ONBOARDING_PATH} element={<OnboardingPage />} />
           <Route element={<RequireOnboarding />}>
-            <Route element={<PrivateLayout />}>
-              <Route path="/" element={<HomePage />} />
-              {SECTION_PATHS.map((section) => (
-                <Route
-                  key={section.key}
-                  // `/*` cobre as subrotas (ex.: /estudos/:id/ler e /ia/:conversa).
-                  path={`${section.path}/*`}
-                  element={<SectionRoute sectionKey={section.key} />}
-                />
-              ))}
-              <Route path="/configuracoes/perfil" element={<ProfilePage />} />
-              <Route path="/configuracoes/secoes" element={<SectionsPage />} />
-              <Route path="/configuracoes/seguranca" element={<SecurityPage />} />
-              <Route path="/configuracoes/*" element={<SettingsPage />} />
-            </Route>
+            {APP_PATHS.map((path) => (
+              // O `AppRoot` mostra as guias antes; se algo escapar, nada de tela vazia.
+              <Route key={path} path={path} element={<Navigate to={HOME_ITEM.to} replace />} />
+            ))}
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

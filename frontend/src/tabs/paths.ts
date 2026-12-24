@@ -9,8 +9,14 @@ const SETTINGS_PAGES: Readonly<Record<string, string>> = {
   "/configuracoes/seguranca": "Segurança",
 };
 
-/** Só o caminho, sem query nem âncora. */
-export const pathnameOf = (path: string): string => path.split(/[?#]/, 1)[0] ?? path;
+/**
+ * Só o caminho, sem query nem âncora, como o React Router o casa: sem diferenciar
+ * maiúsculas e sem a barra final.
+ */
+export function pathnameOf(path: string): string {
+  const pathname = (path.split(/[?#]/, 1)[0] ?? path).toLowerCase();
+  return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+}
 
 const isUnder = (pathname: string, root: string) =>
   pathname === root || pathname.startsWith(`${root}/`);

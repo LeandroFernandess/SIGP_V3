@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+} from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -21,6 +26,7 @@ import {
 } from "../lib/api/allauth";
 import type { components } from "../lib/api/schema";
 import { SettingsHeader } from "./SettingsHeader";
+import { useDirtyForm } from "../tabs/useDirtyForm";
 
 const PATH = "/configuracoes/seguranca";
 
@@ -48,6 +54,58 @@ function Notice({ tone, message }: { tone: "error" | "success"; message: string 
   );
 }
 
+/** Os campos da senha nova. Só existem quando dá para defini-la. */
+function PasswordForm({
+  save,
+}: {
+  save: UseMutationResult<unknown, Error, components["schemas"]["PasswordSet"]>;
+}) {
+  const form = useFocusOnError(save.error);
+  const [typed, setTyped] = useState(false);
+  useDirtyForm(typed);
+
+  return (
+    <form
+      ref={form}
+      noValidate
+      className="flex flex-col gap-4"
+      onInput={(event) => {
+        const fields = event.currentTarget.querySelectorAll("input");
+        setTyped([...fields].some((field) => field.value !== ""));
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        save.mutate({
+          new_password: textValue(data, "new_password"),
+          new_password_confirm: textValue(data, "new_password_confirm"),
+        });
+      }}
+    >
+      <Input
+        label="Nova senha"
+        name="new_password"
+        type="password"
+        autoComplete="new-password"
+        hint="Pelo menos 8 caracteres. Evite senhas comuns ou só números."
+        required
+        error={fieldError(save.error, "new_password")}
+      />
+      <Input
+        label="Confirme a nova senha"
+        name="new_password_confirm"
+        type="password"
+        autoComplete="new-password"
+        required
+        error={fieldError(save.error, "new_password_confirm")}
+      />
+      <Button type="submit" loading={save.isPending}>
+        Definir senha
+      </Button>
+    </form>
+  );
+}
+
 /** "Definir senha" para quem entrou pelo Google (RF01.5a). */
 function PasswordCard({ account, code }: { account: AccountState; code: string }) {
   const { refresh } = useSession();
@@ -60,7 +118,6 @@ function PasswordCard({ account, code }: { account: AccountState; code: string }
       if (error instanceof ApiError && Object.keys(error.fields).length === 0) refresh();
     },
   });
-  const form = useFocusOnError(save.error);
 
   return (
     <Card title="Senha">
@@ -92,40 +149,7 @@ function PasswordCard({ account, code }: { account: AccountState; code: string }
             />
           </div>
         ) : (
-          <form
-            ref={form}
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const data = new FormData(event.currentTarget);
-              save.mutate({
-                new_password: textValue(data, "new_password"),
-                new_password_confirm: textValue(data, "new_password_confirm"),
-              });
-            }}
-          >
-            <Input
-              label="Nova senha"
-              name="new_password"
-              type="password"
-              autoComplete="new-password"
-              hint="Pelo menos 8 caracteres. Evite senhas comuns ou só números."
-              required
-              error={fieldError(save.error, "new_password")}
-            />
-            <Input
-              label="Confirme a nova senha"
-              name="new_password_confirm"
-              type="password"
-              autoComplete="new-password"
-              required
-              error={fieldError(save.error, "new_password_confirm")}
-            />
-            <Button type="submit" loading={save.isPending}>
-              Definir senha
-            </Button>
-          </form>
+          <PasswordForm save={save} />
         ))}
     </Card>
   );

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Navigate } from "react-router";
 
 import { DISABLED_PARAM, SECTION_SETTINGS_PATH, type SectionKey } from "../../app/sections";
@@ -5,11 +6,16 @@ import { LoadError } from "../../components/LoadError";
 import { Spinner } from "../../components/Spinner";
 import { NotFoundContent } from "../../pages/NotFoundPage";
 import { SectionPlaceholderPage } from "../../pages/SectionPlaceholderPage";
+import { useTabActive } from "../../tabs/context";
 import { useSections } from "./catalog";
 
 /** Tela de uma seção, só para quem a tem ativa (RF03.7, CA-03.4). */
 export function SectionRoute({ sectionKey }: { sectionKey: SectionKey }) {
   const sections = useSections();
+  const active = useTabActive();
+  const [wasEnabled, setWasEnabled] = useState(false);
+  const enabled = sections.data?.sections.some((item) => item.key === sectionKey && item.enabled);
+  if (enabled && !wasEnabled) setWasEnabled(true);
 
   // Com o catálogo em memória, uma atualização que falhe não troca a tela por um erro.
   if (!sections.data) {
@@ -27,6 +33,9 @@ export function SectionRoute({ sectionKey }: { sectionKey: SectionKey }) {
   const section = sections.data.sections.find((item) => item.key === sectionKey);
   if (!section?.available) return <NotFoundContent />;
   if (!section.enabled) {
+    // Desativada com a tela aberta (ou numa guia oculta): quem fecha a guia e avisa
+    // é o gerenciador de guias (RF18.12). Quem chega agora vê a explicação.
+    if (wasEnabled || !active) return null;
     return <Navigate to={`${SECTION_SETTINGS_PATH}?${DISABLED_PARAM}=${sectionKey}`} replace />;
   }
   return <SectionPlaceholderPage sectionKey={sectionKey} label={section.label} />;

@@ -13,7 +13,7 @@ export default defineConfig({
     unstubGlobals: true,
     coverage: {
       provider: "v8",
-      include: ["src/lib/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}"],
+      include: ["src/{lib,features,tabs}/**/*.{ts,tsx}"],
       exclude: ["src/lib/api/schema.d.ts"],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },

@@ -59,7 +59,7 @@ describe(PATH, () => {
 
     await heading("Segurança");
     expect(address()).toBe(PATH);
-    expect(screen.getByText("Código SIGP07")).toBeDefined();
+    expect(within(screen.getByRole("tabpanel")).getByText("Código SIGP07")).toBeDefined();
   });
 
   describe("senha", () => {
