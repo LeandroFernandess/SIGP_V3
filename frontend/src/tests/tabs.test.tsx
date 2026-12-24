@@ -233,6 +233,77 @@ describe("teclado (RF18.10, CA-18.8)", () => {
     expect(tabs()).toEqual(["Início", "Início"]);
   });
 
+  const tab = (name: string, index = 0) =>
+    screen.getAllByRole("tab", { name })[index] as HTMLElement;
+  /** O foco está no botão da guia ativa, o único que o Tab alcança na barra. */
+  const expectFocusOnActive = (name: string, index = 0) => {
+    const button = tab(name, index);
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-selected")).toBe("true");
+    expect(button.getAttribute("tabindex")).toBe("0");
+  };
+
+  it("com o foco na barra, o atalho o leva à guia ativada, e Enter não volta atrás", async () => {
+    start();
+    await loaded();
+    ctrlClick("Lista de tarefas");
+    tab("Lista de tarefas").focus();
+
+    shortcut("Digit1");
+
+    expectFocusOnActive("Início");
+    await userEvent.keyboard("{Enter}");
+    expect(selected()).toBe("Início");
+  });
+
+  it("com o foco num campo da guia, o atalho não o deixa no body", async () => {
+    start();
+    await loaded();
+    ctrlClick("Senhas");
+    await openProfile();
+    nameField().focus();
+
+    shortcut("Digit1");
+    expectFocusOnActive("Início");
+
+    shortcut("Digit2");
+    expectFocusOnActive("Perfil");
+
+    nameField().focus();
+    shortcut("KeyT");
+    expectFocusOnActive("Início", 1);
+  });
+
+  it.each([
+    ["sem alterações", ""],
+    ["com confirmação", "!"],
+  ])("Alt+W num campo, %s, leva o foco à guia que ficou", async (_, typed) => {
+    start();
+    await loaded();
+    ctrlClick("Senhas");
+    await openProfile();
+    if (typed) await userEvent.type(nameField(), typed);
+    nameField().focus();
+
+    shortcut("KeyW");
+    if (typed) await userEvent.click(screen.getByRole("button", { name: "Fechar mesmo assim" }));
+
+    expectFocusOnActive("Início");
+  });
+
+  it("um atalho que não muda de guia deixa o foco onde está", async () => {
+    start();
+    await loaded();
+    await openProfile();
+    const field = nameField();
+    field.focus();
+
+    shortcut("Digit1");
+    shortcut("Digit5");
+
+    expect(document.activeElement).toBe(field);
+  });
+
   it("não captura Ctrl/Cmd+T e W, AltGr, repetição nem teclas sem Alt", async () => {
     start();
     await loaded();

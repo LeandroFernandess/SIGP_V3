@@ -262,6 +262,46 @@ test("teclado: setas, Enter, Alt+T, Alt+1 e Alt+W; 8 guias no máximo (CA-18.4, 
   }
 });
 
+test("os atalhos levam o foco à guia ativada (CA-18.8)", async ({ page }) => {
+  await open(page);
+  await openSettings(page, "Perfil");
+  await openInNewTab(page, TASKS);
+  await heading(page, TASKS);
+  // No celular a barra está oculta: o foco vai para a lista suspensa.
+  const expectFocusOnActive = async (name: string) => {
+    await expectActiveTab(page, name);
+    if (isMobile(page)) {
+      await expect(tabSelect(page)).toBeFocused();
+      return;
+    }
+    const tab = page.getByRole("tab", { selected: true });
+    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAttribute("tabindex", "0");
+  };
+
+  // Com o foco na barra (ou na lista), o Enter seguinte não volta à guia anterior.
+  const bar = isMobile(page) ? tabSelect(page) : page.getByRole("tab", { name: TASKS });
+  await bar.focus();
+  await page.keyboard.press("Alt+Digit1");
+  await expectFocusOnActive("Início");
+  await page.keyboard.press("Enter");
+  await expectActiveTab(page, "Início");
+  await heading(page, /^Olá, /);
+
+  // Com o foco num campo da guia que se esconde, ele não cai no body.
+  await selectTab(page, "Perfil");
+  await nameField(page).click();
+  await page.keyboard.press("Alt+Digit1");
+  await expectFocusOnActive("Início");
+  await page.keyboard.press("Alt+Digit2");
+  await expectFocusOnActive("Perfil");
+  await nameField(page).click();
+  await page.keyboard.press("Alt+KeyT");
+  await expectTabs(page, ["Início", "Perfil", TASKS, "Início"]);
+  await expectFocusOnActive("Início");
+  await checkState(page);
+});
+
 test("celular: a lista suspensa troca, abre e fecha (RF18.11)", async ({ page }) => {
   test.skip(!isMobile(page), "abaixo de 768 px");
   await open(page);

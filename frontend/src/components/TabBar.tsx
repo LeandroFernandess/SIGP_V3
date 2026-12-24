@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/registry";
@@ -31,24 +31,40 @@ export interface TabBarProps {
  * Barra de guias (WAI-ARIA tabs): setas, Home e End trocam de guia e Delete
  * fecha. Abaixo de 768 px vira uma lista suspensa (RF18.11).
  *
- * Só desenha e avisa: o estado é de `tabs/`. Quando a guia em foco some, o foco
- * vai para a que ficou ativa.
+ * Só desenha e avisa: o estado é de `tabs/`. O foco acompanha a guia ativada:
+ * quando a ativa muda (por atalho, por exemplo) ou a focada some, ele não fica
+ * na guia antiga, no painel que se escondeu nem no `body`.
  */
 export function TabBar({ tabs, activeId, onSelect, onClose, onNew }: TabBarProps) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const select = useRef<HTMLSelectElement>(null);
   const shown = useRef(tabs);
   const active = tabs.find((tab) => tab.id === activeId);
+  const focused = useRef(activeId);
+
+  const focusTab = useCallback((id: string) => {
+    const button = buttons.current.get(id);
+    button?.focus({ preventScroll: true });
+    // No celular a barra está oculta: o foco vai para a lista suspensa.
+    if (document.activeElement !== button) select.current?.focus({ preventScroll: true });
+  }, []);
+
+  // Antes da pintura: o foco não pode ficar no que acabou de se esconder.
+  useLayoutEffect(() => {
+    if (focused.current === activeId) return;
+    focused.current = activeId;
+    const element = document.activeElement;
+    if (element === document.body || element?.closest('[hidden], [role="tablist"]')) {
+      focusTab(activeId);
+    }
+  }, [activeId, focusTab]);
 
   useEffect(() => {
     const closed = shown.current.some((old) => !tabs.some((tab) => tab.id === old.id));
     shown.current = tabs;
     // Só quando o foco se perdeu com o que foi fechado.
-    if (!closed || document.activeElement !== document.body) return;
-    buttons.current.get(activeId)?.focus();
-    // No celular a barra está oculta: o foco vai para a lista suspensa.
-    if (document.activeElement === document.body) select.current?.focus();
-  }, [tabs, activeId]);
+    if (closed && document.activeElement === document.body) focusTab(activeId);
+  }, [tabs, activeId, focusTab]);
 
   // Com a barra rolando na horizontal, a guia ativa fica à vista.
   useEffect(() => {
