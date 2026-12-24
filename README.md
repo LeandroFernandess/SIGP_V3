@@ -265,8 +265,10 @@ Todo arquivo enviado pelo usuário é privado (PRD §15.4).
   perfil de cor). Só existe `/api/v1/me/avatar/`: não há rota por usuário nem por nome de arquivo.
   O `?v=` do endereço muda a cada foto.
 - **Limites:** foto 2 MB; documentos e exames 10 MB; uma requisição inteira, 12 MB (acima disso,
-  413 `request_too_large`, sem ler o corpo). Em produção o proxy precisa aplicar o mesmo teto. São
-  constantes em `base/files.py` e `core/settings.py`, não variáveis de ambiente.
+  413 `request_too_large`, sem ler o corpo). Em produção o proxy precisa aplicar o mesmo teto. Em
+  pixels, a foto vai até 16 megapixels (ela é decodificada em memória) e as imagens de documentos e
+  exames até 50 (só passam pelo `verify`). São constantes em `base/files.py` e `core/settings.py`,
+  não variáveis de ambiente.
 - **Tipos aceitos**, conferidos pelo conteúdo (o `Content-Type` do navegador é ignorado):
 
   | Uso | Extensões |
@@ -277,10 +279,21 @@ Todo arquivo enviado pelo usuário é privado (PRD §15.4).
 
   SVG, HTML, executáveis e arquivos com macro nunca entram. A checagem não é um antivírus: PDF e XLS
   são conferidos só pela assinatura.
+- **CSV:** texto em UTF-8 ou Latin-1, sem bytes nulos, sem caracteres de controle (exceto
+  tab/CR/LF) e sem começar com `<` (marcação). Um CSV em Windows-1252 com `€`, aspas curvas ou
+  travessão é recusado, porque em Latin-1 esses bytes são controles; salve como UTF-8.
+- **DOCX, XLSX e ODS:** só o índice do ZIP é lido. Os nomes são normalizados (`\` vira `/`, sem
+  `./` nem `//`, sem diferenciar maiúsculas); caminho absoluto ou com `..` é recusado. É macro
+  qualquer `vbaProject.bin` e, no ODS, tudo em `Basic/` e `Scripts/`, menos os índices
+  `script-lc.xml` e `script-lb.xml`.
+- **Imagem cortada:** `Image.verify()` não garante imagem íntegra: JPEG, GIF, AVIF e HEIC truncados
+  podem passar. A foto de perfil é decodificada e é protegida.
 - **HEIC (fotos de iPhone):** aceito em documentos e exames, com `pillow-heif`. Só foi testado com
   arquivos gerados pelo próprio `pillow-heif`, não com a foto de um iPhone. A foto de perfil não
-  aceita HEIC (o Safari costuma converter para JPEG ao enviar). A wheel do `pillow-heif` traz o
-  libheif e o x265, sob GPLv2: vale conferir antes de distribuir a imagem Docker.
+  aceita HEIC (o Safari costuma converter para JPEG ao enviar).
+- **Licença do `pillow-heif`:** o código é BSD-3-Clause, mas a wheel binária embute libheif e
+  libde265 (LGPLv3) e x265 (GPLv2) e se declara GPLv2. Usar no próprio servidor não distribui a
+  wheel; distribuir a imagem Docker acionaria obrigações GPL/LGPL.
 - **Exclusão:** trocar, remover ou excluir a conta apaga o arquivo depois do commit; um rollback o
   preserva. Cópias em backup expiram conforme a retenção.
 
