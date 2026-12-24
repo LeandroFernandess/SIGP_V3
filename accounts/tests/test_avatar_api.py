@@ -8,10 +8,11 @@ from typing import Any
 from unittest import mock
 
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import connections
-from django.test import SimpleTestCase, TransactionTestCase
+from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from drf_spectacular.generators import SchemaGenerator
 from PIL import Image
 
@@ -189,6 +190,54 @@ class UploadTests(AvatarTestCase):
 
         self.assertEqual(self.stored(), [name])
         self.assertEqual(self.avatar_name(), name)
+
+
+class AvatarModelTests(TestCase):
+    """O campo também se valida sozinho, para o que não passar pelo serializer."""
+
+    def setUp(self) -> None:
+        self.media = use_temporary_media(self)
+        self.user = make_user("ana@example.com")
+
+    def test_the_field_carries_the_file_validator(self) -> None:
+        validators = User._meta.get_field("avatar").validators
+
+        self.assertIn(files.FileValidator("avatar"), validators)
+
+    def test_full_clean_takes_the_stored_photo(self) -> None:
+        upload = samples.upload("a.png", samples.image_bytes("PNG"))
+        services.set_avatar(self.user, files.reencode_image(upload))
+        user = User.objects.get(pk=self.user.pk)
+        self.addCleanup(user.avatar.close)
+
+        user.full_clean()
+
+    def test_full_clean_refuses_what_the_validator_refuses(self) -> None:
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+        too_big = b"\x89PNG\r\n\x1a\n" + bytes(files.AVATAR_MAX_BYTES)
+        cases = {
+            "texto.png": (b"isto e um texto", "invalid_content"),
+            "desenho.svg": (svg, "invalid_extension"),
+            "desenho.png": (svg, "invalid_content"),
+            "grande.png": (too_big, "file_too_large"),
+        }
+        for name, (content, code) in cases.items():
+            with self.subTest(name=name):
+                self.user.avatar = samples.upload(name, content)
+
+                with self.assertRaises(ValidationError) as caught:
+                    self.user.full_clean()
+
+                errors = caught.exception.error_dict
+                self.assertEqual(list(errors), ["avatar"])
+                self.assertIn(code, [error.code for error in errors["avatar"]])
+
+    def test_save_does_not_run_the_field_validation(self) -> None:
+        self.user.avatar = samples.upload("texto.png", b"isto e um texto")
+
+        self.user.save()
+
+        self.assertEqual(len(stored_files(self.media)), 1)
 
 
 class RemovalTests(AvatarTestCase):
