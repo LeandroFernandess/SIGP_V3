@@ -1,0 +1,224 @@
+"""Regras da escolha de seções e da exclusão de dados (RF03, D-09)."""
+
+import logging
+from collections.abc import Iterable
+from dataclasses import dataclass
+from functools import partial
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import APIException
+
+from accounts.models import User
+from sections import registry
+from sections.models import SectionPreference
+from sections.purge import Impact, PurgeResult, get_section_data
+
+logger = logging.getLogger("sections")
+
+MEGABYTE = 1024 * 1024
+
+
+class ConfirmDeleteRequired(APIException):
+    """A desativação apagaria dados e não veio confirmada (RF03.5)."""
+
+    status_code = 400
+    default_code = "confirm_delete_required"
+    default_detail = "Confirme a exclusão dos dados para desativar a seção."
+
+
+@dataclass(frozen=True)
+class CatalogEntry:
+    """Uma seção do catálogo vista por um usuário."""
+
+    key: str
+    label: str
+    description: str
+    icon: str
+    path: str
+    available: bool
+    enabled: bool
+
+
+@dataclass(frozen=True)
+class SectionImpact:
+    """O que a pessoa perde ao desativar uma seção."""
+
+    key: str
+    label: str
+    has_data: bool
+    records: int
+    files: int
+    size_bytes: int
+    details: tuple[str, ...]
+
+
+def enabled_keys(user: User) -> list[str]:
+    """Seções ativas e disponíveis, na ordem do catálogo."""
+    chosen = set(
+        SectionPreference.objects.for_user(user)
+        .filter(is_enabled=True)
+        .values_list("section_key", flat=True)
+    )
+    return [s.key for s in registry.SECTIONS if s.available and s.key in chosen]
+
+
+def is_section_enabled(user: User, key: str) -> bool:
+    """Se o usuário ativou a seção e ela continua disponível."""
+    return key in enabled_keys(user)
+
+
+def catalog_for(user: User) -> list[CatalogEntry]:
+    """O catálogo inteiro, marcando o que o usuário ativou."""
+    enabled = set(enabled_keys(user))
+    return [
+        CatalogEntry(
+            key=s.key,
+            label=s.label,
+            description=s.description,
+            icon=s.icon,
+            path=s.path,
+            available=s.available,
+            enabled=s.key in enabled,
+        )
+        for s in registry.SECTIONS
+    ]
+
+
+def impact_of(user: User, key: str) -> SectionImpact:
+    """O que há na seção para este usuário.
+
+    Raises:
+        ValidationError: seção desconhecida ou indisponível.
+
+    """
+    _validated([key], "key")
+    section = registry.find_section(key)
+    assert section is not None  # noqa: S101 - garantido pela validação acima
+    handler = get_section_data(key)
+    impact = handler.impact(user) if handler else Impact()
+    return SectionImpact(
+        key=key,
+        label=section.label,
+        has_data=impact.records > 0 or impact.files > 0,
+        records=impact.records,
+        files=impact.files,
+        size_bytes=impact.size_bytes,
+        details=impact.details or _default_details(impact),
+    )
+
+
+def purge_section(user: User, key: str) -> None:
+    """Apaga os dados do usuário na seção; os arquivos saem depois do commit.
+
+    Raises:
+        ValidationError: seção desconhecida ou indisponível.
+
+    """
+    _validated([key], "key")
+    handler = get_section_data(key)
+    with transaction.atomic():
+        result = handler.purge(user) if handler else PurgeResult()
+        # ``robust``: uma falha aqui não pode impedir a limpeza das outras seções.
+        transaction.on_commit(partial(_finish_purge, user.pk, key, result), robust=True)
+
+
+def set_enabled_sections(
+    user: User,
+    keys: Iterable[str],
+    confirm_delete: str | Iterable[str] | None = None,
+) -> None:
+    """Grava o conjunto completo de seções ativas (RF03.4 e RF03.5).
+
+    Desativar uma seção com dados exige a chave dela em ``confirm_delete``; sem
+    isso nada muda. A primeira gravação conclui o onboarding (RF03.3).
+    Seções indisponíveis não são tocadas.
+
+    Raises:
+        ValidationError: chave desconhecida ou indisponível, por campo.
+        ConfirmDeleteRequired: desativação com dados sem confirmação.
+
+    """
+    wanted = _validated(keys, "enabled")
+    if isinstance(confirm_delete, str):
+        confirm_delete = [confirm_delete]
+    confirmed = _validated(confirm_delete or (), "confirm_delete")
+
+    with transaction.atomic():
+        # Uma gravação por vez para cada pessoa. ``no_key`` não bloqueia quem só
+        # referencia o usuário por chave estrangeira.
+        locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+        current = enabled_keys(locked)
+        removed = [key for key in current if key not in wanted]
+        blocked = [
+            impact
+            for impact in (impact_of(locked, key) for key in removed if key not in confirmed)
+            if impact.has_data
+        ]
+        if blocked:
+            labels = ", ".join(f"“{impact.label}”" for impact in blocked)
+            raise ConfirmDeleteRequired(
+                f"Desativar {labels} apaga os dados. Confirme a exclusão para continuar."
+            )
+
+        for key in removed:
+            if key in confirmed:
+                purge_section(locked, key)
+        SectionPreference.objects.for_user(locked).filter(section_key__in=removed).update(
+            is_enabled=False, updated_at=timezone.now()
+        )
+        for key in wanted.difference(current):
+            SectionPreference.objects.update_or_create(
+                owner=locked, section_key=key, defaults={"is_enabled": True}
+            )
+        if locked.onboarding_completed_at is None:
+            locked.onboarding_completed_at = timezone.now()
+            locked.save(update_fields=["onboarding_completed_at", "updated_at"])
+
+    user.onboarding_completed_at = locked.onboarding_completed_at
+
+
+def _validated(keys: Iterable[str], field: str) -> set[str]:
+    """As chaves, desde que todas possam ser ativadas."""
+    chosen = set(keys)
+    refused = sorted(key for key in chosen if not registry.is_available(key))
+    if refused:
+        message = f"Seção desconhecida ou indisponível: {', '.join(refused)}."
+        raise ValidationError({field: [message]})
+    return chosen
+
+
+def _default_details(impact: Impact) -> tuple[str, ...]:
+    """Linhas genéricas para um handler que só informou números."""
+    lines = []
+    if impact.records:
+        lines.append(f"{impact.records} registro{'s' if impact.records > 1 else ''}")
+    if impact.files:
+        line = f"{impact.files} arquivo{'s' if impact.files > 1 else ''}"
+        if impact.size_bytes:
+            line += f", {_human_size(impact.size_bytes)}"
+        lines.append(line)
+    return tuple(lines)
+
+
+def _human_size(size: int) -> str:
+    if size >= MEGABYTE:
+        return f"{size / MEGABYTE:.1f}".removesuffix(".0").replace(".", ",") + " MB"
+    return f"{max(1, round(size / 1024))} KB"
+
+
+def _finish_purge(user_id: int, key: str, result: PurgeResult) -> None:
+    """Depois do commit: apaga os arquivos e registra o evento, sem conteúdo (D-09)."""
+    removed = 0
+    for file in result.files:
+        try:
+            file.storage.delete(file.name)
+        except OSError:
+            # Sem o nome do arquivo: ele pode dizer do que se trata.
+            logger.warning("sections.purge_file_failed user=%s section=%s", user_id, key)
+        else:
+            removed += 1
+    logger.info(
+        "sections.purge user=%s section=%s rows=%s files=%s", user_id, key, result.rows, removed
+    )

@@ -223,6 +223,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/Session'
           description: ''
+  /api/v1/sections/:
+    get:
+      operationId: sections_retrieve
+      description: Catálogo com o que está ativo.
+      tags:
+      - sections
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionList'
+          description: ''
+    put:
+      operationId: sections_update
+      description: Grava as seções ativas; o primeiro envio conclui o onboarding.
+      tags:
+      - sections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionsUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SectionsUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SectionsUpdate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionList'
+          description: ''
+  /api/v1/sections/{key}/impact/:
+    get:
+      operationId: sections_impact_retrieve
+      description: Contagens do próprio usuário. Chave desconhecida responde 404.
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - sections
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionImpact'
+          description: ''
 components:
   schemas:
     ApiError:
@@ -325,6 +387,113 @@ components:
           writeOnly: true
       required:
       - password
+    Section:
+      type: object
+      description: Uma seção do catálogo, vista por quem está logado.
+      properties:
+        key:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        icon:
+          type: string
+          readOnly: true
+          description: Nome do ícone SVG da SPA.
+        path:
+          type: string
+          readOnly: true
+          description: Rota da SPA.
+        available:
+          type: boolean
+          readOnly: true
+        enabled:
+          type: boolean
+          readOnly: true
+      required:
+      - available
+      - description
+      - enabled
+      - icon
+      - key
+      - label
+      - path
+    SectionImpact:
+      type: object
+      description: O que a desativação apagaria.
+      properties:
+        key:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        has_data:
+          type: boolean
+          readOnly: true
+        records:
+          type: integer
+          readOnly: true
+        files:
+          type: integer
+          readOnly: true
+        size_bytes:
+          type: integer
+          readOnly: true
+        details:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Linhas prontas para exibir.
+      required:
+      - details
+      - files
+      - has_data
+      - key
+      - label
+      - records
+      - size_bytes
+    SectionList:
+      type: object
+      description: O catálogo inteiro, na ordem da sidebar.
+      properties:
+        onboarding_completed:
+          type: boolean
+          readOnly: true
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Section'
+          readOnly: true
+      required:
+      - onboarding_completed
+      - sections
+    SectionsUpdate:
+      type: object
+      description: O conjunto completo de seções ativas. A validade das chaves é do
+        serviço.
+      properties:
+        enabled:
+          type: array
+          items:
+            type: string
+            maxLength: 32
+          description: Todas as seções que devem ficar ativas.
+          maxItems: 50
+        confirm_delete:
+          type: array
+          items:
+            type: string
+            maxLength: 32
+          description: Seções desativadas agora cujos dados podem ser apagados.
+          maxItems: 50
+      required:
+      - enabled
     Session:
       type: object
       description: Estado da sessão. Sem login, ``user`` é nulo.

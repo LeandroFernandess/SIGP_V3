@@ -26,7 +26,7 @@ convention = "pep257"
 [tool.mypy]
 python_version = "3.15"
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
-files = ["core", "base", "accounts", "scripts", "manage.py"]
+files = ["core", "base", "accounts", "sections", "scripts", "manage.py"]
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -54,7 +54,7 @@ ignore_missing_imports = true
 
 # Os testes são checados, sem exigir anotações.
 [[tool.mypy.overrides]]
-module = ["base.tests.*", "accounts.tests.*"]
+module = ["base.tests.*", "accounts.tests.*", "sections.tests.*"]
 disallow_untyped_defs = false
 disallow_untyped_calls = false
 disallow_any_generics = false
@@ -62,7 +62,7 @@ disallow_subclassing_any = false
 
 [tool.coverage.run]
 branch = true
-source = ["core", "base", "accounts", "scripts"]
+source = ["core", "base", "accounts", "sections", "scripts"]
 omit = ["*/migrations/*", "*/tests/*", "core/asgi.py", "core/wsgi.py"]
 # O teste de concorrência cria usuários em threads.
 concurrency = ["thread"]

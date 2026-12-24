@@ -12,11 +12,11 @@ from base.managers import OwnedQuerySet
 
 
 def section_is_enabled(user: Any, section_key: str) -> bool:
-    """Diz se o usuário ativou a seção.
+    """Diz se o usuário ativou a seção (RF03.7). Sem login, nenhuma está ativa."""
+    # Aqui dentro: ``sections`` depende de ``base``.
+    from sections.services import is_section_enabled
 
-    As preferências de seção chegam na Sprint 4; até lá nenhuma seção está ativa.
-    """
-    return False
+    return bool(user.is_authenticated) and is_section_enabled(user, section_key)
 
 
 class OnboardingCompleted(BasePermission):

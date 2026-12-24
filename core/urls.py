@@ -20,6 +20,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("health/", health, name="health"),
     path(settings.ADMIN_URL, admin.site.urls),
     path("api/v1/auth/", include("accounts.urls")),
+    path("api/v1/sections/", include("sections.urls")),
     path("_allauth/", include("allauth.headless.urls")),
     # Antes de allauth.urls: o callback do SIGP substitui o do provedor.
     path("accounts/google/login/callback/", google_callback, name="google_callback"),

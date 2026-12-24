@@ -161,6 +161,8 @@ class PrivateRouteTests(TestCase):
                 "api/v1/auth/consent/",
                 "api/v1/auth/password/set/",
                 "api/v1/auth/code/seen/",
+                "api/v1/sections/",
+                "api/v1/sections/<str:key>/impact/",
             },
             {route for route, _ in private},
         )

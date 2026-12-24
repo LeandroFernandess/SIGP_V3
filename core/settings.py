@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     # comando createsuperuser.
     "accounts",
     "base",
+    "sections",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -271,6 +272,15 @@ SECURE_CSP_REPORT_ONLY = {
     "form-action": [CSP.SELF, "https://accounts.google.com"],
     "base-uri": [CSP.SELF],
     "object-src": [CSP.NONE],
+}
+
+# Log técnico: o padrão do Django não mostra INFO de apps do projeto, e a exclusão de
+# dados ao desativar uma seção precisa ficar registrada (RF03.5).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"sections": {"handlers": ["console"], "level": "INFO"}},
 }
 
 # API (DRF): nega por padrão.
