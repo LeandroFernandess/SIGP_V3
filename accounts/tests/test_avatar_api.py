@@ -155,6 +155,16 @@ class UploadTests(AvatarTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["fields"], {"avatar": ["A foto deve ter no máximo 2 MB."]})
 
+    def test_a_photo_over_sixteen_megapixels_gets_its_own_message(self) -> None:
+        response = self.send("a.png", samples.image_bytes("PNG", (4097, 4097), mode="L"))
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(
+            response.json()["fields"],
+            {"avatar": ["A imagem é grande demais. Envie uma de até 16 megapixels."]},
+        )
+        self.assertEqual(self.stored(), [])
+
     def test_the_field_is_required_and_only_multipart_is_taken(self) -> None:
         response = self.client.post(URL, {}, format="multipart")
         self.assertEqual(response.status_code, 400)

@@ -41,8 +41,11 @@ DOCUMENT_MAX_BYTES = 10 * MEGABYTE
 # Proteção contra "zip bomb" em DOCX, XLSX e ODS: o que o índice declara.
 MAX_ZIP_ENTRIES = 1_000
 MAX_ZIP_UNCOMPRESSED_BYTES = 100 * MEGABYTE
-# Uma imagem pequena em bytes pode ocupar gigabytes ao ser decodificada.
+# Uma imagem pequena em bytes pode ocupar gigabytes ao ser decodificada. O teto geral
+# vale para documentos e exames, que só passam pelo ``verify``; a foto de perfil é
+# decodificada em memória e tem o seu, menor.
 MAX_IMAGE_PIXELS = 50_000_000
+AVATAR_MAX_PIXELS = 16_000_000
 # Lado maior da foto de perfil regravada (RF04.2).
 AVATAR_MAX_SIDE = 512
 _AVATAR_QUALITY = 85
@@ -61,10 +64,16 @@ class FilePolicy:
     accepted: str
     extensions: tuple[str, ...]
     max_bytes: int
+    max_pixels: int = MAX_IMAGE_PIXELS
 
 
 AVATAR = FilePolicy(
-    "avatar", "A foto", "JPEG, PNG ou WebP", ("jpg", "jpeg", "png", "webp"), AVATAR_MAX_BYTES
+    "avatar",
+    "A foto",
+    "JPEG, PNG ou WebP",
+    ("jpg", "jpeg", "png", "webp"),
+    AVATAR_MAX_BYTES,
+    AVATAR_MAX_PIXELS,
 )
 EXAM = FilePolicy(
     "exam",
@@ -141,9 +150,9 @@ def _invalid_content(extension: str) -> ValidationError:
     )
 
 
-def _image_too_large() -> ValidationError:
+def _image_too_large(max_pixels: int) -> ValidationError:
     return ValidationError(
-        f"A imagem é grande demais. Envie uma de até {MAX_IMAGE_PIXELS // 1_000_000} megapixels.",
+        f"A imagem é grande demais. Envie uma de até {max_pixels // 1_000_000} megapixels.",
         code="image_too_large",
     )
 
@@ -171,15 +180,15 @@ def validate_upload(file: File[Any], policy: FilePolicy) -> str:
         )
     try:
         file.seek(0)
-        _check_content(file, extension)
+        _check_content(file, extension, policy.max_pixels)
     finally:
         file.seek(0)
     return extension
 
 
-def _check_content(file: File[Any], extension: str) -> None:
+def _check_content(file: File[Any], extension: str, max_pixels: int) -> None:
     if extension in _PILLOW_FORMATS:
-        _check_image(file, extension)
+        _check_image(file, extension, max_pixels)
     elif extension in _ZIP_MAIN_ENTRY:
         _check_archive(file, extension)
     elif extension == "csv":
@@ -212,29 +221,29 @@ def _image_signature_matches(head: bytes, extension: str) -> bool:
     return major in _HEIF_BRANDS or (major in _GENERIC_BRANDS and not is_avif)
 
 
-def _open_image(file: IO[bytes], formats: list[str]) -> Image.Image:
+def _open_image(file: IO[bytes], formats: list[str], max_pixels: int) -> Image.Image:
     """Abre só com os decodificadores de ``formats`` e recusa imagens enormes."""
     image = Image.open(file, formats=formats)
-    if image.width * image.height > MAX_IMAGE_PIXELS:
-        raise _image_too_large()
+    if image.width * image.height > max_pixels:
+        raise _image_too_large(max_pixels)
     return image
 
 
-def _check_image(file: File[Any], extension: str) -> None:
-    """Assinatura e ``Image.verify()``.
+def _check_image(file: File[Any], extension: str, max_pixels: int) -> None:
+    """Assinatura e ``Image.verify()``, sem decodificar os pixels.
 
-    O ``verify`` do Pillow confere a integridade inteira só do PNG: um JPEG cortado
-    ao meio passa. Só quem decodifica (a foto de perfil) percebe.
+    O ``verify`` não garante a imagem íntegra: um JPEG, GIF, AVIF ou HEIC cortado
+    pode passar. Só quem decodifica (a foto de perfil) percebe.
     """
     if not _image_signature_matches(file.read(256), extension):
         raise _invalid_content(extension)
     file.seek(0)
     try:
-        _open_image(file, [_PILLOW_FORMATS[extension]]).verify()
+        _open_image(file, [_PILLOW_FORMATS[extension]], max_pixels).verify()
     except ValidationError:
         raise
     except Image.DecompressionBombError as error:
-        raise _image_too_large() from error
+        raise _image_too_large(max_pixels) from error
     except Exception as error:  # os decodificadores levantam tipos variados
         raise _invalid_content(extension) from error
 
@@ -400,23 +409,30 @@ def reencode_image(file: File[Any], *, max_side: int = AVATAR_MAX_SIDE) -> Conte
         ValidationError: o conteúdo não pôde ser decodificado.
 
     """
+    buffer = BytesIO()
     try:
         file.seek(0)
-        with _open_image(file, _AVATAR_FORMATS) as source:
+        source = _open_image(file, _AVATAR_FORMATS, AVATAR.max_pixels)
+        # Sem cópias à toa: cada uma, em 16 megapixels, são mais 64 MB.
+        try:
             source.load()
-            image = ImageOps.exif_transpose(source)
-        if image.mode.startswith("I"):
-            # Tons de 16 bits: a conversão direta os saturaria em branco.
-            image = image.convert("I").point(lambda value: value * (1 / 256)).convert("L")
-        image = image.convert("RGBA" if image.has_transparency_data else "RGB")
-        image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
-        image.info.clear()
-        buffer = BytesIO()
-        image.save(buffer, format="WEBP", quality=_AVATAR_QUALITY, method=4)
+            ImageOps.exif_transpose(source, in_place=True)
+            image = source
+            if image.mode.startswith("I"):
+                # Tons de 16 bits: a conversão direta os saturaria em branco.
+                image = image.convert("I").point(lambda value: value * (1 / 256)).convert("L")
+            mode = "RGBA" if image.has_transparency_data else "RGB"
+            if image.mode != mode:
+                image = image.convert(mode)
+            image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+            image.info.clear()
+            image.save(buffer, format="WEBP", quality=_AVATAR_QUALITY, method=4)
+        finally:
+            source.close()
     except ValidationError:
         raise
     except Image.DecompressionBombError as error:
-        raise _image_too_large() from error
+        raise _image_too_large(AVATAR.max_pixels) from error
     except Exception as error:  # os decodificadores levantam tipos variados
         raise ValidationError(
             "Não foi possível ler a imagem. Tente outra foto.", code="invalid_content"

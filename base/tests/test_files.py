@@ -14,7 +14,7 @@ from django.db import transaction
 from django.db.migrations.writer import MigrationWriter
 from django.http import FileResponse, Http404
 from django.test import SimpleTestCase, TestCase
-from PIL import Image
+from PIL import Image, ImageFile
 
 from base import files
 from base.tests import samples
@@ -262,17 +262,59 @@ class SizeLimitTests(UploadCase):
             with self.subTest(name=name):
                 self.assertRefused(name, b"", files.DOCUMENT, "empty_file")
 
-    def test_an_image_with_too_many_pixels_is_refused_before_decoding(self) -> None:
-        with mock.patch.object(files, "MAX_IMAGE_PIXELS", 100):
-            self.assertRefused(
-                "a.png", samples.image_bytes("PNG", (11, 10)), files.DOCUMENT, "image_too_large"
-            )
-
     def test_a_decompression_bomb_is_a_validation_error(self) -> None:
         with mock.patch.object(Image, "MAX_IMAGE_PIXELS", 10):
             self.assertRefused(
                 "a.png", samples.image_bytes("PNG", (10, 10)), files.DOCUMENT, "image_too_large"
             )
+
+
+def flat_png(width: int, height: int) -> bytes:
+    """PNG liso em tons de cinza: muitos pixels, pouca memória no teste."""
+    return samples.image_bytes("PNG", (width, height), mode="L")
+
+
+class PixelLimitTests(UploadCase):
+    """O teto de pixels é de cada política: só a foto é decodificada em memória."""
+
+    def test_the_ceiling_of_each_policy(self) -> None:
+        self.assertEqual(files.AVATAR.max_pixels, 16_000_000)
+        self.assertEqual(files.DOCUMENT.max_pixels, 50_000_000)
+        self.assertEqual(files.EXAM.max_pixels, 50_000_000)
+
+    def test_a_photo_of_exactly_sixteen_megapixels_passes(self) -> None:
+        self.assertAccepted("a.png", flat_png(4000, 4000), files.AVATAR)
+
+    def test_above_sixteen_megapixels_is_refused_for_the_photo_only(self) -> None:
+        content = flat_png(4097, 4097)
+
+        error = self.refusal("a.png", content, files.AVATAR)
+
+        self.assertEqual(error.code, "image_too_large")
+        self.assertEqual(
+            error.messages, ["A imagem é grande demais. Envie uma de até 16 megapixels."]
+        )
+        for policy in (files.DOCUMENT, files.EXAM):
+            with self.subTest(policy=policy.kind):
+                self.assertAccepted("a.png", content, policy)
+        # Quem decodifica confere de novo, mesmo sem ``validate_upload`` antes.
+        with self.assertRaises(ValidationError) as caught:
+            files.reencode_image(samples.upload("a.png", content))
+        self.assertEqual(caught.exception.code, "image_too_large")
+
+    def test_documents_and_exams_stop_at_fifty_megapixels(self) -> None:
+        limit, above = flat_png(8000, 6250), flat_png(8000, 6251)
+        for policy in (files.DOCUMENT, files.EXAM):
+            with self.subTest(policy=policy.kind):
+                # Só o ``verify``: os pixels não são decodificados.
+                with mock.patch.object(ImageFile.ImageFile, "load", side_effect=AssertionError):
+                    self.assertAccepted("a.png", limit, policy)
+                error = self.refusal("a.png", above, policy)
+                self.assertEqual(error.code, "image_too_large")
+                self.assertEqual(
+                    error.messages,
+                    ["A imagem é grande demais. Envie uma de até 50 megapixels."],
+                )
 
 
 class FileValidatorTests(SimpleTestCase):
@@ -515,6 +557,44 @@ class ReencodeImageTests(SimpleTestCase):
         red = pixel(self.reencode(buffer.getvalue(), "foto.jpg").convert("RGB"), (2, 2))
         self.assertGreater(red[0], 200)
         self.assertLess(red[1], 60)
+
+    def test_a_twelve_megapixel_phone_photo_is_reencoded(self) -> None:
+        source = samples.image_bytes("JPEG", (4000, 3000))
+
+        self.assertEqual(self.reencode(source, "foto.jpg").size, (512, 384))
+
+    def test_rgb_and_rgba_photos_are_not_copied_by_a_conversion(self) -> None:
+        cases = {
+            "foto.jpg": samples.image_bytes("JPEG"),
+            "foto.png": samples.image_bytes("PNG", mode="RGBA"),
+        }
+        for name, content in cases.items():
+            with (
+                self.subTest(name=name),
+                mock.patch.object(Image.Image, "convert", side_effect=AssertionError("copiou")),
+            ):
+                files.reencode_image(samples.upload(name, content))
+
+    def test_gray_with_alpha_and_a_transparent_color_keep_the_transparency(self) -> None:
+        gray, colored = io.BytesIO(), io.BytesIO()
+        Image.new("LA", (16, 16), (100, 128)).save(gray, format="PNG")
+        red = (255, 0, 0)
+        Image.new("RGB", (16, 16), red).save(colored, format="PNG", transparency=red)
+
+        self.assertAlmostEqual(pixel(self.reencode(gray.getvalue()), (3, 3))[3], 128, delta=4)
+        self.assertEqual(pixel(self.reencode(colored.getvalue()), (3, 3))[3], 0)
+
+    def test_only_the_first_frame_of_an_animation_stays(self) -> None:
+        first, second = Image.new("RGB", (32, 32), "red"), Image.new("RGB", (32, 32), "blue")
+        for fmt, name in (("PNG", "foto.png"), ("WEBP", "foto.webp")):
+            with self.subTest(fmt=fmt):
+                buffer = io.BytesIO()
+                first.save(buffer, format=fmt, save_all=True, append_images=[second])
+
+                image = self.reencode(buffer.getvalue(), name)
+
+                self.assertFalse(getattr(image, "is_animated", False))
+                self.assertGreater(pixel(image.convert("RGB"), (5, 5))[0], 200)
 
     def test_a_truncated_photo_is_a_validation_error(self) -> None:
         content = samples.noise_png(64)
