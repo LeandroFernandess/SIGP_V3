@@ -215,7 +215,7 @@ def transaction(item: Mapping[str, Any], redact: Redactor) -> TransactionData:
         transaction_type=transaction_type,
         status=status,
         date=moment,
-        category=_text(_string(item.get("category")), models.CATEGORY_LENGTH),
+        category=_text(redact(_string(item.get("category"))), models.CATEGORY_LENGTH),
         payment_method=_code(payment.get("paymentMethod"), models.PAYMENT_METHOD_LENGTH),
         installment_number=_positive(metadata.get("installmentNumber")),
         total_installments=_positive(metadata.get("totalInstallments")),

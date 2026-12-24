@@ -421,6 +421,13 @@ class SanitizationTests(AdapterTestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(self.one_transaction(description=raw).description, expected)
 
+    def test_the_category_loses_the_holder_and_the_document(self) -> None:
+        item = self.one_transaction(category=f"Transfer {payloads.HOLDER} {payloads.CPF}")
+
+        self.assertEqual(item.category, "Transfer titular ***")
+        self.assertEqual(item.description, "Mercado do Bairro")
+        self.assert_clean(item)
+
     def test_texts_fit_the_columns_and_carry_no_null_byte(self) -> None:
         item = self.one_transaction(description="a\x00" + "b" * 400, category="c" * 300)
 
