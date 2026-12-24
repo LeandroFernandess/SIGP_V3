@@ -3,11 +3,11 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 4B (guias internas). Há cadastro, login pelo código SIGP ou pelo Google, logout,
-recuperação de senha, definição de senha, vínculo do Google, a política de privacidade, a escolha
-das seções, a sidebar que acompanha a escolha, o perfil, o Início e as guias internas, sobre o
-design system da Sprint 1. As telas de cada seção (tarefas, compras etc.) chegam a partir da
-Sprint 6.
+**Estado:** Sprint 5 (arquivos privados e perfil completo). Há cadastro, login pelo código SIGP ou
+pelo Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
+privacidade, a escolha das seções, a sidebar que acompanha a escolha, o perfil com foto e tema, o
+Início, as guias internas e a infraestrutura de arquivos privados, sobre o design system da
+Sprint 1. As telas de cada seção (tarefas, compras etc.) chegam a partir da Sprint 6.
 
 ## Pré-requisitos
 
@@ -132,6 +132,9 @@ tabela `sigp_cache`, login e recuperação de senha respondem 500.
   local, **não entra nem vincula**: é preciso entrar com código e senha e vincular.
 - **Definir senha** (Configurações → Segurança, só em conta sem senha): pede antes uma confirmação
   no Google, válida por 5 minutos. Depois disso a conta também entra com código e senha.
+- **Trocar senha** (mesma tela, só em conta com senha): senha atual, nova e confirmação. A sessão
+  em uso continua; as outras sessões da conta caem. Senha atual errada conta no limite do login, e a
+  confirmação recente (vincular e desvincular) deixa de valer.
 - **Vincular e desvincular** (mesma tela): uma conta Google por usuário. Só dá para desvincular
   com senha definida. As duas ações pedem a senha atual (a confirmação vale por 5 minutos), como
   no cofre: uma sessão esquecida aberta não basta para ligar outro Google à conta. O vínculo único
@@ -215,8 +218,12 @@ document.cookie = "sigp_google_simulado=email=ana@example.com&name=Ana; path=/";
   sem como desfazer. Se houver dados, a tela mostra as contagens e exige digitar o nome da seção.
   Cópias em backup expiram conforme a retenção. O log técnico registra só
   `sections.purge user=<id> section=<chave> rows=<n> files=<n>`.
-- **Configurações → Perfil:** nome e e-mail. Trocar o e-mail de uma conta com senha pede a senha
-  atual (senhas erradas contam no limite do login). O código SIGP nunca muda.
+- **Configurações → Perfil:** nome, e-mail e a foto atual. Trocar o e-mail de uma conta com senha
+  pede a senha atual (senhas erradas contam no limite do login). O código SIGP nunca muda.
+- **Configurações → Foto e tema** (`/configuracoes/foto-e-tema`): escolher, trocar e remover a foto
+  (JPEG, PNG ou WebP de até 2 MB, com prévia e aviso antes do envio) e o tema claro ou escuro. Sem
+  foto, aparecem as iniciais em SVG.
+- **Configurações → Segurança:** "Trocar senha" (ou "Definir senha") e o vínculo com o Google.
 - **Início:** saudação e código; sem seção ativa, o convite para ativar.
 
 ### API
@@ -228,14 +235,77 @@ Todas exigem sessão (401 sem ela) e, para escrever, o cabeçalho `X-CSRFToken`.
 | `GET /api/v1/sections/` | `{"onboarding_completed": bool, "sections": [{key, label, description, icon, path, available, enabled}]}`: o catálogo inteiro, na ordem da sidebar |
 | `PUT /api/v1/sections/` | Recebe `{"enabled": [...], "confirm_delete": [...]}` e responde como o `GET`. O primeiro envio conclui o onboarding |
 | `GET /api/v1/sections/<key>/impact/` | `{key, label, has_data, records, files, size_bytes, details}`; `details` são linhas prontas (`"2 arquivos, 48 MB"`). Exige onboarding concluído |
-| `GET /api/v1/me/` | `{code, full_name, email}` |
-| `PATCH /api/v1/me/` | `full_name`, `email` e, para trocar o e-mail de conta com senha, `current_password`. `code` é ignorado |
+| `GET /api/v1/me/` | `{code, full_name, email, theme, avatar_url}`; `avatar_url` é `null` sem foto |
+| `PATCH /api/v1/me/` | `full_name`, `email`, `theme` (`light` ou `dark`) e, para trocar o e-mail de conta com senha, `current_password`. `code` é ignorado |
+| `GET /api/v1/me/avatar/` | A própria foto (`image/webp`, `private, no-store`, `nosniff`); 404 sem foto |
+| `POST /api/v1/me/avatar/` | `multipart/form-data`, campo `avatar`: envia ou troca. Responde como o `GET /api/v1/me/` |
+| `DELETE /api/v1/me/avatar/` | Remove a foto (repetir não é erro). Responde como o `GET /api/v1/me/` |
+| `POST /api/v1/auth/password/change/` | `current_password`, `new_password`, `new_password_confirm`; 204. Conta sem senha recebe 400 `password_not_set` |
+
+`GET /api/v1/auth/session/` traz no `user` os mesmos `theme` e `avatar_url`.
 
 No `PUT`, `enabled` é o **conjunto completo** de seções ativas. `confirm_delete` (lista, ou um texto
 só) autoriza apagar os dados das seções que estão sendo desativadas; chaves que continuam ativas
 são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indisponível, no campo
 `enabled` ou `confirm_delete`; e `confirm_delete_required`, quando há dados e falta a confirmação
 (nada é alterado).
+
+## Arquivos privados
+
+Todo arquivo enviado pelo usuário é privado (PRD §15.4).
+
+- **Onde ficam:** em `MEDIA_ROOT` (padrão `./media`; no Docker, o volume `media_data` em
+  `/app/media`), no caminho `users/<user_uuid>/<seção>/<uuid4>.<ext>`. Do nome original só sobra a
+  extensão.
+- **Sem `/media/`:** não há `MEDIA_URL` nem rota que sirva a pasta, nem com `DEBUG=True`. Um arquivo
+  só sai por um endpoint que confere a sessão e o dono. O Vite também repassa `/media/` ao Django,
+  para o 404 ser o mesmo.
+- **Foto de perfil:** é o único arquivo regravado. Vira WebP de até 512 px no lado maior, com a
+  orientação do EXIF aplicada, a transparência preservada e **nenhum metadado** (EXIF, localização,
+  perfil de cor). Só existe `/api/v1/me/avatar/`: não há rota por usuário nem por nome de arquivo.
+  O `?v=` do endereço muda a cada foto.
+- **Limites:** foto 2 MB; documentos e exames 10 MB; uma requisição inteira, 12 MB (acima disso,
+  413 `request_too_large`, sem ler o corpo). Em produção o proxy precisa aplicar o mesmo teto. São
+  constantes em `base/files.py` e `core/settings.py`, não variáveis de ambiente.
+- **Tipos aceitos**, conferidos pelo conteúdo (o `Content-Type` do navegador é ignorado):
+
+  | Uso | Extensões |
+  |---|---|
+  | Foto | `jpg`, `jpeg`, `png`, `webp` |
+  | Exames | `pdf` e imagens: `jpg`, `jpeg`, `png`, `webp`, `gif`, `avif`, `heic`, `heif` |
+  | Documentos | os de exames mais `docx`, `xlsx`, `xls`, `ods`, `csv` |
+
+  SVG, HTML, executáveis e arquivos com macro nunca entram. A checagem não é um antivírus: PDF e XLS
+  são conferidos só pela assinatura.
+- **HEIC (fotos de iPhone):** aceito em documentos e exames, com `pillow-heif`. Só foi testado com
+  arquivos gerados pelo próprio `pillow-heif`, não com a foto de um iPhone. A foto de perfil não
+  aceita HEIC (o Safari costuma converter para JPEG ao enviar). A wheel do `pillow-heif` traz o
+  libheif e o x265, sob GPLv2: vale conferir antes de distribuir a imagem Docker.
+- **Exclusão:** trocar, remover ou excluir a conta apaga o arquivo depois do commit; um rollback o
+  preserva. Cópias em backup expiram conforme a retenção.
+
+### Como as próximas apps usam `base/files.py`
+
+```python
+from base.files import DOCUMENT, FileValidator, UploadTo, protected_file_response
+
+# No model (um OwnedModel): caminho privado com o UUID do dono.
+file = models.FileField(upload_to=UploadTo("documents"), max_length=150,
+                        validators=[FileValidator("document")])
+```
+
+1. **Entrada:** `FileValidator` no campo, ou `validate_upload(arquivo, DOCUMENT)` (ou `EXAM`) no
+   serializer. Os dois leem o conteúdo sem executar nem descompactar.
+2. **Download:** numa view que já filtrou pelo dono (`OwnedViewSet`),
+   `protected_file_response(obj.file, filename=...)`. O padrão é baixar; `inline=True, sandbox=True`
+   abre um PDF sem deixar script dele rodar na origem do SIGP.
+3. **Troca e exclusão:** guarde o nome antes e chame `delete_on_commit(storage, nome)` na mesma
+   transação. Na desativação de uma seção, o serviço de purga já faz isso com os `StoredFile`
+   devolvidos pela app ([Como adicionar uma seção](#como-adicionar-uma-seção-nova-ao-catálogo)).
+4. **Testes:** `base.tests.utils.use_temporary_media` (nunca grave em `media/`) e os arquivos de
+   exemplo de `base/tests/samples.py`.
+
+No frontend, `components/ImageUpload.tsx` cuida da prévia e do aviso de tipo e tamanho.
 
 ## Guias internas
 
@@ -407,7 +477,7 @@ npm run test:e2e --prefix frontend                     # Playwright + axe em 375
 O E2E faz o build da SPA e sobe o Django e o Vite em `127.0.0.1:8000` e `:5173` (as portas
 precisam estar livres; pare a stack do Compose). O Django sobe com `testserver`, num banco
 descartável (`test_sigp_e2e`): as contas dos testes **não** entram no banco de desenvolvimento nem
-consomem códigos dele. Ele também liga o Google simulado, então o E2E não precisa de credenciais
+consomem códigos dele. As fotos enviadas vão para uma pasta temporária, não para `media/`. Ele também liga o Google simulado, então o E2E não precisa de credenciais
 nem de internet. As telas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a página servida pelo
 Django (tema e CSP).
 
@@ -484,7 +554,7 @@ As cores de estado (`danger`, `success`, `warning`) vão sempre com ícone e tex
 Ficam em `frontend/src/components/`, um por arquivo, com TSDoc: `Button`, `IconButton`, `Input`,
 `Textarea`, `Select`, `Checkbox`, `Switch`, `Card`, `List` (tabela que vira cartões abaixo de
 768 px), `Badge`, `Modal`, `ConfirmModal`, `Toast` (`ToastProvider` e `useToast`), `EmptyState`,
-`Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar`, `Spinner` e `LoadError`. O layout interno é o
+`Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar`, `ImageUpload`, `Spinner` e `LoadError`. O layout interno é o
 `app/AppShell.tsx`: sidebar fixa a partir de 1024 px e gaveta abaixo disso; a `TabBar` fica na topbar.
 
 Camada modal nova usa o hook `hooks/useDialog.ts` (foco preso, Esc e devolução do foco). Cada tela
@@ -503,8 +573,11 @@ define o título com `hooks/useDocumentTitle.ts`.
 
 ### Tema
 
-A escolha fica no cookie `sigp_theme`, e o Django já entrega `<html data-theme="…">`: o do usuário
-logado (`User.theme`) ou, sem sessão, o do cookie. Gravar o tema no usuário chega na Sprint 5.
+O Django já entrega `<html data-theme="…">`: o do usuário logado (`User.theme`) ou, sem sessão, o do
+cookie `sigp_theme`. O botão da topbar e "Tema escuro" (Configurações → Foto e tema) aplicam na hora
+em todas as guias; com sessão, também gravam na conta. Se a gravação falhar, a tela volta ao tema
+anterior e avisa. No login vale o tema da conta (mesmo que o navegador mostrasse outro); ao sair, o
+navegador continua com o último.
 
 ## Comandos do projeto
 
@@ -518,8 +591,8 @@ logado (`User.theme`) ou, sem sessão, o do cookie. Gravar o tema no usuário ch
 
 ```text
 core/      projeto Django (settings único, rotas)
-base/      models base, isolamento por dono, erros da API, health, página da SPA
-accounts/  usuário, código SIGP, login, Google (allauth e simulador), perfil, /api/v1/auth/ e /me/
+base/      models base, isolamento por dono, arquivos privados, erros da API, health, página da SPA
+accounts/  usuário, código SIGP, login, Google (allauth e simulador), perfil e foto, /api/v1/auth/ e /me/
 sections/  catálogo, escolha das seções, exclusão de dados ao desativar, /api/v1/sections/
 frontend/  SPA (Vite)
   src/app/            rotas, endereço, layout interno e provedores
@@ -527,7 +600,7 @@ frontend/  SPA (Vite)
   src/components/     componentes do design system
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
-  src/features/       sessão, fluxo do Google, catálogo de seções e perfil
+  src/features/       sessão, fluxo do Google, catálogo de seções, perfil, foto e tema
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste
