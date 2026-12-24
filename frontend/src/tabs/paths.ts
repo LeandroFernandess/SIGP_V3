@@ -1,0 +1,71 @@
+/* O que cada endereço do app é para as guias: seção, destino, rótulo e ícone. */
+import { SECTION_PATHS, SETTINGS_ITEM, HOME_ITEM, type SectionKey } from "../app/sections";
+import { sectionIcon, type Section } from "../features/sections/catalog";
+import type { IconName } from "../icons/registry";
+
+const SETTINGS_PAGES: Readonly<Record<string, string>> = {
+  "/configuracoes/perfil": "Perfil",
+  "/configuracoes/secoes": "Seções",
+  "/configuracoes/seguranca": "Segurança",
+};
+
+/** Só o caminho, sem query nem âncora. */
+export const pathnameOf = (path: string): string => path.split(/[?#]/, 1)[0] ?? path;
+
+const isUnder = (pathname: string, root: string) =>
+  pathname === root || pathname.startsWith(`${root}/`);
+
+const sectionAt = (path: string) => {
+  const pathname = pathnameOf(path);
+  return SECTION_PATHS.find((item) => isUnder(pathname, item.path));
+};
+
+/** A seção dona do endereço, se for de uma. */
+export const sectionKeyOf = (path: string): SectionKey | undefined => sectionAt(path)?.key;
+
+/**
+ * O item da sidebar a que o endereço pertence: `/`, `/configuracoes` ou a raiz da
+ * seção. Um endereço desconhecido é o próprio destino.
+ */
+export function destinationOf(path: string): string {
+  const pathname = pathnameOf(path);
+  if (isUnder(pathname, SETTINGS_ITEM.to)) return SETTINGS_ITEM.to;
+  return sectionAt(path)?.path ?? pathname;
+}
+
+/** Se o endereço é uma tela privada, que vive dentro das guias (PRD §9.5). */
+export function isAppPath(path: string): boolean {
+  const pathname = pathnameOf(path);
+  return (
+    pathname === HOME_ITEM.to ||
+    isUnder(pathname, SETTINGS_ITEM.to) ||
+    sectionAt(path) !== undefined
+  );
+}
+
+/** O que a barra mostra para uma guia. */
+export interface TabLabel {
+  label: string;
+  icon: IconName;
+}
+
+/**
+ * Rótulo e ícone conforme a tela atual da guia. O rótulo é o mesmo título da
+ * tela; o das seções vem do catálogo da API.
+ *
+ * @param path - rota da guia
+ * @param sections - catálogo, quando já chegou
+ */
+export function describePath(path: string, sections: readonly Section[] | undefined): TabLabel {
+  const pathname = pathnameOf(path);
+  if (pathname === HOME_ITEM.to) return { label: HOME_ITEM.label, icon: HOME_ITEM.icon };
+  if (isUnder(pathname, SETTINGS_ITEM.to)) {
+    return { label: SETTINGS_PAGES[pathname] ?? SETTINGS_ITEM.label, icon: SETTINGS_ITEM.icon };
+  }
+  const key = sectionKeyOf(path);
+  if (!key) return { label: "Página não encontrada", icon: "info" };
+  const section = sections?.find((item) => item.key === key);
+  return section
+    ? { label: section.label, icon: sectionIcon(section.icon) }
+    : { label: "Seção", icon: "info" };
+}
