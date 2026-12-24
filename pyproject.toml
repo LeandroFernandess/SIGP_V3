@@ -33,6 +33,7 @@ files = [
     "sections",
     "dashboard",
     "todos",
+    "shopping",
     "scripts",
     "manage.py",
 ]
@@ -69,6 +70,7 @@ module = [
     "sections.tests.*",
     "dashboard.tests.*",
     "todos.tests.*",
+    "shopping.tests.*",
 ]
 disallow_untyped_defs = false
 disallow_untyped_calls = false
@@ -77,7 +79,7 @@ disallow_subclassing_any = false
 
 [tool.coverage.run]
 branch = true
-source = ["core", "base", "accounts", "sections", "dashboard", "todos", "scripts"]
+source = ["core", "base", "accounts", "sections", "dashboard", "todos", "shopping", "scripts"]
 omit = ["*/migrations/*", "*/tests/*", "core/asgi.py", "core/wsgi.py"]
 # O teste de concorrência cria usuários em threads.
 concurrency = ["thread"]

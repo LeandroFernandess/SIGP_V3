@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "sections",
     "dashboard",
     "todos",
+    "shopping",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",

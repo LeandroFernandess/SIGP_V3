@@ -263,6 +263,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shopping/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Itens de compra do usuário. */
+        get: operations["shopping_list"];
+        put?: never;
+        /** @description Itens de compra do usuário. */
+        post: operations["shopping_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Itens de compra do usuário. */
+        get: operations["shopping_retrieve"];
+        /** @description Itens de compra do usuário. */
+        put: operations["shopping_update"];
+        post?: never;
+        /** @description Itens de compra do usuário. */
+        delete: operations["shopping_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Itens de compra do usuário. */
+        patch: operations["shopping_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/shopping/{id}/purchase/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Marca como comprado. */
+        post: operations["shopping_purchase_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/{id}/unpurchase/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Volta à lista do que falta comprar. */
+        post: operations["shopping_unpurchase_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/clear-purchased/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Apaga os itens comprados do usuário. */
+        post: operations["shopping_clear_purchased_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/counters/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Total, pendentes e comprados. */
+        get: operations["shopping_counters_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shopping/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Categorias com os rótulos. */
+        get: operations["shopping_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/todos/": {
         parameters: {
             query?: never;
@@ -390,18 +513,6 @@ export interface components {
             avatar: string;
         };
         /**
-         * @description * `personal` - Pessoal
-         *     * `work` - Trabalho
-         *     * `studies` - Estudos
-         *     * `health` - Saúde
-         *     * `finance` - Finanças
-         *     * `shopping` - Compras
-         *     * `projects` - Projetos
-         *     * `other` - Outros
-         * @enum {string}
-         */
-        CategoryEnum: "personal" | "work" | "studies" | "health" | "finance" | "shopping" | "projects" | "other";
-        /**
          * @description Uma escolha fixa: o valor gravado e o rótulo em português.
          *
          *     A tela monta os seletores com isto, sem repetir a lista de rótulos.
@@ -409,6 +520,10 @@ export interface components {
         Choice: {
             readonly value: string;
             readonly label: string;
+        };
+        /** @description Quantos itens comprados foram apagados. */
+        ClearPurchased: {
+            readonly removed: number;
         };
         /** @description Aceite da política depois do primeiro login pelo Google (RF17.1). */
         Consent: {
@@ -423,6 +538,21 @@ export interface components {
             /** Usuário */
             username: string;
             password: string;
+        };
+        PaginatedShoppingItemList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ShoppingItem"][];
         };
         PaginatedTodoList: {
             /** @example 123 */
@@ -470,6 +600,28 @@ export interface components {
             /** @description Exigida para trocar o e-mail de uma conta com senha. */
             current_password?: string;
         };
+        /** @description Um item. A compra muda só pelas ações ``purchase`` e ``unpurchase``. */
+        PatchedShoppingItem: {
+            readonly id?: number;
+            /** Item */
+            name?: string;
+            quantity?: number;
+            /** Categoria */
+            category?: components["schemas"]["ShoppingItemCategoryEnum"];
+            readonly category_label?: string;
+            /** Comprado */
+            readonly is_purchased?: boolean;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at?: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at?: string;
+        };
         /** @description Uma tarefa. A conclusão muda só pelas ações ``complete`` e ``reopen``. */
         PatchedTodo: {
             readonly id?: number;
@@ -478,7 +630,7 @@ export interface components {
             /** Descrição */
             description?: string;
             /** Categoria */
-            category?: components["schemas"]["CategoryEnum"];
+            category?: components["schemas"]["TodoCategoryEnum"];
             readonly category_label?: string;
             /** Prioridade */
             priority?: components["schemas"]["PriorityEnum"];
@@ -590,6 +742,51 @@ export interface components {
             /** @description Foto, se houver. */
             readonly avatar_url: string | null;
         };
+        /** @description Totais dos itens do usuário. */
+        ShoppingCounters: {
+            readonly total: number;
+            readonly pending: number;
+            readonly purchased: number;
+        };
+        /** @description Um item. A compra muda só pelas ações ``purchase`` e ``unpurchase``. */
+        ShoppingItem: {
+            readonly id: number;
+            /** Item */
+            name: string;
+            quantity?: number;
+            /** Categoria */
+            category?: components["schemas"]["ShoppingItemCategoryEnum"];
+            readonly category_label: string;
+            /** Comprado */
+            readonly is_purchased: boolean;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `food` - Alimentos
+         *     * `drinks` - Bebidas
+         *     * `cleaning` - Limpeza
+         *     * `hygiene` - Higiene
+         *     * `pharmacy` - Farmácia
+         *     * `clothing` - Vestuário
+         *     * `electronics` - Eletrônicos
+         *     * `pets` - Animais
+         *     * `other` - Outros
+         * @enum {string}
+         */
+        ShoppingItemCategoryEnum: "food" | "drinks" | "cleaning" | "hygiene" | "pharmacy" | "clothing" | "electronics" | "pets" | "other";
+        /** @description Categorias, na ordem do agrupamento. */
+        ShoppingOptions: {
+            readonly categories: components["schemas"]["Choice"][];
+        };
         /** @description Cadastro local (RF01.1). */
         Signup: {
             full_name: string;
@@ -613,7 +810,7 @@ export interface components {
             /** Descrição */
             description?: string;
             /** Categoria */
-            category?: components["schemas"]["CategoryEnum"];
+            category?: components["schemas"]["TodoCategoryEnum"];
             readonly category_label: string;
             /** Prioridade */
             priority?: components["schemas"]["PriorityEnum"];
@@ -636,6 +833,18 @@ export interface components {
              */
             readonly updated_at: string;
         };
+        /**
+         * @description * `personal` - Pessoal
+         *     * `work` - Trabalho
+         *     * `studies` - Estudos
+         *     * `health` - Saúde
+         *     * `finance` - Finanças
+         *     * `shopping` - Compras
+         *     * `projects` - Projetos
+         *     * `other` - Outros
+         * @enum {string}
+         */
+        TodoCategoryEnum: "personal" | "work" | "studies" | "health" | "finance" | "shopping" | "projects" | "other";
         /** @description Totais das tarefas do usuário. */
         TodoCounters: {
             readonly total: number;
@@ -1073,6 +1282,253 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SectionImpact"];
+                };
+            };
+        };
+    };
+    shopping_list: {
+        parameters: {
+            query?: {
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedShoppingItemList"];
+                };
+            };
+        };
+    };
+    shopping_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["ShoppingItem"];
+                "multipart/form-data": components["schemas"]["ShoppingItem"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+        };
+    };
+    shopping_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este item de compra. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+        };
+    };
+    shopping_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este item de compra. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoppingItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["ShoppingItem"];
+                "multipart/form-data": components["schemas"]["ShoppingItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+        };
+    };
+    shopping_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este item de compra. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shopping_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este item de compra. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedShoppingItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedShoppingItem"];
+                "multipart/form-data": components["schemas"]["PatchedShoppingItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+        };
+    };
+    shopping_purchase_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este item de compra. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+        };
+    };
+    shopping_unpurchase_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este item de compra. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingItem"];
+                };
+            };
+        };
+    };
+    shopping_clear_purchased_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearPurchased"];
+                };
+            };
+        };
+    };
+    shopping_counters_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingCounters"];
+                };
+            };
+        };
+    };
+    shopping_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoppingOptions"];
                 };
             };
         };

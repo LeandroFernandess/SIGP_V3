@@ -398,6 +398,247 @@ paths:
               schema:
                 $ref: '#/components/schemas/SectionImpact'
           description: ''
+  /api/v1/shopping/:
+    get:
+      operationId: shopping_list
+      description: Itens de compra do usuário.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedShoppingItemList'
+          description: ''
+    post:
+      operationId: shopping_create
+      description: Itens de compra do usuário.
+      tags:
+      - shopping
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShoppingItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShoppingItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShoppingItem'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingItem'
+          description: ''
+  /api/v1/shopping/{id}/:
+    get:
+      operationId: shopping_retrieve
+      description: Itens de compra do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este item de compra.
+        required: true
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingItem'
+          description: ''
+    put:
+      operationId: shopping_update
+      description: Itens de compra do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este item de compra.
+        required: true
+      tags:
+      - shopping
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShoppingItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShoppingItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShoppingItem'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingItem'
+          description: ''
+    patch:
+      operationId: shopping_partial_update
+      description: Itens de compra do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este item de compra.
+        required: true
+      tags:
+      - shopping
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedShoppingItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedShoppingItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedShoppingItem'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingItem'
+          description: ''
+    delete:
+      operationId: shopping_destroy
+      description: Itens de compra do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este item de compra.
+        required: true
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/shopping/{id}/purchase/:
+    post:
+      operationId: shopping_purchase_create
+      description: Marca como comprado.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este item de compra.
+        required: true
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingItem'
+          description: ''
+  /api/v1/shopping/{id}/unpurchase/:
+    post:
+      operationId: shopping_unpurchase_create
+      description: Volta à lista do que falta comprar.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este item de compra.
+        required: true
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingItem'
+          description: ''
+  /api/v1/shopping/clear-purchased/:
+    post:
+      operationId: shopping_clear_purchased_create
+      description: Apaga os itens comprados do usuário.
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClearPurchased'
+          description: ''
+  /api/v1/shopping/counters/:
+    get:
+      operationId: shopping_counters_retrieve
+      description: Total, pendentes e comprados.
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingCounters'
+          description: ''
+  /api/v1/shopping/options/:
+    get:
+      operationId: shopping_options_retrieve
+      description: Categorias com os rótulos.
+      tags:
+      - shopping
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShoppingOptions'
+          description: ''
   /api/v1/todos/:
     get:
       operationId: todos_list
@@ -706,26 +947,6 @@ components:
           description: JPEG, PNG ou WebP de até 2 MB.
       required:
       - avatar
-    CategoryEnum:
-      enum:
-      - personal
-      - work
-      - studies
-      - health
-      - finance
-      - shopping
-      - projects
-      - other
-      type: string
-      description: |-
-        * `personal` - Pessoal
-        * `work` - Trabalho
-        * `studies` - Estudos
-        * `health` - Saúde
-        * `finance` - Finanças
-        * `shopping` - Compras
-        * `projects` - Projetos
-        * `other` - Outros
     Choice:
       type: object
       description: |-
@@ -742,6 +963,15 @@ components:
       required:
       - label
       - value
+    ClearPurchased:
+      type: object
+      description: Quantos itens comprados foram apagados.
+      properties:
+        removed:
+          type: integer
+          readOnly: true
+      required:
+      - removed
     Consent:
       type: object
       description: Aceite da política depois do primeiro login pelo Google (RF17.1).
@@ -774,6 +1004,29 @@ components:
       required:
       - password
       - username
+    PaginatedShoppingItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShoppingItem'
     PaginatedTodoList:
       type: object
       required:
@@ -873,6 +1126,42 @@ components:
           type: string
           writeOnly: true
           description: Exigida para trocar o e-mail de uma conta com senha.
+    PatchedShoppingItem:
+      type: object
+      description: Um item. A compra muda só pelas ações ``purchase`` e ``unpurchase``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Item
+          maxLength: 100
+        quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ShoppingItemCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        is_purchased:
+          type: boolean
+          readOnly: true
+          title: Comprado
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
     PatchedTodo:
       type: object
       description: Uma tarefa. A conclusão muda só pelas ações ``complete`` e ``reopen``.
@@ -890,7 +1179,7 @@ components:
           maxLength: 2000
         category:
           allOf:
-          - $ref: '#/components/schemas/CategoryEnum'
+          - $ref: '#/components/schemas/TodoCategoryEnum'
           title: Categoria
         category_label:
           type: string
@@ -1150,6 +1439,99 @@ components:
       - full_name
       - onboarding_completed
       - theme
+    ShoppingCounters:
+      type: object
+      description: Totais dos itens do usuário.
+      properties:
+        total:
+          type: integer
+          readOnly: true
+        pending:
+          type: integer
+          readOnly: true
+        purchased:
+          type: integer
+          readOnly: true
+      required:
+      - pending
+      - purchased
+      - total
+    ShoppingItem:
+      type: object
+      description: Um item. A compra muda só pelas ações ``purchase`` e ``unpurchase``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Item
+          maxLength: 100
+        quantity:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ShoppingItemCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        is_purchased:
+          type: boolean
+          readOnly: true
+          title: Comprado
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - category_label
+      - created_at
+      - id
+      - is_purchased
+      - name
+      - updated_at
+    ShoppingItemCategoryEnum:
+      enum:
+      - food
+      - drinks
+      - cleaning
+      - hygiene
+      - pharmacy
+      - clothing
+      - electronics
+      - pets
+      - other
+      type: string
+      description: |-
+        * `food` - Alimentos
+        * `drinks` - Bebidas
+        * `cleaning` - Limpeza
+        * `hygiene` - Higiene
+        * `pharmacy` - Farmácia
+        * `clothing` - Vestuário
+        * `electronics` - Eletrônicos
+        * `pets` - Animais
+        * `other` - Outros
+    ShoppingOptions:
+      type: object
+      description: Categorias, na ordem do agrupamento.
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+      required:
+      - categories
     Signup:
       type: object
       description: Cadastro local (RF01.1).
@@ -1201,7 +1583,7 @@ components:
           maxLength: 2000
         category:
           allOf:
-          - $ref: '#/components/schemas/CategoryEnum'
+          - $ref: '#/components/schemas/TodoCategoryEnum'
           title: Categoria
         category_label:
           type: string
@@ -1242,6 +1624,26 @@ components:
       - priority_label
       - title
       - updated_at
+    TodoCategoryEnum:
+      enum:
+      - personal
+      - work
+      - studies
+      - health
+      - finance
+      - shopping
+      - projects
+      - other
+      type: string
+      description: |-
+        * `personal` - Pessoal
+        * `work` - Trabalho
+        * `studies` - Estudos
+        * `health` - Saúde
+        * `finance` - Finanças
+        * `shopping` - Compras
+        * `projects` - Projetos
+        * `other` - Outros
     TodoCounters:
       type: object
       description: Totais das tarefas do usuário.

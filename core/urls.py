@@ -25,6 +25,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/me/avatar/", MeAvatarView.as_view(), name="me-avatar"),
     path("api/v1/sections/", include("sections.urls")),
     path("api/v1/todos/", include("todos.urls")),
+    path("api/v1/shopping/", include("shopping.urls")),
     path("_allauth/", include("allauth.headless.urls")),
     # Antes de allauth.urls: o callback do SIGP substitui o do provedor.
     path("accounts/google/login/callback/", google_callback, name="google_callback"),
