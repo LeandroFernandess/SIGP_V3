@@ -1,8 +1,8 @@
 # PRD — SIGP: Sistema Inteligente de Gestão Pessoal
 
-> **Versão:** 1.2 (revisão de pontos do registro de IA; aguardando aprovação para implementar)
-> **Data:** 2026-12-21
-> **Status:** todas as 38 decisões tomadas pelo autor em 2026-12-16 (seção 21.1). Aguardando aprovação para começar a Sprint 0.
+> **Versão:** 1.3 (seção Finanças pelo Pluggy Passport, só para o `SIGP01`)
+> **Data:** 2026-12-24
+> **Status:** todas as 40 decisões tomadas pelo autor (seção 21.1); nenhuma pendente (seção 21.2).
 > **Domínio de produção previsto:** `sigpbr.com.br` `[A VALIDAR]`
 > **Stack núcleo:** Backend Python 3.15 · Django 6.1 · Django REST Framework · PostgreSQL 18 · django-allauth headless (Google) — Frontend React 19 · TypeScript 6.0 · Vite 8 · Tailwind CSS 4 · ícones Lucide e ilustrações em SVG — Infra Docker Compose (dev) · Docker Swarm + Traefik (prod)
 
@@ -32,6 +32,7 @@
   - [5.3 EngendrarSystem (github.com/LeandroFernandess/EngendrarSystem)](#53-engendrarsystem-githubcomleandrofernandessengendrarsystem)
   - [5.4 Mobbin (padrões de interação)](#54-mobbin-padrões-de-interação)
   - [5.5 Awwwards](#55-awwwards)
+  - [5.6 Pluggy Passport (documentação e teste de 2026-12-24)](#56-pluggy-passport-documentação-e-teste-de-2026-12-24)
 
 **[Parte 2 — Requisitos](#parte-2--requisitos)**
 
@@ -59,6 +60,7 @@
   - [RF21 — Autenticação em dois fatores (2FA)](#rf21--autenticação-em-dois-fatores-2fa)
   - [RF22 — Estudos: livros e modo leitura (studies)](#rf22--estudos-livros-e-modo-leitura-studies)
   - [RF23 — Administração do sistema pelo SIGP01](#rf23--administração-do-sistema-pelo-sigp01)
+  - [RF24 — Finanças (finances)](#rf24--finanças-finances)
 - [7. Requisitos não funcionais](#7-requisitos-não-funcionais)
 
 **[Parte 3 — Dados, regras, arquitetura e apps](#parte-3--dados-regras-arquitetura-e-apps)**
@@ -114,6 +116,7 @@
   - [15.8 Ameaças principais e mitigação](#158-ameaças-principais-e-mitigação)
   - [15.9 Leitura de laudos por IA (D-28)](#159-leitura-de-laudos-por-ia-d-28)
   - [15.10 IA: Hermes, OpenCode, privacidade e segurança (RF16, RF19, RF20, RF22, RF23, RF10.3)](#1510-ia-hermes-opencode-privacidade-e-segurança-rf16-rf19-rf20-rf22-rf23-rf103)
+  - [15.11 Integração financeira (RF24)](#1511-integração-financeira-rf24)
 - [16. Plano de deploy (Docker Swarm + Traefik)](#16-plano-de-deploy-docker-swarm--traefik)
   - [16.1 Estado atual da infraestrutura (fatos de 2026-12-16 [A VALIDAR antes da Sprint 13])](#161-estado-atual-da-infraestrutura-fatos-de-2026-12-16-a-validar-antes-da-sprint-13)
   - [16.2 Topologia de produção](#162-topologia-de-produção)
@@ -139,6 +142,7 @@
   - [Sprint 4 — Seções, onboarding, sidebar e Início](#sprint-4--seções-onboarding-sidebar-e-início)
   - [Sprint 4B — Guias internas](#sprint-4b--guias-internas)
   - [Sprint 5 — Foto de perfil, tema e infraestrutura de arquivos privados](#sprint-5--foto-de-perfil-tema-e-infraestrutura-de-arquivos-privados)
+  - [Sprint 5B — Finanças (Open Finance via Pluggy Passport)](#sprint-5b--finanças-open-finance-via-pluggy-passport)
   - [Sprint 6 — Lista de tarefas e Compras](#sprint-6--lista-de-tarefas-e-compras)
   - [Sprint 7 — Links úteis e Lista de desejos](#sprint-7--links-úteis-e-lista-de-desejos)
   - [Sprint 8 — Renda mensal e Lembretes](#sprint-8--renda-mensal-e-lembretes)
@@ -273,6 +277,7 @@ O SIGP tem **um único perfil funcional: o titular da conta**. Não há papéis,
 - Seção IA com chat e histórico (RF16), assistente contextual em todas as seções (RF19), melhorias do sistema pelo `SIGP01` via pull request (RF20) e leitura de laudos por IA (RF10.3).
 - Autenticação em dois fatores por app autenticador ou chave de acesso (passkey), com códigos de recuperação (RF21, D-38).
 - Seção Estudos: livros em PDF, modo leitura e tradução por IA (RF22).
+- Seção Finanças (`finances`, RF24), só para o `SIGP01`: contas, extrato, cartões, faturas fechadas e parcelamentos do Open Finance do próprio autor, lidos do Pluggy Passport.
 - Administração do sistema pelo `SIGP01` no Django Admin, sem dados privados dos usuários (RF23).
 - Interface em React + TypeScript + Tailwind, baseada em SVG (RNF13).
 - Docker Compose para desenvolvimento, Docker Swarm + Traefik para produção, backup e restauração.
@@ -283,6 +288,7 @@ O SIGP tem **um único perfil funcional: o titular da conta**. Não há papéis,
 - Funcionalidades do SIGP antigo que não estão nos requisitos: Gastos (fixos e de crédito), Relatório financeiro, Anotações, Treinos (musculação e corrida), Suporte e preferências de notificação por e-mail (seção 20).
 - Migração de dados do SIGP antigo (Firebase) para o novo sistema (D-15).
 - Notificações por e-mail ou push de lembretes (sem fila assíncrona em V1).
+- Open Finance para os demais usuários, outros bancos e uso comercial (exigiria plano pago do agregador e consentimento por pessoa; seção 20).
 - Aplicativo móvel nativo. A V1 é web responsiva.
 
 ### 3.3 Premissas e restrições
@@ -310,6 +316,7 @@ O SIGP tem **um único perfil funcional: o titular da conta**. Não há papéis,
 | Imagens HEIC (fotos de iPhone) | O Pillow lê JPEG, PNG, WebP, GIF e AVIF sozinho (documentação do Pillow). HEIC/HEIF não está na lista e exige o plugin `pillow-heif` (1.9.0 no PyPI; o código é BSD-3, a wheel binária é GPLv2 pelas bibliotecas embutidas). Não confirmei se o iPhone já converte para JPEG no upload pelo navegador. | HEIC aceito em documentos e exames com o `pillow-heif` na Sprint 5 (2026-12-24), testado só com arquivos gerados por ele. O envio de uma foto por um iPhone real não foi testado; o Safari costuma converter para JPEG `[A VALIDAR]`. |
 | Macros em planilhas XLS | O formato antigo do Excel (`.xls`) pode conter macros, e detectá-las exige biblioteca nova. | O `.xls` é aceito, servido só como download para o próprio dono (seção 15.4). Risco registrado (R21). |
 | Hermes Agent | Analisado pelo código e pela ajuda da instalação do Mac (Hermes Agent v1.0.3, 2026-09-24). A versão da VPS não foi conferida. Fatos usados: servidor de API compatível com OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/runs` com eventos e aprovação, `/api/sessions`), protegido por `API_SERVER_KEY`, porta padrão 8642 em `127.0.0.1`; perfis isolados (`hermes profile`) e roteamento por perfil (`/p/<perfil>/`); ferramentas configuráveis por plataforma (`platform_toolsets`); memória própria sempre ativa em cada perfil (`MEMORY.md`/`USER.md`); provedores OpenCode Go e Zen suportados; provedores reserva (`hermes fallback`). Verificados na documentação em 2026-12-10: `API_SERVER_ENABLED=true` + `API_SERVER_KEY` habilitam o servidor de API, que sobe com `hermes gateway`; evento `hermes.tool.progress`; REST de sessões (`POST /api/sessions/<id>/chat` e `/chat/stream`, com eventos `assistant.delta`, `assistant.commentary`, `tool.started`, `tool.completed`, `run.completed`, e `GET /api/sessions/<id>/messages`); `/v1/skills` e `/v1/toolsets` enumeram capacidades sem perguntar ao modelo; `gateway.api_server.max_concurrent_runs` (padrão 10); `gateway.platforms.api_server.direct_model_requests` para modelo explícito sem `provider`; `hermes webapp` (UI própria com login, não usada pelo SIGP); `hermes proxy` só cobre os provedores OAuth que suporta (nous e xai), não o OpenCode Go. | Não confirmado: se o `platform_toolsets` aceita a plataforma do servidor de API, se o servidor de API repassa PDF e imagem ao modelo, se sessões feitas por `/v1/chat/completions` ficam gravadas no Hermes, como criar e apagar perfis sem acesso de shell e se o `hermes gateway install` do Hermes pessoal roda como serviço no host. Tudo isso é validado na Sprint 9C e na Sprint 13 `[A VALIDAR]`. |
+| Pluggy Passport (Open Finance) | Verificado em 2026-12-24 com a conta do autor no Santander, por script de teste fora do projeto: `POST /auth` devolve `apiKey` de 2 h; `GET /accounts?itemId` traz contas `BANK` e `CREDIT`; `GET /v2/transactions?accountId` pagina por cursor (a v1 responde 410 e a v2 não filtra por fatura); `GET /bills?accountId` traz as faturas fechadas. Não há objeto de fatura aberta e a soma das transações com `billId` divergiu do `totalAmount` em 12 de 12 faturas. O Passport é pessoal (um CPF), não tem SLA e o Client Secret expira em 180 dias `[A VALIDAR termos e validade do consentimento]`. | Virou o RF24 e a seção 15.11; o provedor fica atrás de um adaptador (`finances/providers/`), trocável, e as divergências viraram regras de negócio e riscos (R41–R44). |
 
 ## 5. Referências analisadas
 
@@ -383,6 +390,16 @@ Nenhuma regra de negócio, entidade ou texto de seguros foi trazido para o SIGP.
 ### 5.5 Awwwards
 
 Página acessível. Nenhuma referência específica foi selecionada (ver seção 4). A curadoria acontece na Sprint 1.
+
+### 5.6 Pluggy Passport (documentação e teste de 2026-12-24)
+
+| Fonte | Fato usado |
+|---|---|
+| Pluggy — Passport (https://www.pluggy.ai/passport) | Produto pessoal e gratuito para ler os próprios dados, um CPF por conta, até 5 conexões; uso comercial exige plano pago. |
+| Pluggy Docs — Autenticação (https://docs.pluggy.ai/pt/docs/authentication) | `POST /auth` com `clientId` e `clientSecret` devolve `apiKey` com validade de 2 h; reutilizar até expirar. |
+| Pluggy Passport — Guia da API (https://passport.pluggy.ai/api-guide) | Credenciais em "Acesso via API", `itemId` em "Conexões na API", cabeçalho `X-API-KEY`; o secret aparece uma vez. |
+| Pluggy Docs — Contas, Transações e Faturas (https://docs.pluggy.ai/pt/docs/products/accounts, https://docs.pluggy.ai/pt/docs/products/transactions, https://docs.pluggy.ai/pt/docs/products/credit-card-bills) | Tipos `BANK` e `CREDIT`, paginação por cursor, `creditCardMetadata` com parcela, total e `billId`, fatura só fechada (`totalAmount`, `minimumPaymentAmount`, `payments`, `financeCharges`). |
+| Teste com o Santander do autor (2026-12-24, script fora do projeto) | Contas, extrato de 12 meses, faturas fechadas, parcelas futuras e finais de cartão funcionaram; a v1 de transações respondia 410; a v2 usa cursor e não aceita `billId` na consulta; a soma por `billId` não bate com `totalAmount`; `PENDING` sem `billId` é o que existe de fatura aberta; HTTP 423 é limite operacional. |
 
 ---
 
@@ -676,10 +693,38 @@ Tela mínima depois do login, necessária para a navegação. Mostra saudação 
    - **Consumo de IA (`AIUsage`)**, só leitura: por usuário, mensagens, tokens e custo estimado por dia e por mês, sem o conteúdo.
    - **Melhorias (`ImprovementRequest`)** e **registro de ações da IA (`AIAction`)**, só leitura, sem conteúdo pessoal.
    - **Histórico do admin** (`LogEntry`), só leitura.
-3. **O que nunca aparece no admin (dados privados):** tarefas, compras, renda, exames, documentos, cofre, lista de desejos, links, lembretes, livros, conversas e mensagens da IA, memória do Hermes de cada usuário, tokens do Google e segredos do 2FA. Um teste falha se alguma dessas models for registrada.
+3. **O que nunca aparece no admin (dados privados):** tarefas, compras, renda, exames, documentos, cofre, lista de desejos, links, lembretes, livros, conversas e mensagens da IA, dados financeiros (contas, faturas, transações e estado do sync), memória do Hermes de cada usuário, tokens do Google e segredos do 2FA. Um teste falha se alguma dessas models for registrada.
 4. **Sem "entrar como" outro usuário.** O admin não oferece personificação.
 5. **LGPD:** o acesso do administrador a dados pessoais fica limitado ao necessário para operar as contas (princípio da necessidade, art. 6º, III), é protegido por 2FA, fica registrado e é informado na política de privacidade. Com esses limites, o pedido do autor é compatível com a LGPD `[A VALIDAR jurídico]`.
 6. **Agente do `SIGP01` (D-37, decidida):** o Hermes pessoal do autor, que também é o agente da vida pessoal dele, é o agente do `SIGP01` dentro do SIGP. Além do que qualquer usuário tem (D-31, sobre os dados do próprio `SIGP01`), ele consulta, por uma API só de leitura (`GET /api/v1/admin/metrics/`), o número de usuários (total, ativos no mês, novos no mês) e o consumo de IA de cada usuário (identificado pelo código, com mensagens, tokens, modelo e custo estimado), sem conteúdo de conversas ou dados pessoais. Ele não aprende com os dados dos outros usuários.
+
+### RF24 — Finanças (`finances`)
+
+**Decisão do autor (2026-12-24):** seção **Finanças**, chave `finances`, rota `/financas`, **só para o `SIGP01`** (superusuário e dono da conta Pluggy Passport). Os demais usuários não veem a seção no catálogo, no onboarding nem na sidebar, e a API responde 404 para eles, como em "Melhorias do sistema" (RF20). Outros usuários, outros bancos e o uso comercial ficam para depois (seção 20).
+
+**Fatos verificados em 2026-12-24 (conta do autor no Santander, por script de teste fora do projeto):**
+
+- O acesso é pelo **Pluggy Passport** (produto pessoal, de um CPF, com até 5 conexões): as credenciais saem de "Acesso via API" (`Client ID` e `Client Secret`; o secret aparece uma vez e expira em 180 dias) e o `itemId` da conexão do banco sai de "Conexões na API". Não há widget Connect nem connect token do Dashboard; esse é o produto pago, multiusuário.
+- Autenticação: `POST /auth` com `clientId` e `clientSecret` devolve uma `apiKey` válida por 2 horas, enviada no cabeçalho `X-API-KEY` das leituras.
+- Leituras: `GET /accounts?itemId`, `GET /v2/transactions?accountId` e `GET /bills?accountId`. A v1 de transações foi desligada e responde **HTTP 410**; a v2 pagina por cursor `next` e não aceita filtro por fatura na consulta.
+- Dados devolvidos: contas `BANK` (corrente e poupança) e `CREDIT` (dois cartões), extrato dos últimos 12 meses nas contas e no cartão, 12 faturas fechadas por cartão, parcelas com `installmentNumber` e `totalInstallments` (inclusive futuras, `PENDING`), um mesmo cartão com 4 finais de cartão e um cartão inativo (sem transações e com limite mínimo).
+- Comportamentos que o código precisa tratar: a soma das transações com `billId` diferiu do `totalAmount` em 12 de 12 faturas; fatura aberta não existe como objeto (só compras `PENDING` sem `billId`); a resposta pode trazer **HTTP 423**, que é limite operacional do provedor.
+
+**Regras de negócio**
+
+1. **Acesso só do `SIGP01` (D-40):** a seção `finances` tem disponibilidade restrita ao superusuário; catálogo, onboarding, configurações e sidebar dos demais não a mostram, e qualquer rota `/api/v1/finances/...` chamada por outro usuário responde **404**. O `SIGP01` ativa e desativa a seção como qualquer outra.
+2. **Tela `/financas`:** quatro guias: **Visão geral** (saldos das contas, limite usado e disponível, fatura aberta estimada, próximos vencimentos e último sync), **Extrato** (filtros por conta, período, texto, status e final do cartão; paginado de 20 em 20, mais recente primeiro), **Cartões** (por cartão, o histórico de faturas fechadas e os lançamentos de cada uma) e **Parcelamentos** (compras parceladas agrupadas).
+3. **Provedor e configuração:** Pluggy Passport, com `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` (seção 14.5) e `FINANCES_OWNER_CODE` (`SIGP01`). Sem as três credenciais, a seção fica indisponível e a API responde 503 com o código `finances_not_configured`, sem chamar o provedor.
+4. **Espelho local e sincronização:** contas, faturas, transações e o estado do sync ficam no banco do SIGP (seção 10.2); a tela lê só do espelho. O provedor é chamado pelo botão **Atualizar** (`POST /api/v1/finances/sync/`, com trava de 5 minutos e resposta 429 com o tempo restante se chamado antes) e pelo comando `manage.py sync_finances`, para o cron diário; abrir a tela não chama o provedor. A sincronização busca tudo antes de gravar: se uma chamada falhar no meio, o espelho não muda (tudo ou nada). O que já foi sincronizado não é apagado quando sai da janela do provedor.
+5. **Autenticação e segredos:** a `apiKey` fica só em memória do processo, é renovada ao expirar (2 h) e em resposta 401, e nunca é gravada no banco, em log ou em resposta. O `Client Secret` fica só no `.env` ou Docker secret do servidor; expirado (180 dias), a tela pede um novo acesso no Passport, sem apagar o espelho. **HTTP 423** é tratado como limite operacional: mensagem clara, nada é apagado e o sync pode ser repetido mais tarde.
+6. **Contas e cartões:** tipo `BANK` (corrente e poupança) e `CREDIT` (cartões), com saldo e limites como o banco devolve, em BRL e `Decimal` (nunca `float`). Um cartão sem transações na janela e com limite mínimo aparece marcado como **inativo**, com aviso, sem sumir. Um mesmo cartão pode concentrar vários finais: o final aparece em cada lançamento e pode ser filtrado; a fatura continua sendo do cartão (conta), não do final.
+7. **Faturas fechadas:** vêm de `/bills`, com vencimento, fechamento, total, pagamento mínimo, pagamentos e encargos. **O total da fatura é sempre `totalAmount`; nunca a soma das transações** (no teste, a soma divergiu em todas as faturas). O `billId` serve só para agrupar os lançamentos da fatura.
+8. **Fatura aberta (estimada):** não existe objeto de fatura aberta. A tela mostra "fatura aberta (estimada)" como a soma das transações `PENDING` sem `billId`, ao lado do saldo devedor atual do cartão, com a explicação de que é estimativa e de que o app do banco é a fonte oficial.
+9. **Sinais e datas:** no banco o valor já vem com sinal (débito negativo, crédito positivo); no cartão a compra vem como `DEBIT` positivo e o pagamento ou estorno como `CREDIT` negativo. A tela normaliza a exibição (compra como saída, pagamento como entrada) e o banco guarda o valor e o tipo originais. Datas em `America/Sao_Paulo`, mostradas `dd/mm/aaaa`; valores em `R$` pt-BR.
+10. **Parcelamentos:** agrupados por heurística (descrição normalizada, final do cartão, total de parcelas, valor e data da compra), sempre rotulados como **"agrupamento provável"**, com parcela paga/total, restantes e próximas datas. Parcelas futuras (`PENDING` com data à frente) aparecem como **previstas**.
+11. **Minimização e LGPD:** guardar só o necessário para a tela: id do provedor, tipo, nome, final de 4 dígitos do cartão ou conta, valores, datas, descrição, categoria, parcelas, `billId` e status. **Nunca** copiar nem exibir CPF (`taxNumber`), nome do titular, número completo de conta ou cartão, `paymentData` de pagador/recebedor nem identificador de dispositivo. Dados financeiros são dados pessoais (LGPD, art. 5º, I): acesso só do dono (aqui, o `SIGP01`), sem registro no Django Admin (RF23.3), fora dos logs, incluídos na exportação e na exclusão da conta (RF17) e apagados ao desativar a seção (D-09). Revogar o consentimento ou desconectar a conta é no Passport; a tela registra a data do último sync e orienta quando o provedor recusar.
+12. **API:** `GET /api/v1/finances/summary/`, `accounts/`, `transactions/`, `bills/`, `bills/<id>/`, `installments/`, `GET` e `POST /api/v1/finances/sync/`. Todas exigem sessão, onboarding concluído, seção ativa e o dono `SIGP01`; outro usuário recebe 404.
+13. **Limites desta versão:** sem escrita, pagamento, Pix ou iniciação de transação; sem outros bancos; sem categorização própria, orçamento, projeções ou notificações; sem agendador próprio (o cron diário fica no host; Sprint 13). O provedor devolve cerca de 12 meses de extrato na primeira carga, e o Passport atualiza os dados a cada 24 h.
 
 ## 7. Requisitos não funcionais
 
@@ -699,6 +744,7 @@ Tela mínima depois do login, necessária para a navegação. Mostra saudação 
 | RNF12 | Continuidade | RPO ≤ 24 h, RTO ≤ 4 h `[A VALIDAR]`. | Backup diário e restore mensal (seção 16.8). |
 | RNF13 | Interface em SVG | Ícones, logo, ilustrações, estados vazios, avatar sem foto, indicadores de carregamento e marcadores visuais são **SVG**. Ícones usam `currentColor` para seguir o tema; SVG decorativo leva `aria-hidden="true"` e SVG com significado leva `<title>`/`aria-label`. Sem fontes de ícone, sem emoji como ícone e sem imagem rasterizada na interface. As únicas imagens raster são as fotos e os arquivos enviados pelo usuário. Ícones vêm do Lucide (`lucide-react`, D-27). Logo, ilustrações e ícones próprios são SVGs otimizados (SVGO) e importados como componentes React (`vite-plugin-svgr`). | Teste no CI que falha se houver `.png/.jpg/.gif/.webp` em `frontend/src` ou import de fonte de ícone. Revisão `lf-design`. |
 | RNF14 | Contrato API ↔ frontend | Tipos TypeScript gerados do esquema OpenAPI da API, nunca escritos à mão para os payloads. | O CI regenera os tipos e falha se houver diferença (seção 8.1). |
+| RNF15 | Integrações externas | Toda chamada a serviço de terceiro parte do servidor, autenticada com segredo que nunca chega ao navegador, com tempo limite e tratamento de erro. Falha do provedor degrada só a função que depende dele: a tela mostra mensagem clara, nenhum dado é apagado e o resto do SIGP continua funcionando. | Testes com HTTP simulado (timeout, 401, 423, 5xx) na Sprint 5B; revisão `lf-security-review`. |
 
 ---
 
@@ -729,6 +775,7 @@ Consultas feitas em 2026-12-16 (PyPI, registro npm, Docker Hub, documentação d
 | django-environ | **0.14.0** | PyPI. |
 | whitenoise | **6.12.0** | PyPI. Serve os arquivos estáticos e o build da SPA. |
 | gunicorn | **27.0.1** | PyPI. |
+| Cliente da Pluggy (Passport) | a definir na Sprint 5B | O Passport expõe REST (`POST /auth`, `GET /accounts`, `GET /v2/transactions`, `GET /bills`). O teste de 2026-12-24 usou só a biblioteca padrão do Python; o SDK oficial `pluggy_sdk` existe no PyPI, mas a versão não foi verificada `[A VALIDAR]`. |
 
 ### Frontend
 
@@ -802,6 +849,7 @@ flowchart TB
     API --> MEDIA[("Volume de mídia privada")]
     AUTH --> G["Google OAuth 2.0"]
     API --> SMTP["SMTP do Gmail (D-18)"]
+    API --> PLUGGY["Pluggy Passport (Open Finance)"]
 ```
 
 **D-26, decidida (mesma origem):** um único serviço `app` atende tudo no mesmo domínio. O build da SPA (Vite) vai dentro da imagem. O WhiteNoise serve os assets com hash. Uma view do Django (`spa_shell`) devolve o `index.html` para qualquer rota que não seja `/api/`, `/_allauth/`, `/accounts/`, admin ou `/health/`, já com `data-theme` do usuário e cabeçalhos de CSP. Sessão por cookie e CSRF funcionam sem CORS.
@@ -868,7 +916,7 @@ flowchart TD
 ├── sections/                   # catálogo, preferências, onboarding, exclusão de dados ao desativar
 ├── dashboard/                  # Início
 ├── todos/  shopping/  income/  health/  documents/
-├── bookmarks/  vault/  wishlist/  reminders/  studies/  ai/
+├── bookmarks/  vault/  wishlist/  reminders/  studies/  ai/  finances/
 │   └── (cada app: models.py, serializers.py, services.py, api.py, urls.py, admin.py*, tests/)
 ├── frontend/
 │   ├── package.json  package-lock.json  vite.config.ts  tsconfig.json
@@ -884,7 +932,7 @@ flowchart TD
 │       ├── icons/              # componente Icon (envolve o Lucide) + ícones próprios em SVG
 │       ├── illustrations/      # SVGs de estados vazios e onboarding
 │       ├── features/           # auth, onboarding, settings, dashboard, todos, shopping, income,
-│       │                       # health, documents, bookmarks, vault, wishlist, reminders
+│       │                       # health, documents, bookmarks, vault, wishlist, reminders, finances
 │       ├── hooks/
 │       ├── lib/                # api/ (cliente + schema.d.ts gerado), format (Intl), csrf, validation
 │       ├── pages/              # uma página por rota
@@ -923,6 +971,7 @@ flowchart TD
 | `reminders` | `features/reminders` | Lembretes e cálculo de vencimento | RF15 |
 | `studies` | `features/studies` | Biblioteca, leitor, modo leitura, marcadores e traduções | RF22 |
 | `ai` | `features/ai`, `components/AssistantWidget` | Provedores de IA, consentimentos, limites, chat, assistente contextual, melhorias pelo `SIGP01` | RF16, RF19, RF20, RF10.3 |
+| `finances` | `features/finances` | Contas, cartões, extrato, faturas e parcelamentos do Open Finance via Pluggy Passport, só `SIGP01` | RF24 |
 
 Nomes que evitam conflito: `todos` (e não `tasks`, para não confundir com `django.tasks`), `health` para exames e `vault` para senhas.
 
@@ -931,8 +980,8 @@ Nomes que evitam conflito: `todos` (e não `tasks`, para não confundir com `dja
 | Tipo | Rota | Observação |
 |---|---|---|
 | SPA pública | `/entrar`, `/cadastro`, `/recuperar-senha`, `/redefinir-senha/:uid/:token`, `/retorno-google`, `/privacidade` | — |
-| SPA privada | `/` (Início), `/boas-vindas/secoes`, `/tarefas`, `/compras`, `/renda`, `/exames`, `/documentos`, `/links`, `/senhas`, `/desejos`, `/lembretes`, `/estudos`, `/estudos/:id/ler`, `/ia`, `/ia/:conversa`, `/ia/melhorias` (só `SIGP01`), `/configuracoes/*`, `/aceite`, `/seu-codigo` | Abertas dentro das guias, menos `/aceite` e `/seu-codigo`, que são passos anteriores ao app |
-| API | `/api/v1/auth/*`, `/api/v1/me/*`, `/api/v1/sections/*`, `/api/v1/dashboard/`, `/api/v1/<secao>/*` (inclui `studies` e `ai`) | DRF, sessão + CSRF |
+| SPA privada | `/` (Início), `/boas-vindas/secoes`, `/tarefas`, `/compras`, `/renda`, `/exames`, `/documentos`, `/links`, `/senhas`, `/desejos`, `/lembretes`, `/estudos`, `/estudos/:id/ler`, `/ia`, `/ia/:conversa`, `/ia/melhorias` (só `SIGP01`), `/financas` (só `SIGP01`), `/configuracoes/*`, `/aceite`, `/seu-codigo` | Abertas dentro das guias, menos `/aceite` e `/seu-codigo`, que são passos anteriores ao app |
+| API | `/api/v1/auth/*`, `/api/v1/me/*`, `/api/v1/sections/*`, `/api/v1/dashboard/`, `/api/v1/<secao>/*` (inclui `studies`, `ai` e `finances`) | DRF, sessão + CSRF |
 | API do agente do autor | `/api/v1/admin/metrics/` | Só leitura, `SIGP_METRICS_TOKEN` (RF23.6) |
 | allauth | `/_allauth/browser/v1/auth/provider/redirect`, `/_allauth/browser/v1/account/providers`, `/accounts/google/login/callback/` (callback do provedor) e `/accounts/google/simulado/autorizar/` (só do Google simulado; desligado, responde 404) | `HEADLESS_ONLY = True`; o resto de `/_allauth/` e `/accounts/` responde 404 |
 | Técnicas | `/health/`, `ADMIN_URL` (≠ `/admin/` em produção), `/api/v1/schema/` (só em dev) | — |
@@ -996,6 +1045,10 @@ Toda model de negócio herda de `OwnedModel`. As exceções são `User` (herda `
 | `VaultEntry` (vault) | `service`, `url`, `login`, `secret_ciphertext` (`TextField`, token Fernet), `notes_ciphertext` (`TextField`, opcional), `category`, `key_version` | índice `(owner, service)`. Nunca aparece em `__str__`, logs ou respostas de lista. |
 | `WishlistItem` (wishlist) | `title`, `description`, `link`, `estimated_price` (`Decimal 12,2`, null), `priority` (1–3) | `CheckConstraint(estimated_price >= 0)` |
 | `Reminder` (reminders) | `title`, `category`, `interval_value` (≥ 1), `interval_unit` (`days`/`weeks`/`months`/`years`), `last_done_on`, `notes` | índice `(owner, last_done_on)`. `next_due_on` é calculado no service. |
+| `FinanceAccount` (finances) | `provider_id`, `account_type` (`BANK`/`CREDIT`), `subtype`, `name`, `number_last4`, `balance` (`Decimal 14,2`), `currency`, `credit_brand`, `credit_level`, `credit_limit`, `available_credit_limit`, `minimum_payment`, `balance_due_date`, `is_active` | único `(owner, provider_id)`; índice `(owner, account_type)`. Só final de 4 dígitos; nunca o número completo. |
+| `FinanceBill` (finances) | `provider_id`, `account` (FK, CASCADE), `due_date`, `closing_date`, `total_amount`, `minimum_payment`, `allows_installments`, `payments` (JSON), `finance_charges` (JSON) | único `(owner, provider_id)`; índice `(owner, account, -due_date)`. O `owner` da fatura é o da conta (validado e testado); o total é sempre o `totalAmount`. |
+| `FinanceTransaction` (finances) | `provider_id`, `account` (FK, CASCADE), `bill` (FK, null), `description`, `amount` (`Decimal 14,2`, sinal original), `transaction_type` (`CREDIT`/`DEBIT`), `status` (`POSTED`/`PENDING`), `date` (data em `America/Sao_Paulo`), `category`, `payment_method`, `installment_number`, `total_installments`, `purchase_date`, `card_last4`, `bill_forecast_date` | único `(owner, provider_id)`; índices `(owner, account, -date)`, `(owner, bill)`, `(owner, status)`. `bill` sai de `creditCardMetadata.billId`; `card_last4` é o final de 4 dígitos do cartão; `owner` igual ao da conta. |
+| `FinanceSyncState` (finances) | `last_attempt_at`, `last_success_at`, `status` (`OK`/`ERROR`/`RUNNING`), `error_code`, `accounts_count`, `transactions_count`, `bills_count` | um por usuário (`UniqueConstraint(owner)`). Guarda só estado e contagens, sem payload. |
 
 ### 10.3 Diagrama ER
 
@@ -1018,6 +1071,11 @@ erDiagram
     USER ||--o{ AI_CONVERSATION : "possui"
     AI_CONVERSATION ||--o{ AI_MESSAGE : "contém"
     USER ||--o{ IMPROVEMENT_REQUEST : "pede (só SIGP01)"
+    USER ||--o{ FINANCE_ACCOUNT : "possui"
+    FINANCE_ACCOUNT ||--o{ FINANCE_BILL : "tem"
+    FINANCE_ACCOUNT ||--o{ FINANCE_TRANSACTION : "tem"
+    FINANCE_BILL ||--o{ FINANCE_TRANSACTION : "agrupa"
+    USER ||--o| FINANCE_SYNC_STATE : "possui"
 
     USER {
         bigint id PK
@@ -1152,6 +1210,43 @@ erDiagram
         bigint user_id FK
         string provider
         string uid
+    }
+    FINANCE_ACCOUNT {
+        bigint id PK
+        bigint owner_id FK
+        string provider_id
+        string account_type
+        string name
+        string number_last4
+        decimal balance
+        decimal credit_limit
+    }
+    FINANCE_BILL {
+        bigint id PK
+        bigint owner_id FK
+        bigint account_id FK
+        string provider_id
+        date due_date
+        date closing_date
+        decimal total_amount
+    }
+    FINANCE_TRANSACTION {
+        bigint id PK
+        bigint owner_id FK
+        bigint account_id FK
+        bigint bill_id FK
+        string provider_id
+        string description
+        decimal amount
+        string status
+        date date
+        string card_last4
+    }
+    FINANCE_SYNC_STATE {
+        bigint id PK
+        bigint owner_id FK
+        datetime last_success_at
+        string status
     }
 ```
 
@@ -1333,6 +1428,7 @@ flowchart TD
 | J14 | Ativar o 2FA | Configurações → Segurança → app autenticador (QR code + código) ou passkey → guardar códigos de recuperação | Sim (autenticador virtual para passkey) |
 | J15 | Exportar com o cofre | Configurações → Privacidade → Exportar → incluir senhas → código do 2FA → aviso → baixar ZIP | Sim |
 | J16 | Pedir melhoria (só `SIGP01`) | `/ia/melhorias` → descrever → código do 2FA → acompanhar → revisar diff e CI → aprovar e mesclar | Parcial (GitHub e Hermes simulados) |
+| J17 | Finanças (só `SIGP01`) | `/financas` → Visão geral → "Atualizar" → Extrato com filtro → Cartões → fatura fechada e lançamentos → Parcelamentos | Sim (Pluggy simulada) |
 
 ---
 
@@ -1478,6 +1574,10 @@ Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redi
 | `AI_DAILY_MESSAGE_LIMIT` | Mensagens por usuário por dia (chat + assistente) | `100` `[A VALIDAR]` | Não | env |
 | `GITHUB_REPOSITORY` | Repositório do SIGP, para o RF20 | `<OWNER>/<REPO>` | Só com o RF20 | env |
 | `GITHUB_AGENT_TOKEN` | Token *fine-grained* só deste repositório: disparar o workflow e ler/mesclar PRs (RF20) | `<GITHUB_FINE_GRAINED_TOKEN>` | Só com o RF20 | secret |
+| `PLUGGY_CLIENT_ID` | Client ID do "Acesso via API" do Passport (RF24) | `<PLUGGY_CLIENT_ID>` | Só com o RF24 | env |
+| `PLUGGY_CLIENT_SECRET` | Client Secret do Passport; aparece uma vez e expira em 180 dias | `<PLUGGY_CLIENT_SECRET>` | Só com o RF24 | env / secret |
+| `PLUGGY_ITEM_ID` | `itemId` da conexão do Santander em "Conexões na API" do Passport | `<PLUGGY_ITEM_ID>` | Só com o RF24 | env |
+| `FINANCES_OWNER_CODE` | Código do único usuário com a seção Finanças | `SIGP01` | Não | env |
 | `HEALTH_AI_ENABLED` | Liga a leitura de laudos (exige `AI_ENABLED`) | `False` | Não | env |
 | `HEALTH_AI_DAILY_LIMIT` | Leituras por usuário por dia | `20` `[A VALIDAR]` | Não | env |
 | `PRIVACY_POLICY_VERSION` | Versão vigente da política | `2026-12` | Sim | env |
@@ -1487,6 +1587,8 @@ Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redi
 | `BACKUP_DIR` | Pasta local dos backups | `/var/backups/sigp` | Sim em prod | host |
 | `BACKUP_COPY_TARGET` | Destino opcional da cópia cifrada fora da VPS (recomendação do §16.8) | `<DESTINO_OPCIONAL>` | Não | host |
 | `BACKUP_AGE_RECIPIENT` | Chave pública para cifrar o backup | `<AGE_PUBLIC_KEY>` | Sim em prod | host |
+
+As credenciais da Pluggy são do **Passport** (uso pessoal, um CPF), não do Dashboard nem de aplicação Connect; ficam só no servidor, e a `apiKey` derivada delas vive em memória (§15.11).
 
 As chaves do OpenCode (Go e Zen) ficam **só no Hermes da VPS**, nunca no SIGP. O token do GitHub que o agente do RF20 usa para enviar branches fica no usuário do sistema operacional do `sigp-dev`, nunca no SIGP.
 
@@ -1667,6 +1769,21 @@ flowchart LR
 - O SIGP acompanha o andamento pelo `/v1/runs/{id}/events` do Hermes e lê o PR pela API do GitHub.
 
 **9. Logs.** Sem conteúdo de mensagens, laudos, livros ou respostas, tanto no SIGP quanto na configuração de log dos perfis do Hermes `[A VALIDAR]`. Só eventos: `ai.chat user=<id> conv=<id> model=<m> tokens_in=<n> tokens_out=<n>`, `ai.action id=<n> tool=<t> status=<s>`, `ai.improvement id=<n> status=<s> pr=<n>`.
+
+### 15.11 Integração financeira (RF24)
+
+| Aspecto | Definição |
+|---|---|
+| Provedor e conta | Pluggy Passport, produto pessoal da Pluggy (instituição autorizada pelo Banco Central), de um CPF por conta. Só a conta do autor; o `itemId` é o da conexão do Santander selecionada em "Conexões na API". O Passport não é usado por outros usuários nem para uso comercial (D-40). |
+| Autenticação | `POST https://api.pluggy.ai/auth` com `clientId` e `clientSecret` do Passport devolve `apiKey` de 2 h, enviada no cabeçalho `X-API-KEY`. A `apiKey` fica em memória do processo, renovada ao expirar ou em 401, e nunca é gravada em banco, log, resposta ou frontend. |
+| Segredos | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` só no `.env` (dev) ou Docker secret (produção), lidos pelo servidor; o Client Secret aparece uma vez no Passport e expira em 180 dias. Nada de variável `VITE_*`. Sem os três, a seção fica indisponível. |
+| Chamadas | Só do servidor: `GET /accounts?itemId`, `GET /v2/transactions?accountId` (cursor `next`; a v1 responde 410) e `GET /bills?accountId`. O filtro por fatura é local, por `creditCardMetadata.billId` (a v2 não aceita `billId` na consulta). Tempo limite de conexão e leitura, retry curto só em falha de rede e nova autenticação em 401. |
+| Falhas e limite | HTTP 423 é limite operacional do provedor: a tela explica, o espelho não é apagado e o sync é retentado depois. Falha no meio da sincronização não grava nada (tudo ou nada). Sem credenciais, 503 `finances_not_configured`. Erro do provedor não vaza corpo da resposta nem token. |
+| Dados no espelho | Só os campos das seções 6 e 10.2: sem CPF, nome do titular, número completo de conta ou cartão, dados de pagador/recebedor ou identificador de dispositivo. Os campos recebidos a mais são descartados e não entram em log. |
+| Acesso | Só o `SIGP01`, superusuário e dono da conexão. Os demais não veem a seção e recebem 404 na API; a seção respeita o bloqueio de onboarding e a trava de gravação da desativação. |
+| Logs e auditoria | Só evento e contagem (`finances.sync user=<id> status=<s> accounts=<n> bills=<n> transactions=<n>`), sem valores, descrições ou segredo. |
+| Admin e IA | Nenhuma model de Finanças é registrada no Django Admin (RF23.3). Nesta versão, a IA não lê nem altera dados de Finanças `[A VALIDAR se entra depois]`. |
+| Testes obrigatórios | HTTP simulado: cursor em duas páginas, 401 com renovação, 423 sem apagar, timeout, 500; `apiKey` e secret nunca aparecem em log nem no banco; sync idempotente e tudo ou nada; usuário comum 404 em todas as rotas; nenhum CPF ou número completo na resposta; fatura por `totalAmount`; fatura aberta estimada; sinais; agrupamento provável de parcelas; purga ao desativar. |
 
 ## 16. Plano de deploy (Docker Swarm + Traefik)
 
@@ -2030,6 +2147,27 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 | CA-23.5 | Dado o `SIGP01`, quando conversa na seção IA, então a chamada vai para o Hermes pessoal do autor (simulado); dado outro usuário, a chamada nunca vai para esse destino, mesmo que o navegador envie um campo pedindo. | API |
 | CA-23.6 | Dado o admin, quando o `SIGP01` usa "redefinir 2FA" de um usuário, então o 2FA dele é removido, a ação fica registrada e o usuário é avisado por e-mail. | API |
 
+### RF24 — Finanças
+
+| ID | Dado / Quando / Então | Verificação |
+|---|---|---|
+| CA-24.1 | Dado um usuário comum (não `SIGP01`), quando lista o catálogo, abre `/financas` ou chama qualquer rota `/api/v1/finances/...`, então a seção não aparece para ele e a API responde 404. | API + Vitest + E2E |
+| CA-24.2 | Dado o `SIGP01` com a seção ativa e o espelho preenchido, quando abre `/financas`, então vê as guias Visão geral, Extrato, Cartões e Parcelamentos com os dados do espelho, sem nenhuma chamada ao provedor. | API + Vitest + E2E |
+| CA-24.3 | Dada a falta de uma das credenciais (`PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` ou `PLUGGY_ITEM_ID`), quando a seção é aberta ou o sync é pedido, então a API responde 503 `finances_not_configured` e o provedor não é chamado. | API + Vitest |
+| CA-24.4 | Dado o provedor simulado com a `apiKey` expirada ou respondendo 401, quando uma leitura é feita, então o servidor autentica de novo, repete a chamada uma vez e a `apiKey` não aparece em resposta, log nem no banco. | API |
+| CA-24.5 | Dado o provedor simulado com duas páginas em `/v2/transactions`, quando sincroniza, então todas as páginas são lidas pelo cursor `next` e cada transação é gravada uma só vez (idempotente). | API |
+| CA-24.6 | Dado o provedor respondendo HTTP 423, quando sincroniza, então o espelho não é alterado, a tela mostra o limite do provedor e o estado registra a falha sem apagar dados. | API + Vitest |
+| CA-24.7 | Dado o provedor falhando no meio da sincronização, quando o erro ocorre, então nada é gravado no espelho e o último estado de sucesso continua. | API |
+| CA-24.8 | Dada uma fatura cujo `totalAmount` difere da soma das transações com `billId`, quando é exibida, então o total é o `totalAmount` e o `billId` só agrupa os lançamentos. | API + Vitest |
+| CA-24.9 | Dadas transações `PENDING` sem `billId`, quando a Visão geral ou os Cartões abrem, então aparece a fatura aberta estimada com a soma dessas transações ao lado do saldo devedor do cartão, com a explicação de estimativa. | API + Vitest |
+| CA-24.10 | Dada uma compra de cartão (`DEBIT` positivo) e um pagamento (`CREDIT` negativo), quando são exibidos, então a compra aparece como saída e o pagamento como entrada, mantendo valor e tipo originais no banco. | API + Vitest |
+| CA-24.11 | Dado um cartão com 4 finais, quando o filtro por final é aplicado, então só aparecem os lançamentos daquele final; um cartão sem transações aparece marcado como inativo. | API + Vitest |
+| CA-24.12 | Dadas parcelas de várias compras, quando a guia Parcelamentos abre, então cada compra aparece agrupada e rotulada como agrupamento provável, com parcela paga/total, restantes e próximas datas; parcelas futuras `PENDING` aparecem como previstas. | API + Vitest |
+| CA-24.13 | Dadas transações e faturas no espelho, quando a resposta da API, o banco e os logs são inspecionados, então não há CPF, nome do titular, número completo de conta ou cartão, dados de pagador/recebedor, e os logs não têm valores nem segredo. | API |
+| CA-24.14 | Dado o `SIGP01`, quando aciona Atualizar duas vezes em menos de 5 minutos, então a segunda resposta é 429 com o tempo restante; o comando `manage.py sync_finances` sincroniza o dono e sai com código diferente de zero em erro. | API |
+| CA-24.15 | Dada a seção Finanças com dados, quando o `SIGP01` a desativa e confirma, então contas, faturas, transações e estado de sync são apagados (D-09), e os dados dos demais usuários não mudam. | API |
+| CA-24.16 | Dado o Django Admin, quando as models de Finanças são procuradas, então nenhuma está registrada (RF23.3). | API |
+
 ### RNF
 
 | ID | Dado / Quando / Então | Verificação |
@@ -2062,7 +2200,7 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 - [ ] Bloco "Decisões da execução" registrado abaixo da sprint, com ambiguidades resolvidas e dependências adicionadas.
 - [ ] Critérios de aceite da sprint marcados só com evidência desta execução.
 
-**Ordem e dependências:** 0 → 1 → 2 → 3 → 4 → 4B → 5 → (6, 7, 8 em qualquer ordem) → 9 → 9B → 9C → 9D → 10 → 10B → 11 → 11B → 11C → 11D → 11E → 11F → 12 → 13.
+**Ordem e dependências:** 0 → 1 → 2 → 3 → 4 → 4B → 5 → 5B → (6, 7, 8 em qualquer ordem) → 9 → 9B → 9C → 9D → 10 → 10B → 11 → 11B → 11C → 11D → 11E → 11F → 12 → 13.
 
 **Deploy só no fim (decisão do autor, 2026-12-16):** nada vai para produção antes de as Sprints 0 a 12 estarem concluídas e validadas (todos os critérios de aceite com evidência, pipeline verde, E2E completo e validação manual do autor no ambiente local). A Sprint 13 só começa depois disso.
 
@@ -2091,9 +2229,11 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 | RF21 | 10B |
 | RF22 | 9D (biblioteca e leitor), 11E (tradução) |
 | RF23 | 11F |
+| RF24 | 5B |
 | RF17 | 2 (aceite), 3 (aceite no Google), 11 (exportação e exclusão) |
 | RF18 | 4B; cada sprint de seção (6–10) confere suas telas dentro das guias |
 | RNF01–RNF14 | 0, 1, 12, 13 (mais o DoD de cada sprint) |
+| RNF15 | 5B |
 
 ---
 
@@ -2402,7 +2542,7 @@ Subagente somente leitura sobre `git diff 0808a88..HEAD`, no mesmo escopo do `lf
 - [x] Validar e implementar a confirmação de identidade no Google (§15.2) e registrar o mecanismo em "Decisões da execução" — validado na documentação (o Google não força nova autenticação) e implementado; `test_google_reauth.py`.
 - [x] "Definir senha" para contas sem senha, exigindo confirmação recente (RF01.5a) — `POST /api/v1/auth/password/set/`, 403 `reauth_required` sem confirmação (`test_password_set_api.py`, E2E J3b).
 - [x] "Vincular Google" e "Desvincular Google" em Configurações → Segurança (RF01.5b) — `test_google_connect.py`, `security-page.test.tsx`, E2E J3b (recusa) e J3c.
-- [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 230 testes no Django (cobertura 97%), 347 no Vitest (98,33% das instruções e 92,39% dos ramos) e 57 no Playwright + axe (19 por largura; refeitos depois das correções da revisão independente).
+- [x] **Testes (provedor simulado, sem rede):** CA-01.7, CA-01.8, CA-01.12 a CA-01.16, CA-01.18 e CA-01.19; código gerado para a conta Google; CA-17.1 no fluxo Google; E2E das jornadas J3, J3b e J3c com provedor simulado — 230 testes no Django (cobertura 97%), 347 no Vitest (98,33% das instruções e 92,39% dos ramos) e 57 no Playwright + axe (19 por largura; refeitos depois das correções da revisão independente).
 - [x] README: como criar o OAuth Client no Google Cloud e as variáveis necessárias — seções "Login com Google" e "Variáveis de ambiente".
 
 **Entrega:** login com Google, definição de senha e vínculo funcionando em `localhost`. **Verificada localmente em 2026-12-23 com o Google simulado** e no CI (run 51457999693, 2026-12-23, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51457999693). A validação visual do autor foi aprovada em 2026-12-23; o login com o Google real ainda não foi percorrido.
@@ -2885,6 +3025,27 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 
 ---
 
+### Sprint 5B — Finanças (Open Finance via Pluggy Passport)
+
+**Objetivo:** seção `finances` ("Finanças") visível só para o `SIGP01`, com espelho local dos dados do Open Finance do próprio autor lidos do Pluggy Passport.
+**Requisitos:** RF24, RF03 (catálogo por dono), RF23.3 (fora do admin), RNF15.
+**Bloqueios:** nenhum (D-40 decidida).
+
+- [ ] Configuração: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_ID` e `FINANCES_OWNER_CODE` no `.env`/secrets e no `.env.example` (só placeholders); sem as credenciais a seção fica indisponível.
+- [ ] `sections/registry.py` e `SectionPreference`: seção `finances` restrita ao `SIGP01` (fora do catálogo, do onboarding, das configurações e da sidebar dos demais; 404 na API); app `finances` com models `OwnedModel` (seção 10.2), migração e `section_data.py` para impacto e purga (D-09).
+- [ ] Adaptador `finances/providers/pluggy_passport.py`: `POST /auth` (`apiKey` de 2 h em memória, renovação em 401), `GET /accounts?itemId`, `GET /v2/transactions?accountId` com cursor `next` e `GET /bills?accountId`; filtro local por `creditCardMetadata.billId`; timeout, retry curto, HTTP 423 como limite operacional, sem logar segredo, valor ou descrição.
+- [ ] `finances/sync.py` e `manage.py sync_finances`: tudo ou nada, upsert idempotente por id do provedor, vínculo da transação à fatura por `billId`, `FinanceSyncState` e comando para o cron diário; `POST /api/v1/finances/sync/` com trava de 5 minutos (429 com o tempo restante).
+- [ ] API `/api/v1/finances/`: `summary/`, `accounts/`, `transactions/` (filtros por conta, período, texto, status e final; paginado de 20 em 20), `bills/`, `bills/<id>/`, `installments/` e `sync/`; só o `SIGP01`, com onboarding e seção ativa; outro usuário recebe 404.
+- [ ] Regras do RF24: total da fatura por `totalAmount`; fatura aberta estimada pela soma das `PENDING` sem `billId` ao lado do saldo devedor; sinais normalizados guardando valor e tipo originais; parcelamentos agrupados por heurística e rotulados "agrupamento provável"; finais de cartão e cartão inativo; `Decimal` e formatos pt-BR.
+- [ ] Tela `/financas` nas quatro guias (Visão geral, Extrato, Cartões, Parcelamentos), botão "Atualizar", estados vazio, erro e carregando, só tokens do design system e SVG, 375 e 1280 px.
+- [ ] Exportação e exclusão da conta (RF17) e purga ao desativar a seção (D-09) incluindo as tabelas de Finanças; registrar a inclusão na Sprint 11 se o RF17 ainda não existir.
+- [ ] **Testes:** CA-24.1 a CA-24.16; adaptador contra HTTP simulado (cursor, 401, 423, timeout, 500); sync idempotente e tudo ou nada; permissões (outro usuário 404, seção inativa, onboarding); resposta sem CPF nem número completo; E2E J17 com a Pluggy simulada (375, 768 e 1280 px, axe).
+- [ ] README: seção Finanças, variáveis da Pluggy Passport, comando `sync_finances`, limitações (um CPF, fatura aberta estimada, 12 meses, secret de 180 dias).
+
+**Entrega:** seção Finanças funcionando só para o `SIGP01`, com os dados do Santander do autor conferidos contra o app do banco.
+
+---
+
 ### Sprint 6 — Lista de tarefas e Compras
 
 **Objetivo:** duas seções CRUD simples, ponta a ponta.
@@ -3327,6 +3488,10 @@ Auto-revisão pelo próprio agente; não houve revisão independente. Achado e c
 | R38 | Livro protegido por direito autoral enviado ao sistema | Baixo | Média | Arquivos só do dono, sem compartilhamento; termo de uso sobre a responsabilidade da pessoa |
 | R39 | Backup só na VPS se perde junto com ela (falha de disco, invasão, encerramento do plano) | Alto | Baixa | Cópia cifrada fora da VPS (recomendada, §16.8), snapshot da Hostinger se o plano permitir, teste de restore mensal |
 | R40 | Gmail bloqueia ou limita envios (recuperação de senha não chega) | Médio | Baixa | Senha de app, poucos envios por dia, mensagem na tela orientando tentar mais tarde `[A VALIDAR limite]` |
+| R41 | Passport é conta pessoal (um CPF), sem SLA; termos, preço ou produto podem mudar, e uso por outra pessoa exigiria plano pago | Alto | Média | Seção só do `SIGP01`; provedor atrás de adaptador trocável; espelho local preservado; demais usuários e uso comercial fora do escopo até plano pago (§20) |
+| R42 | Client Secret do Passport expira em 180 dias ou o consentimento do banco expira e o sync para | Médio | Alta | Erro 401 tratado com mensagem clara no log e na tela; renovação do acesso documentada no README; espelho não é apagado; validade do consentimento no Passport `[A VALIDAR]` |
+| R43 | Provedor muda a API (a v1 foi desligada com 410) ou impõe limite operacional (423) | Médio | Média | Só endpoints v2 verificados, filtro de fatura local, tratamento de 423 sem apagar dados, testes com respostas simuladas, adaptador isolado |
+| R44 | Dados financeiros do autor no espelho local vazam por backup ou acesso indevido | Alto | Baixa | Só o `SIGP01` acessa (404 para os demais), sem CPF nem número completo no banco, fora do admin e dos logs, backup cifrado (§16.8) |
 
 ## 20. Fora do escopo e ideias futuras
 
@@ -3335,6 +3500,7 @@ Separadas do escopo. Só entram com nova versão aprovada do PRD.
 - **Do SIGP antigo:** Gastos (fixos e de crédito), Relatório financeiro, Anotações, Treinos (musculação e corrida), Suporte, notificações por e-mail, tópicos dentro de tarefas, inclusão de compras em lote, telefone e data de nascimento no perfil.
 - **Novas:** histórico de alterações e projeções do salário, conversão automática de unidades de exames, assistente com acesso à internet, alteração do cofre pela IA, livros em EPUB ou MOBI, destaques e anotações nos livros, leitura em voz alta, envio de lembretes por e-mail ou push (exigiria fila assíncrona), PWA/instalação no celular, passkeys, compartilhamento de listas entre usuários, comando `seed_demo` com proteção de produção (padrão do SCSI), migração de dados do Firebase (D-15), MkDocs.
 - **Registro de 2026-12-10:** monitor de Gmail por cron do Hermes (script `gmail_monitor.py` existente, inerte e reaproveitável; consulta `in:inbox has:nouserlabels` e só acorda o modelo quando a saída muda; frequência e arquivamento automático a decidir em nova versão; nunca excluir permanentemente nem mover para lixeira/spam automaticamente, isso fica com o usuário). Consulta SQL direta pela IA, se voltar: role somente leitura sobre views, whitelist de tabelas, sem DDL, prévia com contagem de linhas afetadas e auditoria.
+- **Open Finance para os demais usuários e outros bancos:** exigiria plano pago do agregador (Pluggy Connect/Dados ou equivalente), consentimento e conexão por pessoa, com o SIGP tratando vários itens; a seção Finanças desta versão atende só o `SIGP01` (RF24, D-40). Escrita, pagamento, Pix e iniciação de transação também ficam fora, assim como categorização própria, orçamento, projeções e notificações de gastos.
 
 ## 21. Decisões
 
@@ -3383,6 +3549,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 | D-37 | Hermes do autor | O agente do `SIGP01` é o Hermes pessoal do autor, que consulta número de usuários e consumo de IA de cada um, sem aprender com os dados dos outros | RF23.6, §15.10.2 |
 | D-38 | Métodos de 2FA além do app | B: chave de acesso (passkey) pelo WebAuthn do allauth | RF21 |
 | D-39 | Confirmação de identidade em conta sem senha | Política adotada em 2026-12-23 (opção C): a senha do SIGP confirma em toda conta que tem senha; o app autenticador (TOTP, Sprint 10B) é o segundo passo forte das contas criadas pelo Google sem senha; a confirmação pelo Google fica só para definir a primeira senha. Sem publicar nem verificar o app no Google | RF01.5a, RF01.10, §15.2 |
+| D-40 | Seção Finanças e provedor | Autor em 2026-12-24: seção `finances` ("Finanças"), rota `/financas`, só para o `SIGP01`, com leitura do Open Finance via Pluggy Passport (conta pessoal, um CPF) e espelho local; demais usuários e outros bancos ficam para depois | RF24, §15.11, Sprint 5B |
 | — | Momento do deploy | Só com as Sprints 0 a 12 concluídas e validadas | §18.1, Sprint 13 |
 | — | Seção Estudos e administração pelo `SIGP01` | Pedidos do autor em 2026-12-16 | RF22, RF23 |
 | — | Exportar o cofre | Exige segundo fator (app autenticador ou passkey) | RF21, RF17.3 |
@@ -3392,24 +3559,25 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B e 5 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B e 5 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto; a implementação ainda não foi iniciada.
 
 ## 22. Checklist final de qualidade
 
-Resultado da revisão deste documento (versão 1.2, 2026-12-21):
+Resultado da revisão deste documento (versão 1.3, 2026-12-24):
 
 - [x] Só o `PRD.md` foi alterado. Nenhum código ou arquivo da aplicação foi gerado.
-- [x] Todo RF (RF01–RF23) tem critério de aceite (seção 17) e aparece em pelo menos uma sprint (seção 18.2).
-- [x] Toda sprint (0, 1, 2, 3, 4, 4B, 5–9, 9B, 9C, 9D, 10, 10B, 11, 11B, 11C, 11D, 11E, 11F, 12, 13) tem checklist `- [ ]`, tarefa de testes automatizados e de atualização do README.
+- [x] Todo RF (RF01–RF24) tem critério de aceite (seção 17) e aparece em pelo menos uma sprint (seção 18.2).
+- [x] Toda sprint (0, 1, 2, 3, 4, 4B, 5, 5B, 6–9, 9B, 9C, 9D, 10, 10B, 11, 11B, 11C, 11D, 11E, 11F, 12, 13) tem checklist `- [ ]`, tarefa de testes automatizados e de atualização do README.
 - [x] Os seis pontos críticos estão tratados: cofre §15.3, arquivos §15.4, LGPD §15.5 + RF17, Google §15.2 + D-04, IA RF16, RF19, RF20 + §15.10 + D-02 revista e D-31, formato do código RF02 + D-06.
 - [x] Nenhuma regra, entidade ou texto de seguros do SCSI foi copiado (seção 5.1).
 - [x] Nenhuma funcionalidade fora dos requisitos entrou no escopo. O que é necessário para os requisitos funcionarem (Início, LGPD, reautenticação) está justificado. As guias internas entraram por confirmação do autor. O resto está na seção 20.
-- [x] As 38 decisões do autor (seção 21.1) estão aplicadas nas seções citadas na própria tabela, e nenhuma decisão segue pendente (seção 21.2).
+- [x] As 40 decisões do autor (seção 21.1) estão aplicadas nas seções citadas na própria tabela, e nenhuma decisão segue pendente (seção 21.2).
 - [x] Índice com links no início do documento; requisitos, critérios de aceite, riscos e decisões em ordem numérica.
 - [x] Toda fonte inacessível ou não usada e toda informação não confirmada estão na seção 4 ou marcadas `[A VALIDAR]`.
 - [x] Nenhum segredo, token, IP ou credencial real no documento. Só placeholders `<...>`.
 - [x] Os 6 diagramas Mermaid renderizam sem erro com o `@mermaid-js/mermaid-cli` (teste de 2026-12-16, fora do projeto).
 - [x] Revisão 1.2 (2026-12-21): pontos do registro de IA de 2026-12-10 conferidos contra este PRD e incorporados em §4, §15.8, §15.10, §16.1, §16.9, §16.10, §17 e §20; escolhas superadas por decisões de 2026-12-16 (endpoint direto do OpenCode, Claude Code no nível 3, VPS separada) não voltaram ao escopo.
+- [x] Revisão 1.3 (2026-12-24): nova seção Finanças (RF24, D-40, Sprint 5B) só para o `SIGP01`, com o Pluggy Passport e as regras tiradas do teste com o Santander; CA-01.18 e CA-01.19 passaram a ser citados na Sprint 3 (correção do validador).
 
 ## 23. Matriz de cobertura do pedido
 
@@ -3470,6 +3638,8 @@ Resultado da revisão deste documento (versão 1.2, 2026-12-21):
 | Decisões pendentes | §21.2 |
 | Análise do SCSI: reaproveitado, adaptado, fora | §5.1 |
 | Pontos críticos 1–6 | §15.2–§15.5, §15.10, RF02, RF16, D-02, D-04, D-06 |
+| Seção Finanças só para o `SIGP01`, com Open Finance | RF24, D-40, §15.11, Sprint 5B |
+| Dados do Open Finance: contas, cartões, extrato, faturas e parcelamentos | RF24, §4 (Pluggy Passport), §5.6 |
 
 ## 24. Glossário
 
@@ -3508,12 +3678,18 @@ Resultado da revisão deste documento (versão 1.2, 2026-12-21):
 | **SVG** | Formato de imagem vetorial em texto; nítido em qualquer tamanho e colorível pelo tema |
 | **LGPD** | Lei Geral de Proteção de Dados (Lei 13.709/2018) |
 | **DoD** | Definition of Done: o que toda sprint precisa cumprir para ser dada como concluída |
+| **Open Finance** | Compartilhamento de dados bancários entre instituições autorizadas pelo Banco Central, com o consentimento do cliente; o SIGP não é instituição autorizada e acessa por um agregador |
+| **Pluggy Passport** | Produto pessoal e gratuito da Pluggy (um CPF, até 5 conexões) para ler os próprios dados bancários; é o provedor da seção Finanças |
+| **Pluggy Connect / Dashboard** | Produto comercial do Dashboard da Pluggy, com widget e connect token, usado quando cada usuário conecta a própria conta (fora do escopo desta versão) |
+| **`itemId`** | Identificador de uma conexão bancária no Pluggy; no Passport, aparece em "Conexões na API" |
+| **Fatura aberta (estimada)** | Soma das transações pendentes sem `billId` de um cartão; a API não devolve a fatura aberta como objeto |
 | **`[A VALIDAR]`** | Informação ainda não confirmada em fonte; precisa de checagem antes de virar fato |
 
 ## 25. Histórico de versões
 
 | Versão | Data | Mudanças |
 |---|---|---|
+| 1.3 | 2026-12-24 | Nova seção **Finanças** (`finances`, RF24, D-40, Sprint 5B), só para o `SIGP01`: leitura do Open Finance via Pluggy Passport, com os fatos verificados no teste com o Santander (`/auth`, `/accounts`, `/v2/transactions` com cursor e 410 na v1, `/bills`, HTTP 423, fatura por `totalAmount`, fatura aberta estimada, sinais, parcelamentos prováveis, finais de cartão). Novos RNF15, CAs CA-24.1 a CA-24.16, riscos R41–R44, §5.6, §15.11, variáveis `PLUGGY_*`, entidades `Finance*` e jornada J17. Corrigida a citação dos CA-01.18 e CA-01.19 na Sprint 3. |
 | 1.2 | 2026-12-21 | Revisão contra o registro de IA de 2026-12-10: incorporados fatos e regras que faltavam (operação do servidor de API do Hermes, single-owner, sem credencial do ERP nem SQL livre para a IA, `agent.max_turns` e `max_concurrent_runs`, risco contratual do Go, alerta pelo gateway de mensageria, serviço do Hermes pessoal, referências de custo dos planos Hostinger, itens futuros de monitor de Gmail e SQL direto). Escolhas superadas por decisões de 2026-12-16 não foram reintroduzidas. |
 | 1.1 | 2026-12-16 | Revisão estrutural: índice com links no início, histórico movido para esta seção, requisitos e critérios de aceite em ordem numérica, riscos e decisões ordenados, os 6 diagramas Mermaid renderizados sem erro, objetivos, personas, rotas, jornadas e custos atualizados com IA, Estudos, 2FA e administração. |
 | 1.0 | 2026-12-16 | decididas as últimas pendências: D-08 (opção A: certificado de origem do Cloudflare no Traefik, só conexões do Cloudflare, Caddy desligado), D-23 (opção C: monitor externo de disponibilidade) e D-38 (opção B: chave de acesso/passkey como segundo fator, além do app autenticador). Não há decisões pendentes. |
