@@ -3,11 +3,12 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 5 (arquivos privados e perfil completo). Há cadastro, login pelo código SIGP ou
-pelo Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
+**Estado:** Sprint 6 (Lista de tarefas e Compras). Há cadastro, login pelo código SIGP ou pelo
+Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
 privacidade, a escolha das seções, a sidebar que acompanha a escolha, o perfil com foto e tema, o
-Início, as guias internas e a infraestrutura de arquivos privados, sobre o design system da
-Sprint 1. As telas de cada seção (tarefas, compras etc.) chegam a partir da Sprint 6.
+Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e as duas
+primeiras seções ([Lista de tarefas e Compras](#seções-disponíveis)). As telas das outras seções
+ainda são provisórias.
 
 ## Pré-requisitos
 
@@ -225,7 +226,8 @@ document.cookie = "sigp_google_simulado=email=ana@example.com&name=Ana; path=/";
   (JPEG, PNG ou WebP de até 2 MB, com prévia e aviso antes do envio) e o tema claro ou escuro. Sem
   foto, aparecem as iniciais em SVG.
 - **Configurações → Segurança:** "Trocar senha" (ou "Definir senha") e o vínculo com o Google.
-- **Início:** saudação e código; sem seção ativa, o convite para ativar.
+- **Início:** saudação, código e um cartão por seção ativa que já tenha resumo, com link para a
+  tela dela; sem seção ativa, o convite para ativar.
 
 ### API
 
@@ -250,6 +252,61 @@ só) autoriza apagar os dados das seções que estão sendo desativadas; chaves 
 são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indisponível, no campo
 `enabled` ou `confirm_delete`; e `confirm_delete_required`, quando há dados e falta a confirmação
 (nada é alterado).
+
+## Seções disponíveis
+
+| Seção | Tela | Cartão no Início |
+|---|---|---|
+| Lista de tarefas | `/tarefas` | "N pendentes" (singular: "1 pendente") |
+| Compras | `/compras` | "N itens a comprar" (singular: "1 item a comprar") |
+
+Nas duas, o formulário abre na própria tela (não em um modal), então dá para trocar de guia com o
+texto a salvo, e fechar a guia com ele alterado pede confirmação. Excluir sempre pede confirmação.
+Marcar e desmarcar valem na hora; se a API recusar, a marca volta e aparece o erro. A lista mostra
+20 registros por página.
+
+### Lista de tarefas
+
+- **Campos:** título (obrigatório, até 200), descrição (opcional, até 2.000), categoria (Pessoal,
+  Trabalho, Estudos, Saúde, Finanças, Compras, Projetos ou Outros, que é a inicial) e prioridade
+  (Alta, Média, que é a inicial, ou Baixa).
+- **Ações:** criar, editar, excluir, concluir (grava a data) e reabrir.
+- **Filtros:** status (Todas, Pendentes, Concluídas, cada um com o seu contador), categoria e
+  prioridade, combináveis. Os contadores são de todas as tarefas, sem os filtros.
+- **Ordem:** a mais nova primeiro.
+
+### Compras
+
+- **Campos:** item (obrigatório, até 100), quantidade (inteiro, mínimo 1, inicial 1) e categoria
+  (Alimentos, Bebidas, Limpeza, Higiene, Farmácia, Vestuário, Eletrônicos, Animais ou Outros, que é
+  a inicial).
+- **Ações:** criar, editar, excluir, marcar e desmarcar como comprado, e **Limpar comprados**, que
+  apaga de uma vez os itens marcados (a confirmação diz quantos).
+- **Agrupamento:** por categoria, na ordem acima; dentro dela, por nome. Uma categoria pode
+  continuar na página seguinte.
+- **Contadores:** total, a comprar e comprados.
+
+### API
+
+Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seção ativa (403
+`section_inactive`). Registro de outra pessoa responde 404, e um `owner` enviado é ignorado.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/v1/dashboard/` | `{"cards": [{key, label, icon, path, count, summary}]}` das seções ativas, na ordem do catálogo. Exige sessão e onboarding, não uma seção |
+| `GET`, `POST /api/v1/todos/` | Lista paginada (`?status=all\|pending\|completed`, `category`, `priority`, `page`) e criação |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/todos/<id>/` | Uma tarefa. `is_completed` e `completed_at` são só de leitura |
+| `POST /api/v1/todos/<id>/complete/` e `.../reopen/` | Concluir e reabrir; repetir não muda a data |
+| `GET /api/v1/todos/counters/` | `{total, pending, completed}` |
+| `GET /api/v1/todos/options/` | `{categories: [{value, label}], priorities: [...]}` |
+| `GET`, `POST /api/v1/shopping/` | Lista paginada, já agrupada por categoria, e criação |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/shopping/<id>/` | Um item. `is_purchased` é só de leitura |
+| `POST /api/v1/shopping/<id>/purchase/` e `.../unpurchase/` | Marcar e desmarcar como comprado |
+| `POST /api/v1/shopping/clear-purchased/` | Apaga os comprados do usuário; 200 `{"removed": n}` |
+| `GET /api/v1/shopping/counters/` | `{total, pending, purchased}` |
+| `GET /api/v1/shopping/options/` | `{categories: [{value, label}]}` |
+
+O contrato completo está em [`schema.yml`](schema.yml).
 
 ## Arquivos privados
 
@@ -408,11 +465,19 @@ Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da 
    `section_key = "recipes"`. Isso já traz o isolamento por dono e os 403 `onboarding_required` e
    `section_inactive`. Endpoint fora do `OwnedViewSet` (ex.: download de arquivo) precisa das
    mesmas permissões, `OnboardingCompleted` e `SectionEnabled`.
-   **Gravação durante a desativação:** o serviço de desativação tranca a linha do usuário com
-   `select_for_update(no_key=True)`, que não impede uma inserção concorrente na tabela da seção.
-   Para que um registro criado em outra aba não sobreviva a uma seção desativada, o serviço de
-   escrita da app deve, na mesma transação, travar a linha de `SectionPreference` do dono
-   (`select_for_update`) e recusar a gravação se `is_enabled` for falso.
+   **Gravação durante a desativação:** as permissões conferem a seção no começo da requisição, e
+   isso não basta: ela pode ser desativada antes de a gravação terminar. Todo serviço que escreve
+   (criar, editar, excluir e ações) roda dentro de `sections.services.section_write`, que abre a
+   transação, trava a linha de `SectionPreference` do dono e recusa com 403 `section_inactive` se a
+   seção não estiver ativa. Busque o registro de novo **dentro** do bloco, para não gravar por cima
+   de uma exclusão ou de outra edição. A desativação atualiza essa linha antes de contar e apagar,
+   então espera a gravação em andamento e nada sobra numa seção desativada.
+
+   ```python
+   def delete_recipe(user: User, pk: int) -> None:
+       with section_write(user, "recipes"):
+           get_object_or_404(Recipe.objects.for_user(user), pk=pk).delete()
+   ```
 4. **Exclusão dos dados** (obrigatória, D-09): a app diz o que há e como apagar, sempre só do
    usuário informado. Sem isso, desativar a seção não apaga nada.
 
@@ -450,13 +515,20 @@ Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da 
    ```
 
    Se a app tiver arquivos, preencha também `files` e `size_bytes` no `Impact`.
-5. **Frontend:** acrescente a chave a `SectionKey` e a rota a `SECTION_PATHS`
+5. **Cartão no Início** (RF06): uma função `provider(user) -> CardContent(count, summary)` em
+   `recipes/cards.py`, registrada no mesmo `ready()` com
+   `dashboard.cards.register_card("recipes", recipe_card)`. Sem registro, a seção não tem cartão. Use
+   um número fixo de consultas.
+6. **Frontend:** acrescente a chave a `SectionKey` e a rota a `SECTION_PATHS`
    (`frontend/src/app/sections.ts`; o `path` é o mesmo do catálogo); o ícone a
    `src/icons/registry.ts`, se for novo; e a ilustração em `src/illustrations/svg/recipes.svg`,
    registrada em `Illustration.tsx`. Rótulo, ícone, ordem e quem está ativo vêm da API. Quando a
-   seção ganhar tela própria, o `SectionRoute` passa a mostrá-la no lugar do provisório, e o
-   formulário dela usa o `useDirtyForm` ([Guias internas](#guias-internas)).
-6. **Testes:** o catálogo de mentira do Vitest (`src/tests/fakeApi.tsx`), as listas e contagens dos
+   seção ganhar tela própria, acrescente-a a `PAGES` em `features/sections/SectionRoute.tsx`, e o
+   formulário dela usa o `useDirtyForm` ([Guias internas](#guias-internas)). As chaves do TanStack
+   Query começam pela chave da seção (`["recipes", ...]`): ao desativar, o app descarta essas
+   consultas. Grave com `useSectionWrite` (`features/sections/sectionData.ts`), que também atualiza o
+   Início.
+7. **Testes:** o catálogo de mentira do Vitest (`src/tests/fakeApi.tsx`), as listas e contagens dos
    testes de `sections/tests/` e do frontend e E2E que citam as 11 seções, e testes da app para o
    impacto e a purga (inclusive que os dados de outro usuário ficam intactos). O teste
    `sections/tests/test_registry.py` acusa rota, ícone ou ilustração faltando no frontend.
@@ -607,14 +679,18 @@ navegador continua com o último.
 core/      projeto Django (settings único, rotas)
 base/      models base, isolamento por dono, arquivos privados, erros da API, health, página da SPA
 accounts/  usuário, código SIGP, login, Google (allauth e simulador), perfil e foto, /api/v1/auth/ e /me/
-sections/  catálogo, escolha das seções, exclusão de dados ao desativar, /api/v1/sections/
+sections/  catálogo, escolha das seções, trava de escrita, exclusão de dados, /api/v1/sections/
+dashboard/ cartões do Início e o contrato que cada seção registra, /api/v1/dashboard/
+todos/     lista de tarefas, /api/v1/todos/
+shopping/  lista de compras, /api/v1/shopping/
 frontend/  SPA (Vite)
   src/app/            rotas, endereço, layout interno e provedores
   src/tabs/           guias internas
   src/components/     componentes do design system
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
-  src/features/       sessão, fluxo do Google, catálogo de seções, perfil, foto e tema
+  src/features/       sessão, Google, catálogo e dados de seção, perfil, foto, tema,
+                      cartões do Início, tarefas e compras
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste

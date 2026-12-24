@@ -2890,14 +2890,93 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 **Objetivo:** duas seções CRUD simples, ponta a ponta.
 **Requisitos:** RF07, RF08, RF06 (cartões).
 
-- [ ] App `todos`: model, serializer, services (concluir e reabrir), `OwnedViewSet` com filtros e contadores, rotina de exclusão da seção
-- [ ] App `shopping`: model, serializer, services (marcar comprado, limpar comprados), `OwnedViewSet`, rotina de exclusão da seção
-- [ ] Telas `/tarefas` e `/compras` (lista responsiva, filtros, formulário, confirmação de exclusão, estados vazios em SVG)
-- [ ] Cartões no Início ("N tarefas pendentes", "N itens a comprar")
-- [ ] **Testes:** CA-SEC.1 a CA-SEC.6 nas duas apps; CA-02.6 (registros ligados por `owner`, repetido em cada app das Sprints 7–10); CA-07.1, CA-07.2, CA-08.1, CA-08.2, CA-06.1; E2E da jornada J4 (parte de Tarefas)
-- [ ] README: seções disponíveis
+- [x] App `todos`: model, serializer, services (concluir e reabrir), `OwnedViewSet` com filtros e contadores, rotina de exclusão da seção — `todos/` (migração `todos.0001_initial`), com `complete` e `reopen`, filtros `status`, `category` e `priority`, `counters/` e `section_data.py`; testes em `todos/tests/` (`test_api.py`, `test_access.py`, `test_services.py`, `test_section_data.py`, `test_concurrency.py`).
+- [x] App `shopping`: model, serializer, services (marcar comprado, limpar comprados), `OwnedViewSet`, rotina de exclusão da seção — `shopping/` (migração `shopping.0001_initial`), com `purchase`, `unpurchase`, `clear-purchased` e `CheckConstraint` de quantidade; testes em `shopping/tests/` (`test_api.py`, `test_access.py`, `test_services.py`, `test_section_data.py`).
+- [x] Telas `/tarefas` e `/compras` (lista responsiva, filtros, formulário, confirmação de exclusão, estados vazios em SVG) — `pages/TodosPage.tsx` e `pages/ShoppingPage.tsx`; `tests/todos.test.tsx`, `tests/shopping.test.tsx` e `e2e/lists.spec.ts` em 375, 768 e 1280 px.
+- [x] Cartões no Início ("N tarefas pendentes", "N itens a comprar") — `GET /api/v1/dashboard/` (app `dashboard`) e `pages/HomePage.tsx`; o texto de Tarefas é "N pendentes", como na CA-06.1 (ver *Ambiguidades resolvidas*). Testes em `dashboard/tests/test_api.py`, `tests/dashboard.test.tsx` e no E2E J4/CA-06.1.
+- [x] **Testes:** CA-SEC.1 a CA-SEC.6 nas duas apps; CA-02.6 (registros ligados por `owner`, repetido em cada app das Sprints 7–10); CA-07.1, CA-07.2, CA-08.1, CA-08.2, CA-06.1; E2E da jornada J4 (parte de Tarefas) — CA-SEC.1 em `test_access.py`; CA-SEC.2 em `test_api.py` e no Vitest; CA-SEC.3, 4 e 5, CA-02.6, CA-07.1, 07.2, 08.1 e 08.2 em `test_api.py` (os CA-07 e 08 também na tela); CA-06.1 em `dashboard/tests/test_api.py`, Vitest e E2E; CA-SEC.6 e J4 em `e2e/lists.spec.ts`. Números em *Verificações*.
+- [x] README: seções disponíveis — seção "Seções disponíveis", com campos, ações, filtros, contadores, agrupamento e as rotas.
 
-**Entrega:** Tarefas e Compras utilizáveis no desktop e no mobile, dentro das guias.
+**Entrega:** Tarefas e Compras utilizáveis no desktop e no mobile, dentro das guias. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias). O CI do GitHub ainda não rodou (não houve push); fica pendente do autor, assim como a validação visual dele.
+
+**Decisões da execução (Sprint 6):** executada em 2026-12-24 na mesma VPS Linux das sprints anteriores.
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `requirements*.txt` não mudaram. |
+| Node.js / npm | 26.15.1 / 12.2.2 | Mantidos. `package.json` e `package-lock.json` não mudaram. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Migrações `todos.0001_initial` e `shopping.0001_initial` aplicadas no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
+| Docker + Compose | stack `sigp_homolog` no ar | **Não foi tocada** (ordem da execução); o banco dela **não** recebeu as migrações (ver *Riscos e pendências*). |
+| Chromium (Playwright) | instalado | Nenhuma. |
+
+*API*
+
+- **Tarefas** (`/api/v1/todos/`): CRUD, `POST <id>/complete/` e `<id>/reopen/`, `GET counters/` e `GET options/`. **Compras** (`/api/v1/shopping/`): CRUD, `POST <id>/purchase/` e `<id>/unpurchase/`, `POST clear-purchased/` (200 `{"removed": n}`, inclusive `0`), `GET counters/` e `GET options/`. Todas com sessão, onboarding e seção ativa; registro de outra pessoa responde 404.
+- **Conclusão e compra** são só de leitura no `POST`, `PUT` e `PATCH`; mudam pelas ações. Concluir de novo mantém a primeira data.
+- **Contadores em rota própria** (`counters/`), e não dentro da listagem: são de todos os registros, sem filtros nem paginação, e a lista continua no formato paginado padrão.
+- **Opções em rota própria** (`options/`): a tela mostra os rótulos da API, sem repeti-los.
+- **Agrupamento** de Compras na consulta: ordem de declaração das categorias, depois nome sem diferença de caixa e `id`. A paginação de 20 continua, e uma categoria pode seguir na página seguinte.
+- **Limites:** título 200; descrição 2.000; nome do item 100; quantidade de 1 a 2.147.483.647 (o teto da coluna), recusada no serializer e por `CheckConstraint`.
+- **Início:** `GET /api/v1/dashboard/` devolve `{"cards": [{key, label, icon, path, count, summary}]}` das seções ativas, na ordem do catálogo. Cada app registra uma função `CardContent(count, summary)` com `register_card` no `AppConfig.ready()`; seção sem registro não tem cartão. `count` pode ser `null`, para resumos que não são contagem.
+
+*Trava de escrita e desativação*
+
+- Fecha a pendência "escrita concorrente durante a desativação" (Sprint 4). `sections.services.section_write(user, key)` abre a transação, trava a linha de `SectionPreference` com `select_for_update` e recusa com 403 `section_inactive` (desativada, indisponível ou sem linha). Todo serviço de escrita das duas apps roda nele e busca o registro de novo dentro do bloco.
+- `set_enabled_sections` passou a **desativar antes de contar e apagar**. Só trocar a ordem em relação à purga não bastava: uma gravação entre a checagem de impacto e a desativação sobrevivia numa seção sem dados. Sem a confirmação, a transação volta atrás.
+- `todos/tests/test_concurrency.py` (threads e `TransactionTestCase`) cobre os quatro casos; todos falhavam antes da correção. `sections/tests/test_section_write.py` cobre o bloco.
+
+*Frontend*
+
+- **Formulário embutido na tela**, não em modal: a guia continua trocável e fechável com o texto a salvo, e o fechamento pede confirmação (J5). A edição envia só o que mudou.
+- **Marcar e desmarcar** é otimista, ignora o segundo clique até a resposta e volta atrás com aviso se a API recusar. Não há toast de sucesso nesse gesto, para não empilhar avisos.
+- **Cache:** as chaves começam pela chave da seção; toda gravação invalida as listas, os contadores e o Início; desativar a seção descarta as consultas dela.
+- **Foco:** volta a quem abriu o formulário; depois de excluir, ou se a linha marcada sai do filtro, vai para o botão principal.
+- `List` ganhou `className` e `stacked` por coluna; ícone novo `pencil` (galeria regenerada).
+
+*Adaptações*
+
+- O dublê de API do Vitest responde às rotas novas; o teste de rotas privadas passou a enxergar as rotas de `ViewSet`, com o mesmo critério.
+- **E2E:** comentários de `sections.spec.ts` e `tabs.spec.ts` atualizados; os testes anteriores continuam.
+- **Pendências das Sprints 4 e 4B repetidas com dados reais** em `e2e/lists.spec.ts`: J8 com modal e contagens (CA-03.4, 03.5, 03.8 e 03.9), J5 com formulário de seção, CA-18.5 com histórico Início → Tarefas e CA-18.7 criando numa lista aberta em duas guias. Como o menu não duplica uma seção (RF18.2), as duas guias surgem pelo histórico: a primeira volta ao Início, a segunda abre Tarefas e a primeira avança.
+- **CA-03.4:** o texto cita o "revelar" do cofre, que chega na Sprint 10; aqui a recusa foi verificada em `POST /api/v1/todos/` e `/api/v1/shopping/`.
+- **CA-03.5:** a parte de Compras é real; a de Documentos continua com o handler de teste até a Sprint 9.
+
+*Verificações*
+
+- Backend: `ruff check`, `ruff format --check`, `mypy` (149 arquivos), `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato (`spectacular --validate --fail-on-warn` e `api:types`, sem diferença). **507 testes Django** (412 antes), 98% de cobertura no total; por app: `accounts` 98%, `base` 98%, `sections` 98%, `todos` 100%, `shopping` 100%, `dashboard` 100%, `core` 92%.
+- Frontend: ESLint, `prettier --check`, `tsc`, **629 testes no Vitest** (573 antes); cobertura de `src/{lib,features,tabs}`: instruções 98,64%, ramos 91,53%, funções 99,03%, linhas 99,72% (`src/tabs`: ramos 93,47%); build com JavaScript inicial de 145,44 kB comprimido (limite 200 kB), `design:check`, `check_svg_only`, `npm audit --omit=dev` (zero) e `pre-commit run --all-files`.
+- E2E: **133 testes no Playwright + axe passaram e 2 foram pulados** (só de celular) em 375, 768 e 1280 px (antes: 115 e 2), no host: `testserver` em `127.0.0.1:18012` (banco `test_sigp_e2e`, `MEDIA_ROOT` temporário, Google simulado) e Vite em `127.0.0.1:15175`. `lists.spec.ts` são 18 deles (6 por largura).
+- Visual: capturas em 375 e 1280 px (tema claro) de Início, Tarefas, Compras e do formulário. No tema escuro, o axe cobre Início, Tarefas e Compras com registros (`lists.spec.ts`), sem captura.
+
+*Ambiguidades resolvidas*
+
+- **Texto do cartão de Tarefas:** o item da sprint diz "N tarefas pendentes" e a CA-06.1, "3 pendentes". Ficou o da CA: o cartão já tem o título "Lista de tarefas".
+- **"N itens a comprar"** conta linhas, não a soma das quantidades.
+- **Limpar comprados** não pede texto digitado; a confirmação diz quantos saem.
+- **Categoria inicial** "Outros" e **prioridade inicial** "Média".
+
+*Dependências*
+
+- Nenhuma nova.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente; não houve revisão independente. Achado e corrigido durante a execução:
+
+- A janela entre a checagem de impacto e a desativação (ver *Trava de escrita*).
+- O E2E achou o checkbox voltando ao valor antigo no próprio clique: o cache do TanStack Query avisa a tela num `setTimeout`. O valor clicado passou a ficar também em estado do componente até a resposta; o teste "fica marcada no próprio clique" falhava antes.
+- O gancho de foco continuava vigiando a lista depois da primeira marcação e podia puxar o foco numa atualização qualquer; passou a vigiar só o checkbox clicado. Achado na releitura; o teste veio depois da correção e foi conferido contra o comportamento antigo, no qual falha.
+
+*Riscos e pendências*
+
+- **Stack do Compose no ar:** o `app` monta o repositório e recarrega sozinho, mas as migrações só rodam ao iniciar o contêiner. Até `docker compose restart app`, Tarefas, Compras e o resumo do Início tendem a falhar nela. Não verificado: a stack não foi acessada.
+- **CI e validação visual do autor:** pendentes.
+- **Trocar de registro em edição** (clicar em "Editar" de outro) descarta o que foi digitado, sem confirmação.
+- **Edição em duas guias:** vale a última gravação, campo a campo; não há detecção de conflito.
+- **Seções sem cartão:** as demais entram no Início nas sprints delas.
+- **Não verificado:** aparelho real, Firefox, Safari/iOS e leitor de tela.
 
 ---
 
