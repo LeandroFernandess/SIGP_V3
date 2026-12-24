@@ -114,7 +114,7 @@ test("logout exige CSRF; com ele encerra a sessão em todas as guias (CA-01.10)"
 });
 
 test("duas abas e várias telas sem pedir login de novo (CA-01.17)", async ({ page, context }) => {
-  // As guias internas são da Sprint 4B: aqui são telas e abas do navegador.
+  // Telas e abas do navegador; as guias internas estão em `tabs.spec.ts`.
   await createAccount(page, { sections: ["todos", "vault"] });
   const otherTab = await context.newPage();
 

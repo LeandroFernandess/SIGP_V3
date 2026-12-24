@@ -133,3 +133,60 @@ export async function resetLinkFor(email: string): Promise<URL> {
   await expect.poll(() => findResetLink(email), { message: `e-mail para ${email}` }).toBeTruthy();
   return new URL(findResetLink(email) ?? "");
 }
+
+/** O painel da guia à vista; os ocultos ficam fora. */
+export const panel = (page: Page) => page.getByRole("tabpanel");
+
+/** Abaixo de 768 px a barra vira uma lista suspensa (RF18.11). */
+export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
+
+export const tabSelect = (page: Page) => page.getByRole("combobox", { name: "Guia atual" });
+
+/** Os rótulos das guias abertas, na ordem. */
+export async function expectTabs(page: Page, names: string[]): Promise<void> {
+  const items = isMobile(page) ? tabSelect(page).locator("option") : page.getByRole("tab");
+  await expect(items).toHaveText(names);
+}
+
+/** A guia ativa, pelo rótulo. */
+export async function expectActiveTab(page: Page, name: string): Promise<void> {
+  if (isMobile(page)) {
+    await expect(tabSelect(page).locator("option:checked")).toHaveText(name);
+    return;
+  }
+  await expect(page.getByRole("tab", { selected: true })).toHaveText(name);
+}
+
+/** Troca de guia pela barra ou pela lista suspensa; `index` separa rótulos iguais. */
+export async function selectTab(page: Page, name: string, index = 0): Promise<void> {
+  if (isMobile(page)) {
+    const values = await tabSelect(page)
+      .locator("option", { hasText: new RegExp(`^${name}$`) })
+      .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+    await tabSelect(page).selectOption(values[index] ?? "");
+  } else {
+    await page.getByRole("tab", { name, exact: true }).nth(index).click();
+  }
+  await expectActiveTab(page, name);
+}
+
+/** Fecha a guia ativa pelo botão que a largura oferece. */
+export async function closeActiveTab(page: Page): Promise<void> {
+  if (isMobile(page)) {
+    await page.getByRole("button", { name: /^Fechar guia / }).click();
+  } else {
+    await page.getByRole("tab", { selected: true }).locator("[data-testid^=close-]").click();
+  }
+}
+
+/** Ctrl+clique (ou clique do meio) num item da sidebar: guia interna nova. */
+export async function openInNewTab(
+  page: Page,
+  name: string,
+  gesture: "ctrl" | "middle" = "ctrl",
+): Promise<void> {
+  if (!isDesktop(page)) await page.getByRole("button", { name: "Abrir menu" }).click();
+  const link = sidebar(page).getByRole("link", { name, exact: true });
+  if (gesture === "ctrl") await link.click({ modifiers: ["Control"] });
+  else await link.click({ button: "middle" });
+}

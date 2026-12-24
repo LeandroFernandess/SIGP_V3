@@ -7,7 +7,15 @@
 import { expect, test } from "@playwright/test";
 
 import { expectAccessible } from "./axe";
-import { checkScreen, createAccount, expectMenu, goTo, PASSWORD, uniqueEmail } from "./support";
+import {
+  checkScreen,
+  createAccount,
+  expectMenu,
+  goTo,
+  panel,
+  PASSWORD,
+  uniqueEmail,
+} from "./support";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
@@ -86,7 +94,7 @@ test("perfil: nome e e-mail mudam com a senha atual; o código não (CA-05.2)", 
   const { code } = await createAccount(page);
   await page.goto("/configuracoes/perfil");
   await checkScreen(page, "Perfil");
-  await expect(page.getByText(`Código ${code}`)).toBeVisible();
+  await expect(panel(page).getByText(`Código ${code}`)).toBeVisible();
 
   await page.getByLabel(/^Nome completo/).fill("Outra Pessoa");
   await page.getByLabel(/^E-mail/).fill(uniqueEmail());
