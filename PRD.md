@@ -2518,7 +2518,7 @@ O revisor não executou o E2E nem o Google real. Depois das correções: 230 tes
 - [x] **Testes:** CA-03.1 a CA-03.10, CA-05.2, CA-06.2; E2E das jornadas J2 e J8 — 293 testes Django, 404 no Vitest e 69 no Playwright + axe. **Parcial no E2E:** a J8 e o CA-03.9 rodam sem dados, porque nenhuma seção grava registros antes da Sprint 6; o modal e a exclusão são cobertos no Vitest e na API.
 - [x] README: como adicionar uma seção nova ao catálogo (inclusive a rotina de exclusão) — seção "Como adicionar uma seção nova ao catálogo".
 
-**Entrega:** o usuário escolhe as seções, a navegação reflete a escolha, e desativar apaga os dados com confirmação. **Verificada localmente em 2026-12-23** (host, e E2E em stack Compose descartável). A validação visual do autor, o CI e a revisão independente estão pendentes.
+**Entrega:** o usuário escolhe as seções, a navegação reflete a escolha, e desativar apaga os dados com confirmação. **Verificada localmente em 2026-12-23** (host, E2E em stack Compose descartável e no host) e no CI (run 51481901153, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51481901153). Revisão independente feita em 2026-12-23, sem achado crítico, alto ou médio. A validação visual do autor está pendente.
 
 **Decisões da execução (Sprint 4):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores.
 
@@ -2567,7 +2567,8 @@ O revisor não executou o E2E nem o Google real. Depois das correções: 230 tes
 
 - Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check`, 293 testes Django (97% de cobertura), `check --deploy` com `DEBUG=False`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato.
 - Frontend: ESLint, `prettier --check`, `tsc`, 404 testes no Vitest (linhas e funções 100%, instruções 98,68%, ramos 91,9%), build (JavaScript inicial de 114,33 kB comprimido), `design:check`, `api:check`, `check_svg_only` e `npm audit --omit=dev` (zero).
-- E2E: 69/69 no Playwright + axe (23 por largura), em stack Compose descartável `sigp_e2e_s4` com portas próprias, sem credenciais do Google e com o Google simulado.
+- E2E: 69/69 no Playwright + axe (23 por largura), em stack Compose descartável `sigp_e2e_s4` com portas próprias, sem credenciais do Google e com o Google simulado; rodada repetida no host (`testserver`, banco `test_sigp_e2e`) em 2026-12-23, também 69/69.
+- CI: run 51481901153 (2026-12-23, 7 jobs verdes, incluindo E2E contra a stack do Compose e build da imagem: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51481901153).
 - Visual: capturas em 375 px (tema claro) e 1280 px (escuro) do onboarding, Início, Seções, gaveta, modal, aviso de seção desativada e perfil. O modal foi capturado com a resposta de impacto simulada.
 
 *Ambiguidades resolvidas*
@@ -2592,11 +2593,11 @@ Revisão somente leitura sobre `git diff 0638775..HEAD`, no mesmo escopo do `lf-
 - A gravação de um registro em outra aba durante a desativação ainda pode sobreviver à purga (`select_for_update(no_key=True)` não conflita com a inserção de filhos). Fica como requisito testado da primeira app de domínio (Sprint 6); o contrato está no README.
 - A cobertura de CA-03.4 e CA-03.9 pelo E2E/API real é parcial (o endpoint real do cofre é da Sprint 10; a J8 roda sem dados até a Sprint 6), como já registrado acima.
 
-O revisor não executou o E2E nem tocou no Docker; depois da revisão, o pai rodou o E2E 69/69 no host (`testserver`, banco `test_sigp_e2e`), com os checks acima reconfirmados.
+O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/69 foi rodado no host (`testserver`, banco `test_sigp_e2e`), com os checks acima reconfirmados.
 
 *Riscos e pendências*
 
-- **Banco de desenvolvimento do Compose sem a migração:** o container `app` recarrega o código, mas só aplica migrações ao reiniciar. Até `docker compose restart app`, `/api/v1/sections/` falha para quem estiver logado.
+- **Migração no Compose (resolvida em 2026-12-23):** o container `app` só aplica migrações ao reiniciar; depois do push, o container `app` foi reiniciado e `showmigrations sections` mostra `[X] 0001_initial` (portas 8000/5173 respondendo).
 - **J8 com dados:** o E2E do modal e da exclusão fica para a Sprint 6, com a primeira seção real.
 - **Gravação concorrente:** um registro criado em outra aba durante a desativação pode sobrar numa seção desativada. As apps de domínio (Sprints 6–10) devem, na mesma transação da escrita, travar a linha de `SectionPreference` do dono e recusar a gravação com a seção desativada (contrato no README); teste de concorrência na Sprint 6.
 - **Troca de e-mail sem aviso:** o endereço antigo não recebe notificação.
@@ -3075,7 +3076,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1, 2 e 3 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas quatro. A Sprint 4 está implementada e verificada localmente; faltam o envio ao `SIGP_V3`, o CI, a revisão independente e a validação visual do autor. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação visual do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1, 2, 3 e 4 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas cinco. A Sprint 4 passou no CI (run 51481901153, 7 jobs verdes) e aguarda a validação visual do autor. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação visual do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
