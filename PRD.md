@@ -2507,18 +2507,92 @@ O revisor não executou o E2E nem o Google real. Depois das correções: 230 tes
 **Requisitos:** RF03, RF04 (sidebar), RF05 (Perfil e Seções), RF06 (estrutura).
 **Bloqueios:** nenhum (D-09 decidida).
 
-- [ ] `sections/registry.py` com as 11 entradas (todas disponíveis; o campo `available` continua existindo para seções futuras) e `GET /api/v1/sections/`
-- [ ] Model `SectionPreference`; service `set_enabled_sections(user, keys, confirm_delete)` que recusa chaves indisponíveis
-- [ ] Service `purge_section(user, key)` + `GET /api/v1/sections/<key>/impact/`; exclusão em transação e arquivos com `on_commit`; log sem conteúdo (D-09). Cada app de seção registra no catálogo como apagar os próprios dados (as apps das Sprints 6–10 implementam isso)
-- [ ] Permissões `OnboardingCompleted` e `SectionEnabled` no `OwnedViewSet`
-- [ ] Tela de onboarding em cartões com ícones SVG (aceita zero) + `onboarding_completed_at`
-- [ ] Sidebar dinâmica com ícones SVG das seções ativas
-- [ ] Configurações → Perfil (nome, e-mail com senha atual) e Seções, com o `ConfirmModal` de exclusão (contagens + digitação do nome)
-- [ ] Início com saudação, código e estado vazio ilustrado. Os cartões de cada seção entram nas sprints delas
-- [ ] **Testes:** CA-03.1 a CA-03.10, CA-05.2, CA-06.2; E2E das jornadas J2 e J8
-- [ ] README: como adicionar uma seção nova ao catálogo (inclusive a rotina de exclusão)
+- [x] `sections/registry.py` com as 11 entradas (todas disponíveis; o campo `available` continua existindo para seções futuras) e `GET /api/v1/sections/` — ordem da tabela da RF03.1; `test_sections_api.py::CatalogTests` e `test_registry.py`.
+- [x] Model `SectionPreference`; service `set_enabled_sections(user, keys, confirm_delete)` que recusa chaves indisponíveis — migração `sections.0001_initial`; `test_sections_api.py::SelectionTests`.
+- [x] Service `purge_section(user, key)` + `GET /api/v1/sections/<key>/impact/`; exclusão em transação e arquivos com `on_commit`; log sem conteúdo (D-09). Cada app de seção registra no catálogo como apagar os próprios dados (as apps das Sprints 6–10 implementam isso) — contrato em `sections/purge.py`; `test_purge.py`, com um handler de teste que tem registros e arquivos de verdade, porque ainda não há app de seção.
+- [x] Permissões `OnboardingCompleted` e `SectionEnabled` no `OwnedViewSet` — passam a consultar a escolha gravada; `sections/tests/test_permissions.py`.
+- [x] Tela de onboarding em cartões com ícones SVG (aceita zero) + `onboarding_completed_at` — `OnboardingPage.tsx`; `sections.test.tsx` e E2E J2.
+- [x] Sidebar dinâmica com ícones SVG das seções ativas — `PrivateLayout.tsx`; `sections.test.tsx` e E2E J2 e J8 nas três larguras.
+- [x] Configurações → Perfil (nome, e-mail com senha atual) e Seções, com o `ConfirmModal` de exclusão (contagens + digitação do nome) — `test_me_api.py`, `settings.test.tsx` e E2E do perfil. O modal com dados é coberto só no Vitest.
+- [x] Início com saudação, código e estado vazio ilustrado. Os cartões de cada seção entram nas sprints delas — `HomePage.tsx`; `sections.test.tsx`.
+- [x] **Testes:** CA-03.1 a CA-03.10, CA-05.2, CA-06.2; E2E das jornadas J2 e J8 — 293 testes Django, 404 no Vitest e 69 no Playwright + axe. **Parcial no E2E:** a J8 e o CA-03.9 rodam sem dados, porque nenhuma seção grava registros antes da Sprint 6; o modal e a exclusão são cobertos no Vitest e na API.
+- [x] README: como adicionar uma seção nova ao catálogo (inclusive a rotina de exclusão) — seção "Como adicionar uma seção nova ao catálogo".
 
-**Entrega:** o usuário escolhe as seções, a navegação reflete a escolha, e desativar apaga os dados com confirmação.
+**Entrega:** o usuário escolhe as seções, a navegação reflete a escolha, e desativar apaga os dados com confirmação. **Verificada localmente em 2026-12-23** (host, e E2E em stack Compose descartável). A validação visual do autor, o CI e a revisão independente estão pendentes.
+
+**Decisões da execução (Sprint 4):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores.
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `pip check` sem conflitos. |
+| Node.js / npm | 26.12.1 / 11.20.0 | Mantidos. O `package-lock.json` não mudou. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Testes em `test_sigp`. O banco de desenvolvimento `sigp` não recebeu escrita. |
+| Docker + Compose | 29.10.2 / v5.8.1 | Usados com `sg docker`. O projeto descartável `sigp_e2e_s4` foi removido. A stack principal não foi parada nem migrada. |
+| Chromium (Playwright 1.66.0) | instalado | Nenhuma. |
+| pre-commit | 4.7.0 | `run --all-files` sem falhas. |
+
+*API*
+
+- **Catálogo:** `GET /api/v1/sections/` responde `{onboarding_completed, sections: [{key, label, description, icon, path, available, enabled}]}`, na ordem da tabela da RF03.1.
+- **Escolha:** `PUT /api/v1/sections/` recebe `{enabled, confirm_delete?}` e responde como o `GET`. `enabled` é o conjunto completo de seções ativas. `confirm_delete` aceita lista ou um texto só, e chaves que continuam ativas são ignoradas. A primeira gravação conclui o onboarding.
+- **Erros do `PUT` (400):** `validation_error` para chave inexistente ou indisponível, no campo `enabled` ou `confirm_delete`; `confirm_delete_required` quando há dados e falta a confirmação. Nos dois casos nada muda.
+- **Impacto:** `GET /api/v1/sections/<key>/impact/` responde `{key, label, has_data, records, files, size_bytes, details}`, com `details` em linhas prontas (`"2 arquivos, 48 MB"`). Exige onboarding concluído; chave desconhecida ou indisponível responde 404.
+- **Perfil:** `GET` e `PATCH /api/v1/me/` com `{code, full_name, email}`. O `code` enviado é ignorado.
+
+*Contrato de exclusão (D-09)*
+
+- Cada app registra no `AppConfig.ready()` um objeto com `impact(user) -> Impact` e `purge(user) -> PurgeResult` (`register_section_data`, em `sections/purge.py`). Sem handler, a seção não tem dados.
+- O `purge` roda dentro da transação do serviço e **não apaga arquivos**: devolve-os, e o serviço os apaga no `on_commit`. Falha ao apagar um arquivo vira `sections.purge_file_failed`, sem o nome; o evento `sections.purge` conta só os arquivos removidos.
+- `set_enabled_sections` trava a linha do usuário (`select_for_update`) e confere todas as seções com dados antes de apagar qualquer uma.
+
+*Perfil*
+
+- A senha atual só é pedida quando o e-mail muda e a conta tem senha. Trocar o nome, reenviar o mesmo e-mail e a conta sem senha não pedem.
+- Senha errada conta no limite do login. Senha vazia é recusada sem contar.
+- A senha é conferida antes da unicidade do e-mail, para que, nas contas com senha, a resposta não revele outras contas a quem não a sabe.
+- Conta criada pelo Google: o `EmailAddress` do allauth passa ao endereço novo, **não verificado**. Fecha a pendência registrada na Sprint 3.
+
+*Adaptações*
+
+- **Onboarding:** tela própria, sem sidebar. A guarda `RequireOnboarding` envolve as rotas privadas; quem já concluiu e abre `/boas-vindas/secoes` vai ao Início.
+- **Rota de seção:** `SectionRoute` leva a `/configuracoes/secoes?desativada=<chave>`; seção indisponível responde como página inexistente.
+- **Catálogo na SPA:** rótulo, ícone, ordem e estado vêm da API, por isso a sidebar passa a mostrar os rótulos do catálogo (ex.: "Lista de tarefas"). `app/sectionIcons.ts` foi removido; `app/sections.ts` guarda só chaves e rotas, e `test_registry.py` acusa divergência.
+- **Log:** `core/settings.py` ganhou `LOGGING` para o logger `sections`.
+- **Componentes:** `LoadError` é novo, e o `ConfirmModal` aceita conteúdo extra.
+
+*Verificações*
+
+- Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `makemigrations --check`, 293 testes Django (97% de cobertura), `check --deploy` com `DEBUG=False`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato.
+- Frontend: ESLint, `prettier --check`, `tsc`, 404 testes no Vitest (linhas e funções 100%, instruções 98,68%, ramos 91,9%), build (JavaScript inicial de 114,33 kB comprimido), `design:check`, `api:check`, `check_svg_only` e `npm audit --omit=dev` (zero).
+- E2E: 69/69 no Playwright + axe (23 por largura), em stack Compose descartável `sigp_e2e_s4` com portas próprias, sem credenciais do Google e com o Google simulado.
+- Visual: capturas em 375 px (tema claro) e 1280 px (escuro) do onboarding, Início, Seções, gaveta, modal, aviso de seção desativada e perfil. O modal foi capturado com a resposta de impacto simulada.
+
+*Ambiguidades resolvidas*
+
+- **Concluir o onboarding:** a primeira gravação conclui, mesmo sem seção marcada; a data não muda depois.
+- **Seção que ficar indisponível:** a preferência e os dados ficam como estão.
+- **Onboarding já concluído:** a tela inicial não reabre; a escolha muda em Configurações → Seções.
+- **Dados que surgem entre a checagem e a gravação:** a API responde `confirm_delete_required` e a tela abre o modal com as contagens novas.
+
+*Dependências*
+
+- Nenhuma nova.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente; a revisão independente ainda não foi feita. Corrigido nela e pelos testes: o foco se perdia no interruptor desativado durante o envio; faltava o indicador ao ativar uma seção; o erro da senha atual podia ficar escondido; uma falha ao atualizar o catálogo em segundo plano trocava a tela por um erro; e o axe apontou nome acessível diferente do texto visível nos cartões do onboarding (WCAG 2.5.3).
+
+*Riscos e pendências*
+
+- **Banco de desenvolvimento do Compose sem a migração:** o container `app` recarrega o código, mas só aplica migrações ao reiniciar. Até `docker compose restart app`, `/api/v1/sections/` falha para quem estiver logado.
+- **J8 com dados:** o E2E do modal e da exclusão fica para a Sprint 6, com a primeira seção real.
+- **Gravação concorrente:** um registro criado em outra aba durante a desativação pode sobrar numa seção desativada. As apps de domínio devem avaliar travar a preferência ao gravar.
+- **Troca de e-mail sem aviso:** o endereço antigo não recebe notificação.
+- **Fora desta sprint:** endpoint `dashboard/` e cartões do Início (Sprints 6–10); guias internas (4B); foto, uploads, tema salvo em `User.theme` e troca de senha (Sprint 5); `SectionPreference` no admin (11F).
+- **Da Sprint 3, ainda aberto:** dois `connect` concorrentes do Google podem criar dois vínculos.
+- Verificação em navegador emulado (Chromium). Sem aparelho real, Safari/iOS, Firefox nem leitor de tela.
 
 ---
 
@@ -2991,7 +3065,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1, 2 e 3 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas quatro. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação visual do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0, 1, 2 e 3 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas quatro. A Sprint 4 está implementada e verificada localmente; faltam o envio ao `SIGP_V3`, o CI, a revisão independente e a validação visual do autor. A Sprint 3 passou no CI (run 51457999693, 7 jobs verdes) e aguarda a validação visual do autor e o teste com o Google real. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23). As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
