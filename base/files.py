@@ -115,8 +115,11 @@ _GENERIC_BRANDS = {b"mif1", b"msf1"}
 
 _ODS_MIMETYPE = b"application/vnd.oasis.opendocument.spreadsheet"
 _ZIP_MAIN_ENTRY = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "ods": "mimetype"}
-# Módulos e scripts de um ODS; os índices ``script-l?.xml`` existem sem macro nenhuma.
-_ODS_MACRO = re.compile(r"^(?:basic/[^/]+/(?!script-lb\.xml$)[^/]+\.xml|scripts/.*[^/])$")
+# No ODS, o que está nestas pastas é macro, menos os índices de biblioteca do Basic,
+# que existem sem macro nenhuma.
+_ODS_CODE_FOLDERS = ("basic/", "scripts/")
+_ODS_LIBRARY_INDEX = re.compile(r"basic/(?:script-lc|[^/]+/script-lb)\.xml")
+_DRIVE_LETTER = re.compile(r"[a-z]:")
 # Controles que um texto não tem (C0, DEL e C1), fora a tabulação e as quebras de linha.
 _CSV_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
@@ -262,6 +265,28 @@ def _check_archive(file: File[Any], extension: str) -> None:
         raise _invalid_content(extension) from error
 
 
+def _entry_path(name: str, extension: str) -> str:
+    """Nome de entrada do ZIP numa só grafia: ``/``, sem ``.`` nem ``//``, em minúsculas.
+
+    Uma pasta continua terminando em ``/``. Caminho absoluto ou com ``..`` não é de um
+    documento de verdade, e o arquivo é recusado.
+    """
+    path = name.replace("\\", "/").lower()
+    parts = [part for part in path.split("/") if part not in ("", ".")]
+    if path.startswith("/") or ".." in parts or (parts and _DRIVE_LETTER.match(parts[0])):
+        raise _invalid_content(extension)
+    folder = "/" if path.endswith("/") else ""
+    return "/".join(parts) + folder
+
+
+def _is_ods_macro(path: str) -> bool:
+    return (
+        path.startswith(_ODS_CODE_FOLDERS)
+        and not path.endswith("/")
+        and not _ODS_LIBRARY_INDEX.fullmatch(path)
+    )
+
+
 def _check_entries(archive: zipfile.ZipFile, extension: str) -> None:
     entries = archive.infolist()
     declared = sum(entry.file_size for entry in entries)
@@ -269,16 +294,21 @@ def _check_entries(archive: zipfile.ZipFile, extension: str) -> None:
         raise ValidationError(
             "O conteúdo compactado é grande demais para ser aceito.", code="archive_too_large"
         )
-    names = [entry.filename.lower() for entry in entries]
-    if any(name.rsplit("/", 1)[-1] == "vbaproject.bin" for name in names) or (
-        extension == "ods" and any(_ODS_MACRO.match(name) for name in names)
+    named = [(_entry_path(entry.filename, extension), entry) for entry in entries]
+    paths = [path for path, _ in named]
+    if any(path.rsplit("/", 1)[-1] == "vbaproject.bin" for path in paths) or (
+        extension == "ods" and any(_is_ods_macro(path) for path in paths)
     ):
         raise ValidationError("Arquivos com macro não são aceitos.", code="macro_not_allowed")
-    if _ZIP_MAIN_ENTRY[extension] not in (entry.filename for entry in entries):
+    if _ZIP_MAIN_ENTRY[extension] not in paths:
         raise _invalid_content(extension)
     if extension == "ods":
+        # Um só ``mimetype``: com dois, cada leitor poderia ficar com um.
+        found = [entry for path, entry in named if path == "mimetype"]
+        if len(found) != 1:
+            raise _invalid_content(extension)
         # O formato grava o ``mimetype`` sem compressão: lê-lo não descompacta nada.
-        mimetype = archive.getinfo("mimetype")
+        mimetype = found[0]
         sizes = (mimetype.file_size, mimetype.compress_size)
         if (
             mimetype.compress_type != zipfile.ZIP_STORED

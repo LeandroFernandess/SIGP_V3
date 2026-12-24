@@ -2,6 +2,7 @@
 
 import io
 import uuid
+import warnings
 import zipfile
 from types import SimpleNamespace
 from typing import IO, cast
@@ -219,6 +220,82 @@ class RefusedContentTests(UploadCase):
         )
 
         self.assertAccepted("a.ods", content, files.DOCUMENT)
+
+    def test_a_macro_is_found_however_its_path_is_written(self) -> None:
+        cases = [
+            ("docx", "word\\vbaProject.bin"),
+            ("docx", "./word/vbaProject.bin"),
+            ("xlsx", "xl\\VBAProject.BIN"),
+            ("ods", "./Basic/Standard/Module1.xml"),
+            ("ods", ".//./Basic//Standard//Module1.xml"),
+            ("ods", "Basic\\Standard\\Module1.xml"),
+            ("ods", "Basic/Module1.xml"),
+            ("ods", "Basic/Standard/Sub/Module1.xml"),
+            ("ods", "Basic/Standard/script-lc.xml"),
+            ("ods", "Basic/Standard/dialog.xdl"),
+            ("ods", "./Scripts/python/x.py"),
+        ]
+        for extension, entry in cases:
+            build = {"docx": samples.docx_bytes, "xlsx": samples.xlsx_bytes}
+            content = (
+                samples.ods_bytes(extra={entry: b"x"})
+                if extension == "ods"
+                else build[extension](**{entry: b"x"})
+            )
+            with self.subTest(entry=entry):
+                self.assertRefused(f"a.{extension}", content, files.DOCUMENT, "macro_not_allowed")
+
+    def test_the_library_index_and_folders_are_not_macros_however_written(self) -> None:
+        content = samples.ods_bytes(
+            extra={
+                "Basic/": b"",
+                "Basic/Standard/": b"",
+                "Scripts/": b"",
+                "./Basic/script-lc.xml": b"<l/>",
+                "Basic\\Standard\\script-lb.xml": b"<l/>",
+            }
+        )
+
+        self.assertAccepted("a.ods", content, files.DOCUMENT)
+
+    def test_a_path_that_leaves_the_package_is_refused(self) -> None:
+        for entry in (
+            "word/../evil.xml",
+            "../evil.xml",
+            "word\\..\\evil.xml",
+            "/etc/passwd",
+            "\\evil.xml",
+            "C:/evil.xml",
+            "c:\\evil.xml",
+            "./C:/evil.xml",
+        ):
+            with self.subTest(entry=entry):
+                self.assertRefused(
+                    "a.docx",
+                    samples.docx_bytes(**{entry: b"x"}),
+                    files.DOCUMENT,
+                    "invalid_content",
+                )
+
+    def test_an_ods_has_exactly_one_mimetype(self) -> None:
+        for first in ("mimetype", "./mimetype", "MIMETYPE"):
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive, warnings.catch_warnings():
+                warnings.simplefilter("ignore", UserWarning)  # "Duplicate name" é o caso
+                archive.writestr(first, b"text/plain")
+                archive.writestr("mimetype", samples.ODS_MIMETYPE)
+            with self.subTest(first=first):
+                self.assertRefused("a.ods", buffer.getvalue(), files.DOCUMENT, "invalid_content")
+
+    def test_the_main_entry_is_found_however_its_path_is_written(self) -> None:
+        self.assertAccepted(
+            "a.docx", samples.zip_bytes({"word\\document.xml": b"<w/>"}), files.DOCUMENT
+        )
+        self.assertAccepted(
+            "a.ods",
+            samples.zip_bytes({"./mimetype": samples.ODS_MIMETYPE}, stored=("./mimetype",)),
+            files.DOCUMENT,
+        )
 
     def test_office_files_need_their_main_entry(self) -> None:
         cases = {
