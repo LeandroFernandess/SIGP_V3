@@ -2546,6 +2546,7 @@ O revisor não executou o E2E nem o Google real. Depois das correções: 230 tes
 - Cada app registra no `AppConfig.ready()` um objeto com `impact(user) -> Impact` e `purge(user) -> PurgeResult` (`register_section_data`, em `sections/purge.py`). Sem handler, a seção não tem dados.
 - O `purge` roda dentro da transação do serviço e **não apaga arquivos**: devolve-os, e o serviço os apaga no `on_commit`. Falha ao apagar um arquivo vira `sections.purge_file_failed`, sem o nome; o evento `sections.purge` conta só os arquivos removidos.
 - `set_enabled_sections` trava a linha do usuário (`select_for_update`) e confere todas as seções com dados antes de apagar qualquer uma.
+- **Gravação concorrente (revisão independente):** o `select_for_update(no_key=True)` da linha do usuário não conflita com a inserção de registros filhos. Cada app de domínio (Sprints 6–10) deve, na mesma transação da escrita, travar a linha de `SectionPreference` do dono e recusar a gravação com a seção desativada; o contrato está no README.
 
 *Perfil*
 
@@ -2582,13 +2583,22 @@ O revisor não executou o E2E nem o Google real. Depois das correções: 230 tes
 
 *Revisão da sprint*
 
-Auto-revisão pelo próprio agente; a revisão independente ainda não foi feita. Corrigido nela e pelos testes: o foco se perdia no interruptor desativado durante o envio; faltava o indicador ao ativar uma seção; o erro da senha atual podia ficar escondido; uma falha ao atualizar o catálogo em segundo plano trocava a tela por um erro; e o axe apontou nome acessível diferente do texto visível nos cartões do onboarding (WCAG 2.5.3).
+Auto-revisão pelo próprio agente; a revisão independente veio depois (abaixo). Corrigido nela e pelos testes: o foco se perdia no interruptor desativado durante o envio; faltava o indicador ao ativar uma seção; o erro da senha atual podia ficar escondido; uma falha ao atualizar o catálogo em segundo plano trocava a tela por um erro; e o axe apontou nome acessível diferente do texto visível nos cartões do onboarding (WCAG 2.5.3).
+
+*Revisão independente (pós-implementação, 2026-12-23)*
+
+Revisão somente leitura sobre `git diff 0638775..HEAD`, no mesmo escopo do `lf-code-review` e do `lf-security-review`. Rodou 293 testes Django (97% de cobertura), 404 Vitest, `ruff check`, `ruff format --check`, `mypy`, `makemigrations --check`, `spectacular --validate`, `check_svg_only`, `typecheck`, `lint`, `api:check`, `design:check` e `prettier --check`, todos limpos. Nenhum achado crítico, alto ou médio: isolamento por dono, purga só com `confirm_delete` e dentro da transação (arquivos só no `on_commit`), recusa de chave desconhecida ou indisponível, 401 em todas as rotas novas, CSRF em `PUT` e `PATCH`, `onboarding_required`/`section_inactive`, troca de e-mail (senha só quando o e-mail muda em conta com senha, conferida antes da unicidade, `EmailAddress` do allauth movido ao endereço novo e não verificado, `code` ignorado) e a guarda de onboarding no frontend foram confirmados. Dois achados baixos, registrados sem correção de código nesta sprint:
+
+- A gravação de um registro em outra aba durante a desativação ainda pode sobreviver à purga (`select_for_update(no_key=True)` não conflita com a inserção de filhos). Fica como requisito testado da primeira app de domínio (Sprint 6); o contrato está no README.
+- A cobertura de CA-03.4 e CA-03.9 pelo E2E/API real é parcial (o endpoint real do cofre é da Sprint 10; a J8 roda sem dados até a Sprint 6), como já registrado acima.
+
+O revisor não executou o E2E nem tocou no Docker; depois da revisão, o pai rodou o E2E 69/69 no host (`testserver`, banco `test_sigp_e2e`), com os checks acima reconfirmados.
 
 *Riscos e pendências*
 
 - **Banco de desenvolvimento do Compose sem a migração:** o container `app` recarrega o código, mas só aplica migrações ao reiniciar. Até `docker compose restart app`, `/api/v1/sections/` falha para quem estiver logado.
 - **J8 com dados:** o E2E do modal e da exclusão fica para a Sprint 6, com a primeira seção real.
-- **Gravação concorrente:** um registro criado em outra aba durante a desativação pode sobrar numa seção desativada. As apps de domínio devem avaliar travar a preferência ao gravar.
+- **Gravação concorrente:** um registro criado em outra aba durante a desativação pode sobrar numa seção desativada. As apps de domínio (Sprints 6–10) devem, na mesma transação da escrita, travar a linha de `SectionPreference` do dono e recusar a gravação com a seção desativada (contrato no README); teste de concorrência na Sprint 6.
 - **Troca de e-mail sem aviso:** o endereço antigo não recebe notificação.
 - **Fora desta sprint:** endpoint `dashboard/` e cartões do Início (Sprints 6–10); guias internas (4B); foto, uploads, tema salvo em `User.theme` e troca de senha (Sprint 5); `SectionPreference` no admin (11F).
 - **Da Sprint 3, ainda aberto:** dois `connect` concorrentes do Google podem criar dois vínculos.

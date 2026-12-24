@@ -247,6 +247,11 @@ Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da 
    `section_key = "recipes"`. Isso já traz o isolamento por dono e os 403 `onboarding_required` e
    `section_inactive`. Endpoint fora do `OwnedViewSet` (ex.: download de arquivo) precisa das
    mesmas permissões, `OnboardingCompleted` e `SectionEnabled`.
+   **Gravação durante a desativação:** o serviço de desativação tranca a linha do usuário com
+   `select_for_update(no_key=True)`, que não impede uma inserção concorrente na tabela da seção.
+   Para que um registro criado em outra aba não sobreviva a uma seção desativada, o serviço de
+   escrita da app deve, na mesma transação, travar a linha de `SectionPreference` do dono
+   (`select_for_update`) e recusar a gravação se `is_enabled` for falso.
 4. **Exclusão dos dados** (obrigatória, D-09): a app diz o que há e como apagar, sempre só do
    usuário informado. Sem isso, desativar a seção não apaga nada.
 
