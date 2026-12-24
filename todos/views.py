@@ -19,6 +19,7 @@ from todos.serializers import (
     TodoFilterSerializer,
     TodoOptionsSerializer,
     TodoSerializer,
+    TodoStatus,
 )
 
 
@@ -79,8 +80,9 @@ class TodoViewSet(OwnedViewSet):
     @extend_schema(responses=TodoOptionsSerializer)
     @action(detail=False, methods=["get"], url_path="options", url_name="options")
     def choices(self, request: Request) -> Response:
-        """Categorias e prioridades com os rótulos."""
+        """Status, categorias e prioridades com os rótulos."""
         choices = {
+            "statuses": choice_items(TodoStatus),
             "categories": choice_items(Todo.Category),
             "priorities": choice_items(Todo.Priority),
         }

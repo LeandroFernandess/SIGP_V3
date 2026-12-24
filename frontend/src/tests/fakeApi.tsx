@@ -82,6 +82,11 @@ export const page = <Row,>(results: readonly Row[], count = results.length) => (
 const CREATED = "2026-12-20T12:00:00-03:00";
 
 export const TODO_OPTIONS = {
+  statuses: [
+    { value: "all", label: "Todas" },
+    { value: "pending", label: "Pendentes" },
+    { value: "completed", label: "Concluídas" },
+  ],
   categories: [
     { value: "personal", label: "Pessoal" },
     { value: "work", label: "Trabalho" },

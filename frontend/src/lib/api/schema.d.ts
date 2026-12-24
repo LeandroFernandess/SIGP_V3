@@ -499,7 +499,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Categorias e prioridades com os rótulos. */
+        /** @description Status, categorias e prioridades com os rótulos. */
         get: operations["todos_options_retrieve"];
         put?: never;
         post?: never;
@@ -885,8 +885,9 @@ export interface components {
             readonly pending: number;
             readonly completed: number;
         };
-        /** @description Categorias e prioridades, na ordem de exibição. */
+        /** @description Status, categorias e prioridades, na ordem de exibição. */
         TodoOptions: {
+            readonly statuses: components["schemas"]["Choice"][];
             readonly categories: components["schemas"]["Choice"][];
             readonly priorities: components["schemas"]["Choice"][];
         };

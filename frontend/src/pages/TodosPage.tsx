@@ -29,11 +29,11 @@ import { TodoForm } from "../features/todos/TodoForm";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { FormError } from "./auth/AuthLayout";
 
-const STATUSES: readonly { value: TodoStatus; label: string; counter: keyof TodoCounters }[] = [
-  { value: "all", label: "Todas", counter: "total" },
-  { value: "pending", label: "Pendentes", counter: "pending" },
-  { value: "completed", label: "Concluídas", counter: "completed" },
-];
+const STATUS_COUNTER: Record<TodoStatus, keyof TodoCounters> = {
+  all: "total",
+  pending: "pending",
+  completed: "completed",
+};
 
 const date = (value: string) => new Date(value).toLocaleDateString("pt-BR");
 
@@ -51,19 +51,22 @@ function Filters({
   return (
     <div className="mb-4 flex flex-col gap-3">
       <div role="group" aria-label="Status" className="flex flex-wrap gap-2">
-        {STATUSES.map((status) => (
-          <Button
-            key={status.value}
-            size="sm"
-            variant={filters.status === status.value ? "primary" : "secondary"}
-            aria-pressed={filters.status === status.value}
-            onClick={() => {
-              onChange({ ...filters, status: status.value });
-            }}
-          >
-            {status.label} {counters && <span>{counters[status.counter]}</span>}
-          </Button>
-        ))}
+        {options?.statuses.map((status) => {
+          const value = status.value as TodoStatus;
+          return (
+            <Button
+              key={value}
+              size="sm"
+              variant={filters.status === value ? "primary" : "secondary"}
+              aria-pressed={filters.status === value}
+              onClick={() => {
+                onChange({ ...filters, status: value });
+              }}
+            >
+              {status.label} {counters && <span>{counters[STATUS_COUNTER[value]]}</span>}
+            </Button>
+          );
+        })}
       </div>
       <div className="grid gap-3 sm:max-w-md sm:grid-cols-2">
         <Select

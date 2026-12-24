@@ -919,7 +919,7 @@ paths:
   /api/v1/todos/options/:
     get:
       operationId: todos_options_retrieve
-      description: Categorias e prioridades com os rótulos.
+      description: Status, categorias e prioridades com os rótulos.
       tags:
       - todos
       security:
@@ -1723,8 +1723,13 @@ components:
       - total
     TodoOptions:
       type: object
-      description: Categorias e prioridades, na ordem de exibição.
+      description: Status, categorias e prioridades, na ordem de exibição.
       properties:
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
         categories:
           type: array
           items:
@@ -1738,6 +1743,7 @@ components:
       required:
       - categories
       - priorities
+      - statuses
   securitySchemes:
     cookieAuth:
       type: apiKey

@@ -298,7 +298,7 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/todos/<id>/` | Uma tarefa. `is_completed` e `completed_at` são só de leitura |
 | `POST /api/v1/todos/<id>/complete/` e `.../reopen/` | Concluir e reabrir; repetir não muda a data |
 | `GET /api/v1/todos/counters/` | `{total, pending, completed}` |
-| `GET /api/v1/todos/options/` | `{categories: [{value, label}], priorities: [...]}` |
+| `GET /api/v1/todos/options/` | `{statuses: [{value, label}], categories: [{value, label}], priorities: [...]}` |
 | `GET`, `POST /api/v1/shopping/` | Lista paginada, já agrupada por categoria, e criação |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/shopping/<id>/` | Um item. `is_purchased` é só de leitura |
 | `POST /api/v1/shopping/<id>/purchase/` e `.../unpurchase/` | Marcar e desmarcar como comprado |

@@ -2,12 +2,19 @@
 
 from typing import Any
 
+from django.db import models
 from rest_framework import serializers
 
 from base.serializers import ChoiceSerializer
 from todos.models import Todo
 
-STATUS_CHOICES = [("all", "Todas"), ("pending", "Pendentes"), ("completed", "Concluídas")]
+
+class TodoStatus(models.TextChoices):
+    """Filtro de status da listagem (não é gravado): valor em inglês, rótulo em português."""
+
+    ALL = "all", "Todas"
+    PENDING = "pending", "Pendentes"
+    COMPLETED = "completed", "Concluídas"
 
 
 class TodoSerializer(serializers.ModelSerializer[Todo]):
@@ -38,7 +45,7 @@ class TodoFilterSerializer(serializers.Serializer[Any]):
     """Parâmetros de busca da listagem."""
 
     status = serializers.ChoiceField(
-        choices=STATUS_CHOICES, required=False, help_text="Sem o parâmetro, todas."
+        choices=TodoStatus.choices, required=False, help_text="Sem o parâmetro, todas."
     )
     category = serializers.ChoiceField(choices=Todo.Category.choices, required=False)
     priority = serializers.ChoiceField(choices=Todo.Priority.choices, required=False)
@@ -53,7 +60,8 @@ class TodoCountersSerializer(serializers.Serializer[Any]):
 
 
 class TodoOptionsSerializer(serializers.Serializer[Any]):
-    """Categorias e prioridades, na ordem de exibição."""
+    """Status, categorias e prioridades, na ordem de exibição."""
 
+    statuses = ChoiceSerializer(many=True, read_only=True)
     categories = ChoiceSerializer(many=True, read_only=True)
     priorities = ChoiceSerializer(many=True, read_only=True)

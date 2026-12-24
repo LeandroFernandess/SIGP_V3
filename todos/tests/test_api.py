@@ -291,6 +291,14 @@ class ListTests(TodoApiTestCase):
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertEqual(
+            body["statuses"],
+            [
+                {"value": "all", "label": "Todas"},
+                {"value": "pending", "label": "Pendentes"},
+                {"value": "completed", "label": "Concluídas"},
+            ],
+        )
+        self.assertEqual(
             [item["label"] for item in body["categories"]],
             [
                 "Pessoal",
