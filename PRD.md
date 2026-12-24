@@ -2615,18 +2615,78 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 **Requisitos:** RF18, RF01.9 (sessão única).
 **Bloqueios:** nenhum (D-24 decidida: guias em React).
 
-- [ ] `src/tabs/`: reducer das guias (abrir, focar existente, fechar, limite de 8, restaurar) com testes Vitest
-- [ ] `TabBar` (WAI-ARIA *tabs*, setas, Enter, Alt+T, Alt+W, Alt+1…8) e `TabPanel` com `createMemoryRouter` por guia, mantido montado com `hidden`
-- [ ] Rota da guia ativa refletida na barra de endereço; guias salvas e restauradas pelo `sessionStorage`
-- [ ] Confirmação ao fechar guia com formulário alterado (hook `useDirtyForm`)
-- [ ] Invalidação do TanStack Query compartilhada entre guias
-- [ ] Ctrl/Cmd + clique e clique do meio na sidebar abrindo guia nova
-- [ ] Seletor de guias no mobile (< 768 px)
-- [ ] Fechar as guias de seção desativada
-- [ ] **Testes:** CA-18.1 a CA-18.8; E2E da jornada J5
-- [ ] README: como as guias funcionam e como uma tela nova se integra a elas
+- [x] `src/tabs/`: reducer das guias (abrir, focar existente, fechar, limite de 8, restaurar) com testes Vitest — `reducer.ts`, `storage.ts` e `paths.ts`; `tabs-reducer.test.ts`.
+- [x] `TabBar` (WAI-ARIA *tabs*, setas, Enter, Alt+T, Alt+W, Alt+1…8) e `TabPanel` com `createMemoryRouter` por guia, mantido montado com `hidden` — `TabPanel.tsx`, `routerRegistry.ts` e `useTabShortcuts.ts`; `tabs.test.tsx` e E2E de teclado.
+- [x] Rota da guia ativa refletida na barra de endereço; guias salvas e restauradas pelo `sessionStorage` — `app/address.ts` e `tabs/storage.ts`; E2E de recarga, link copiado e voltar/avançar.
+- [x] Confirmação ao fechar guia com formulário alterado (hook `useDirtyForm`) — em Perfil e Segurança; `tabs.test.tsx` (×, Delete, Alt+W e botão do celular) e E2E J5.
+- [x] Invalidação do TanStack Query compartilhada entre guias — um `QueryClient` só; `tabs.test.tsx` e E2E CA-18.7.
+- [x] Ctrl/Cmd + clique e clique do meio na sidebar abrindo guia nova — `Sidebar.tsx`; E2E confere que nenhuma aba do navegador abre.
+- [x] Seletor de guias no mobile (< 768 px) — E2E em 375 px: trocar, abrir, fechar, foco, alvos de 44 px e axe.
+- [x] Fechar as guias de seção desativada — `TabsProvider.tsx`; `tabs.test.tsx` e E2E.
+- [x] **Testes:** CA-18.1 a CA-18.8; E2E da jornada J5 — 497 testes no Vitest e `e2e/tabs.spec.ts` nas três larguras. **Adaptados:** J5, CA-18.5 e CA-18.7 usam Perfil, Seções e Configurações, porque ainda não há lista nem formulário de seção (repetir na Sprint 6).
+- [x] README: como as guias funcionam e como uma tela nova se integra a elas — seção "Guias internas".
 
-**Entrega:** a pessoa abre várias seções em guias, alterna entre elas sem perder o que estava fazendo e sem novo login.
+**Entrega:** a pessoa abre várias seções em guias, alterna entre elas sem perder o que estava fazendo e sem novo login. **Verificada localmente em 2026-12-23** (host; as verificações finais terminaram pouco depois da meia-noite, já em 2026-12-24). O CI e a validação visual do autor ainda não aconteceram.
+
+**Decisões da execução (Sprint 4B):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores. Só o frontend mudou.
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `pip check` sem conflitos. |
+| Node.js / npm | 26.12.1 / 11.20.0 | Mantidos. O `package-lock.json` não mudou. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Backend no banco de testes; E2E em `test_sigp_e2e`. |
+| Docker Compose | stack `sigp_homolog` no ar | Não foi parada nem recriada; `/health/` e a página inicial responderam 200 ao fim. |
+| Chromium (Playwright 1.66.0) | instalado | Nenhuma. |
+| pre-commit | 4.7.0 | `run --all-files` sem falhas. |
+
+*Adaptações*
+
+- **Roteadores:** o React Router não aceita um roteador dentro de outro. O app deixou de usar `BrowserRouter`: `app/AppRoot.tsx` mostra as guias (um `createMemoryRouter` cada) **ou** um `<Router>` com as rotas públicas e as guardas; `app/address.ts` é o único que escreve na barra de endereço. `PrivateLayout.tsx` e `UnauthorizedRedirect.tsx` saíram.
+- **Guardas:** `RequireSession` e `RequireOnboarding` decidem sobre as guias inteiras; o `SectionRoute` roda dentro de cada guia e só redireciona a guia ativa.
+- **Sidebar:** continua sendo de links com `href`; só o clique com Ctrl/Cmd e o do meio são interceptados.
+- **Componentes:** `TabBar` devolve o foco quando a guia focada some e rola até a ativa; `Modal` e `useDocumentTitle` só agem na guia ativa; `ProfilePage` atualiza com os dados novos os campos não mexidos; `SecurityPage` ganhou o subcomponente `PasswordForm`. O `design-system.html` foi regerado porque a marcação da `TabBar` mudou; tokens e aparência não.
+- **Cobertura:** o Vitest passou a medir também `src/tabs`.
+
+*Verificações*
+
+- Frontend: ESLint, `prettier --check`, `tsc`, 497 testes no Vitest (antes, 404). Em `src/lib` e `src/features`: instruções 98,72%, ramos 92,27%, funções e linhas 100%. Com `src/tabs`: 98,51%, 93,62%, 98,57% e 99,63%. Build (JavaScript inicial de 137,44 kB comprimido; antes, 114,33; limite 200), `design:check`, `api:check`, `check_svg_only` e `npm audit --omit=dev` (zero; o completo segue com 8 achados de desenvolvimento).
+- Backend (sem mudança): 296 testes Django (97% de cobertura), `ruff check`, `ruff format --check`, `mypy`, `makemigrations --check` e `pre-commit run --all-files`.
+- E2E: 96 casos no Playwright + axe (32 por largura): 94 passaram e 2 foram pulados (o cenário do celular no tablet e no desktop). Rodado no host contra servidores próprios, sem tocar na stack principal: `testserver` em `127.0.0.1:18000` (banco `test_sigp_e2e`, Google simulado) e Vite em `127.0.0.1:15173`, com `E2E_BASE_URL` e `E2E_DJANGO_URL`. O `tabs.spec.ts` repetido três vezes seguidas não falhou. A CSP em report-only não acusou violação no build com as guias.
+- CI: não rodado (sem push).
+
+*Ambiguidades resolvidas*
+
+- **"+" e Alt+T:** sempre uma guia nova no Início, mesmo que já haja outra. A RF18.2 fala em abrir "a seção" pelo "+", mas o botão não tem seção escolhida.
+- **Item já aberto:** o clique volta à raiz se a guia ativa já é dele, e senão vai para a guia que o mostra. Com Ctrl/Cmd ou o meio, só as seções do catálogo são focadas; Início e Configurações ganham outra guia, o que permite duas telas de Configurações lado a lado.
+- **Rótulo e ícone:** os da tela atual da guia: Início; o nome e o ícone da seção vindos do catálogo ("Seção" até ele chegar); Perfil, Seções, Segurança ou Configurações.
+- **Histórico e voltar do navegador:** cada guia tem o seu. Abrir uma tela cria uma entrada no navegador; trocar de guia substitui o endereço. Voltar e avançar movem um passo **só na guia ativa** e não fazem nada se ela não tem para onde ir. Os históricos não sobrevivem à recarga.
+- **Endereço privado sem guias salvas:** abre o Início e, como segunda guia ativa, o endereço pedido (RF18.1 mantida). Com guias salvas, o endereço vai para a guia que já o mostra ou do mesmo item, senão para a ativa.
+- **Endereço desconhecido:** a página 404 inteira, fora das guias.
+- **Título:** o da guia ativa.
+- **Rolagem:** a da janela é guardada por guia e devolvida na troca.
+- **Sair e trocar de conta:** "Sair" apaga o `sessionStorage`; o registro guarda o código do dono, e outra conta começa do zero. Na sessão expirada, as rotas ficam e voltam depois do login.
+- **Atalhos:** pelo `event.code`, inclusive dentro de campos; ignorados com modal ou gaveta abertos.
+- **Seção desativada:** as guias dela fecham com aviso, mesmo com formulário alterado (os dados da seção já foram apagados). Quem chega à rota depois continua vendo a explicação (CA-03.4). A desativação feita em outra aba do navegador vale quando o catálogo é buscado de novo.
+- **Limite:** 8, como na RF18.7.
+
+*Dependências*
+
+- Nenhuma nova.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente; a revisão independente ainda não foi feita. Corrigidos nela, cada um com teste que falhava antes: o contador do histórico reiniciava depois de um novo login, e o voltar podia ser lido como avançar; e um endereço com maiúsculas (`/Tarefas`) deixava a página em branco. Treze comportamentos foram quebrados de propósito para confirmar que algum teste falha; os dois que passaram de início (modal em guia oculta e a guia poupada na desativação) ganharam testes.
+
+*Riscos e pendências*
+
+- **Sem confirmação fora do fechamento:** navegar dentro da mesma guia (sidebar ou voltar), recarregar, fechar a aba do navegador ou sair descarta o que não foi salvo. A RF18.6 só pede confirmação ao fechar a guia.
+- **Sessão expirada:** as guias voltam, o texto digitado não.
+- **Links dentro das telas:** Ctrl/Cmd+clique num deles abre uma aba do navegador, como em qualquer link. Um link de tela privada para uma rota pública não funcionaria dentro da guia (hoje não há nenhum).
+- **Sprint 6:** repetir a J5 com formulários de seção, a CA-18.5 com histórico lista → detalhe e a CA-18.7 criando um item numa lista.
+- **Atalhos:** Alt+número e Alt+letra podem colidir com o navegador ou o macOS; a pendência da RF18.10 continua aberta.
+- **Não verificado:** aparelho real, Firefox, Safari/iOS e leitor de tela.
 
 ---
 
@@ -3078,7 +3138,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0, 1, 2, 3 e 4 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas cinco. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-23:** Sprints 0 a 4B implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas cinco primeiras; a Sprint 4B aguarda o CI e a validação visual do autor. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
