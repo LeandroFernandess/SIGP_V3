@@ -24,6 +24,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/me/", MeView.as_view(), name="me"),
     path("api/v1/me/avatar/", MeAvatarView.as_view(), name="me-avatar"),
     path("api/v1/sections/", include("sections.urls")),
+    path("api/v1/dashboard/", include("dashboard.urls")),
     path("api/v1/todos/", include("todos.urls")),
     path("api/v1/shopping/", include("shopping.urls")),
     path("_allauth/", include("allauth.headless.urls")),

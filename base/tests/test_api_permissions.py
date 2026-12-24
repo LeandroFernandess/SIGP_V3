@@ -166,6 +166,7 @@ class PrivateRouteTests(TestCase):
                 "api/v1/me/avatar/",
                 "api/v1/sections/",
                 "api/v1/sections/<str:key>/impact/",
+                "api/v1/dashboard/",
                 "api/v1/todos/$",
                 "api/v1/todos/(?P<pk>[^/.]+)/complete/$",
                 "api/v1/shopping/clear-purchased/$",

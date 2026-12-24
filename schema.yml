@@ -246,6 +246,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/Session'
           description: ''
+  /api/v1/dashboard/:
+    get:
+      operationId: dashboard_retrieve
+      description: Um cartão por seção ativa que tem resumo.
+      tags:
+      - dashboard
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
   /api/v1/me/:
     get:
       operationId: me_retrieve
@@ -981,6 +996,51 @@ components:
           writeOnly: true
       required:
       - accept_privacy
+    Dashboard:
+      type: object
+      description: Os cartões, na ordem do catálogo.
+      properties:
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardCard'
+          readOnly: true
+      required:
+      - cards
+    DashboardCard:
+      type: object
+      description: O cartão de uma seção ativa.
+      properties:
+        key:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        icon:
+          type: string
+          readOnly: true
+          description: Nome do ícone SVG da SPA.
+        path:
+          type: string
+          readOnly: true
+          description: Rota da SPA.
+        count:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: O número do resumo; nulo quando o resumo não é uma contagem.
+        summary:
+          type: string
+          readOnly: true
+          description: Linha pronta para exibir.
+      required:
+      - count
+      - icon
+      - key
+      - label
+      - path
+      - summary
     Detail:
       type: object
       description: Mensagem para a pessoa.

@@ -191,6 +191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Um cartão por seção ativa que tem resumo. */
+        get: operations["dashboard_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/": {
         parameters: {
             query?: never;
@@ -528,6 +545,23 @@ export interface components {
         /** @description Aceite da política depois do primeiro login pelo Google (RF17.1). */
         Consent: {
             accept_privacy: boolean;
+        };
+        /** @description Os cartões, na ordem do catálogo. */
+        Dashboard: {
+            readonly cards: components["schemas"]["DashboardCard"][];
+        };
+        /** @description O cartão de uma seção ativa. */
+        DashboardCard: {
+            readonly key: string;
+            readonly label: string;
+            /** @description Nome do ícone SVG da SPA. */
+            readonly icon: string;
+            /** @description Rota da SPA. */
+            readonly path: string;
+            /** @description O número do resumo; nulo quando o resumo não é uma contagem. */
+            readonly count: number | null;
+            /** @description Linha pronta para exibir. */
+            readonly summary: string;
         };
         /** @description Mensagem para a pessoa. */
         Detail: {
@@ -1112,6 +1146,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    dashboard_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
                 };
             };
         };

@@ -1,0 +1,147 @@
+"""``GET /api/v1/dashboard/``: os cartões das seções ativas (RF06, CA-06.1)."""
+
+from typing import Any, cast
+from unittest import mock
+
+from django.core.exceptions import ImproperlyConfigured
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from base.tests.utils import make_user
+from dashboard import cards
+from sections import registry
+from sections import services as sections
+from shopping.models import ShoppingItem
+from todos.models import Todo
+
+URL = "/api/v1/dashboard/"
+
+
+class DashboardTestCase(TestCase):
+    def setUp(self) -> None:
+        self.user = make_user("ana@example.com", onboarding_completed_at=timezone.now())
+        sections.set_enabled_sections(self.user, ["todos", "shopping", "vault"])
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+
+    def add_todos(self, user: User, pending: int, completed: int = 0) -> None:
+        for index in range(pending + completed):
+            Todo.objects.create(owner=user, title=f"t{index}", is_completed=index >= pending)
+
+    def add_items(self, user: User, pending: int, purchased: int = 0) -> None:
+        for index in range(pending + purchased):
+            ShoppingItem.objects.create(owner=user, name=f"i{index}", is_purchased=index >= pending)
+
+    def cards(self) -> list[dict[str, Any]]:
+        response = self.api.get(URL)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["cards"]
+
+
+class DashboardApiTests(DashboardTestCase):
+    def test_counts_only_the_pending_records_of_the_user(self) -> None:
+        """CA-06.1: "3 pendentes"."""
+        other = make_user("bruno@example.com", onboarding_completed_at=timezone.now())
+        self.add_todos(self.user, pending=3, completed=2)
+        self.add_items(self.user, pending=2, purchased=4)
+        self.add_todos(other, pending=7)
+        self.add_items(other, pending=9)
+
+        self.assertEqual(
+            self.cards(),
+            [
+                {
+                    "key": "shopping",
+                    "label": "Compras",
+                    "icon": "cart",
+                    "path": "/compras",
+                    "count": 2,
+                    "summary": "2 itens a comprar",
+                },
+                {
+                    "key": "todos",
+                    "label": "Lista de tarefas",
+                    "icon": "list-checks",
+                    "path": "/tarefas",
+                    "count": 3,
+                    "summary": "3 pendentes",
+                },
+            ],
+        )
+
+    def test_singular_and_zero(self) -> None:
+        self.add_todos(self.user, pending=1)
+        self.add_items(self.user, pending=1)
+        self.assertEqual(
+            [card["summary"] for card in self.cards()], ["1 item a comprar", "1 pendente"]
+        )
+
+        Todo.objects.all().delete()
+        ShoppingItem.objects.all().delete()
+
+        self.assertEqual(
+            [card["summary"] for card in self.cards()], ["0 itens a comprar", "0 pendentes"]
+        )
+
+    def test_a_disabled_section_has_no_card(self) -> None:
+        sections.set_enabled_sections(self.user, ["shopping"])
+
+        self.assertEqual([card["key"] for card in self.cards()], ["shopping"])
+
+        sections.set_enabled_sections(self.user, [])
+        self.assertEqual(self.cards(), [])
+
+    def test_an_enabled_section_without_a_card_is_left_out(self) -> None:
+        sections.set_enabled_sections(self.user, ["vault", "income"])
+
+        self.assertEqual(self.cards(), [])
+
+    def test_the_order_is_the_catalog_one(self) -> None:
+        reordered = (
+            registry.find_section("todos"),
+            registry.find_section("shopping"),
+        )
+        with mock.patch.object(registry, "SECTIONS", reordered):
+            self.assertEqual([card["key"] for card in self.cards()], ["todos", "shopping"])
+
+    def test_the_queries_do_not_grow_with_the_records(self) -> None:
+        with self.assertNumQueries(3):  # seções ativas e um total por cartão
+            self.api.get(URL)
+        self.add_todos(self.user, pending=30)
+        self.add_items(self.user, pending=30)
+
+        with self.assertNumQueries(3):
+            self.api.get(URL)
+
+    def test_requires_a_session_and_a_completed_onboarding(self) -> None:
+        anonymous = APIClient().get(URL)
+        self.assertEqual(anonymous.status_code, 401)
+        self.assertEqual(anonymous.json()["code"], "not_authenticated")
+
+        client = APIClient()
+        client.force_authenticate(make_user("novo@example.com"))
+        response = client.get(URL)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "onboarding_required")
+
+    def test_is_read_only(self) -> None:
+        self.assertEqual(self.api.post(URL).status_code, 405)
+
+
+class CardRegistryTests(SimpleTestCase):
+    def test_refuses_unknown_sections_and_a_second_provider(self) -> None:
+        def provider(user: User) -> cards.CardContent:
+            return cards.CardContent(count=None, summary="x")
+
+        with self.assertRaises(ImproperlyConfigured):
+            cards.register_card("nada", provider)
+        with self.assertRaises(ImproperlyConfigured):
+            cards.register_card("todos", provider)
+
+        current = cast(cards.CardProvider, cards.get_card("todos"))
+        # Repetir o mesmo é inofensivo (``ready`` chamado de novo).
+        cards.register_card("todos", current)
+        self.assertIsNone(cards.get_card("vault"))
