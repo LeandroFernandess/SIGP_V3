@@ -22,3 +22,10 @@ class AccountsConfig(AppConfig):
         for model in (Group, EmailAddress, SocialAccount, SocialApp, SocialToken):
             if admin.site.is_registered(model):
                 admin.site.unregister(model)
+
+        from django.db.models.signals import post_delete
+
+        from accounts.services import delete_avatar_file
+
+        # Excluir a conta, por qualquer caminho, leva a foto junto (PRD §15.4).
+        post_delete.connect(delete_avatar_file, sender=self.get_model("User"))

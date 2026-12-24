@@ -9,7 +9,7 @@ from drf_spectacular.views import SpectacularAPIView
 
 from accounts import google_simulator
 from accounts.providers import google_callback
-from accounts.views import MeView
+from accounts.views import MeAvatarView, MeView
 from base.views import api_not_found, health, spa_shell
 
 # Prefixos que a SPA nunca captura.
@@ -22,6 +22,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path(settings.ADMIN_URL, admin.site.urls),
     path("api/v1/auth/", include("accounts.urls")),
     path("api/v1/me/", MeView.as_view(), name="me"),
+    path("api/v1/me/avatar/", MeAvatarView.as_view(), name="me-avatar"),
     path("api/v1/sections/", include("sections.urls")),
     path("_allauth/", include("allauth.headless.urls")),
     # Antes de allauth.urls: o callback do SIGP substitui o do provedor.

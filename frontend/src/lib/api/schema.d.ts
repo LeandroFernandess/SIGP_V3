@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password/change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Exige a senha atual; a sessão continua. */
+        post: operations["auth_password_change_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password/reset/": {
         parameters: {
             query?: never;
@@ -181,15 +198,34 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Código (somente leitura), nome e e-mail. */
+        /** @description Código (somente leitura), nome, e-mail, tema e foto. */
         get: operations["me_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** @description Altera nome e e-mail; o código enviado é ignorado (CA-05.2). */
+        /** @description Altera nome, e-mail e tema; o código enviado é ignorado (CA-05.2). */
         patch: operations["me_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/me/avatar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Entrega a foto regravada, só para o dono; sem foto, 404. */
+        get: operations["me_avatar_retrieve"];
+        put?: never;
+        /** @description Envia ou troca a foto. */
+        post: operations["me_avatar_create"];
+        /** @description Remove a foto; sem foto, responde igual. */
+        delete: operations["me_avatar_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/sections/": {
@@ -239,6 +275,14 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** @description A foto nova (multipart). O ``content_type`` enviado é ignorado. */
+        AvatarUpload: {
+            /**
+             * Format: uri
+             * @description JPEG, PNG ou WebP de até 2 MB.
+             */
+            avatar: string;
+        };
         /** @description Aceite da política depois do primeiro login pelo Google (RF17.1). */
         Consent: {
             accept_privacy: boolean;
@@ -252,6 +296,12 @@ export interface components {
             /** Usuário */
             username: string;
             password: string;
+        };
+        /** @description Senha atual e a nova (RF05.4). */
+        PasswordChange: {
+            current_password: string;
+            new_password: string;
+            new_password_confirm: string;
         };
         /** @description Código SIGP ou e-mail. */
         PasswordReset: {
@@ -269,9 +319,10 @@ export interface components {
             new_password: string;
             new_password_confirm: string;
         };
-        /** @description Nome e e-mail (RF05.1). Outros campos, como ``code``, são ignorados. */
+        /** @description Nome, e-mail e tema (RF05.1, RF04.3). Outros campos, como ``code``, são ignorados. */
         PatchedProfileUpdate: {
             full_name?: string;
+            theme?: components["schemas"]["ThemeEnum"];
             /** Format: email */
             email?: string;
             /** @description Exigida para trocar o e-mail de uma conta com senha. */
@@ -288,6 +339,10 @@ export interface components {
              * Format: email
              */
             readonly email: string;
+            /** Tema */
+            readonly theme: components["schemas"]["ThemeEnum"];
+            /** @description Foto, se houver. */
+            readonly avatar_url: string | null;
         };
         /** @description Senha atual de quem já está logado. */
         Reauth: {
@@ -350,6 +405,10 @@ export interface components {
             readonly email: string;
             /** @description Se a escolha de seções já foi feita. */
             readonly onboarding_completed: boolean;
+            /** Tema */
+            readonly theme: components["schemas"]["ThemeEnum"];
+            /** @description Foto, se houver. */
+            readonly avatar_url: string | null;
         };
         /** @description Cadastro local (RF01.1). */
         Signup: {
@@ -360,6 +419,12 @@ export interface components {
             password_confirm: string;
             accept_privacy: boolean;
         };
+        /**
+         * @description * `light` - Claro
+         *     * `dark` - Escuro
+         * @enum {string}
+         */
+        ThemeEnum: "light" | "dark";
     };
     responses: never;
     parameters: never;
@@ -445,6 +510,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_password_change_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordChange"];
+                "multipart/form-data": components["schemas"]["PasswordChange"];
+            };
+        };
         responses: {
             /** @description No response body */
             204: {
@@ -637,6 +726,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Profile"];
                 };
+            };
+        };
+    };
+    me_avatar_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+        };
+    };
+    me_avatar_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AvatarUpload"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+        };
+    };
+    me_avatar_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

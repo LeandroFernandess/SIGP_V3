@@ -53,6 +53,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    # Antes de quem lê o corpo (o CSRF, por exemplo).
+    "base.middleware.RequestSizeLimitMiddleware",
     # Das rotas do allauth, só as que a SPA usa respondem.
     "accounts.middleware.AllauthSurfaceMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -168,6 +170,13 @@ WHITENOISE_AUTOREFRESH = not STATIC_ROOT.is_dir()
 # Mídia privada: não há MEDIA_URL público (PRD §15.4).
 MEDIA_ROOT = env_value("MEDIA_ROOT", str(BASE_DIR / "media"))
 
+# Envelope de um envio (PRD §15.4), o mesmo do Traefik em produção: cabe um documento
+# de 10 MB com a moldura do multipart. O limite de cada tipo fica em base/files.py.
+# As duas opções do Django não barram arquivos; quem barra é o middleware.
+UPLOAD_MAX_REQUEST_BYTES = 12 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = UPLOAD_MAX_REQUEST_BYTES
+FILE_UPLOAD_MAX_MEMORY_SIZE = UPLOAD_MAX_REQUEST_BYTES
+
 ADMIN_URL = env_value("ADMIN_URL", "admin/").strip("/") + "/"
 
 # E-mail
@@ -280,7 +289,10 @@ LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
-    "loggers": {"sections": {"handlers": ["console"], "level": "INFO"}},
+    "loggers": {
+        "sections": {"handlers": ["console"], "level": "INFO"},
+        "base": {"handlers": ["console"], "level": "INFO"},
+    },
 }
 
 # API (DRF): nega por padrão.

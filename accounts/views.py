@@ -8,11 +8,13 @@ from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.auth import login, logout
-from django.http import HttpRequest
+from django.http import FileResponse, HttpRequest
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -21,9 +23,11 @@ from rest_framework.views import APIView
 from accounts import services
 from accounts.models import User
 from accounts.serializers import (
+    AvatarUploadSerializer,
     ConsentSerializer,
     DetailSerializer,
     LoginSerializer,
+    PasswordChangeSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
     PasswordSetSerializer,
@@ -33,6 +37,7 @@ from accounts.serializers import (
     SessionSerializer,
     SignupSerializer,
 )
+from base.files import protected_file_response
 
 RESET_REQUESTED_DETAIL = (
     "Se existir uma conta com esse código ou e-mail e ela tiver senha, "
@@ -163,6 +168,17 @@ class PasswordSetView(APIView):
         return Response(status=204)
 
 
+class PasswordChangeView(APIView):
+    """Troca de senha de uma conta que já tem uma (RF05.4, CA-05.1)."""
+
+    @extend_schema(request=PasswordChangeSerializer, responses={204: None})
+    def post(self, request: Request) -> Response:
+        """Exige a senha atual; a sessão continua."""
+        data = _valid(PasswordChangeSerializer, request)
+        services.change_password(request._request, **data)
+        return Response(status=204)
+
+
 @method_decorator(csrf_protect, name="dispatch")
 class PasswordResetView(APIView):
     """Pede o link de redefinição. A resposta não revela se a conta existe."""
@@ -195,13 +211,42 @@ class MeView(APIView):
 
     @extend_schema(responses=ProfileSerializer)
     def get(self, request: Request) -> Response:
-        """Código (somente leitura), nome e e-mail."""
+        """Código (somente leitura), nome, e-mail, tema e foto."""
         return Response(ProfileSerializer(cast(User, request.user)).data)
 
     @extend_schema(request=ProfileUpdateSerializer, responses=ProfileSerializer)
     def patch(self, request: Request) -> Response:
-        """Altera nome e e-mail; o código enviado é ignorado (CA-05.2)."""
+        """Altera nome, e-mail e tema; o código enviado é ignorado (CA-05.2)."""
         serializer = ProfileUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         user = services.update_profile(request._request, **serializer.validated_data)
+        return Response(ProfileSerializer(user).data)
+
+
+class MeAvatarView(APIView):
+    """Foto de perfil de quem está logado (RF04.2, PRD §15.4).
+
+    Só existe a própria: não há rota por usuário nem por arquivo.
+    """
+
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(responses={(200, "image/webp"): OpenApiTypes.BINARY})
+    def get(self, request: Request) -> FileResponse:
+        """Entrega a foto regravada, só para o dono; sem foto, 404."""
+        return protected_file_response(cast(User, request.user).avatar, inline=True)
+
+    @extend_schema(
+        request={"multipart/form-data": AvatarUploadSerializer}, responses=ProfileSerializer
+    )
+    def post(self, request: Request) -> Response:
+        """Envia ou troca a foto."""
+        data = _valid(AvatarUploadSerializer, request)
+        user = services.set_avatar(cast(User, request.user), data["avatar"])
+        return Response(ProfileSerializer(user).data)
+
+    @extend_schema(request=None, responses=ProfileSerializer)
+    def delete(self, request: Request) -> Response:
+        """Remove a foto; sem foto, responde igual."""
+        user = services.remove_avatar(cast(User, request.user))
         return Response(ProfileSerializer(user).data)

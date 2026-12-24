@@ -19,4 +19,5 @@ urlpatterns = [
     path("consent/", views.ConsentView.as_view(), name="auth-consent"),
     path("code/seen/", views.CodeSeenView.as_view(), name="auth-code-seen"),
     path("password/set/", views.PasswordSetView.as_view(), name="auth-password-set"),
+    path("password/change/", views.PasswordChangeView.as_view(), name="auth-password-change"),
 ]

@@ -9,6 +9,7 @@ from django.db import models
 from django.db.models.functions import Lower
 
 from accounts.managers import UserManager
+from base.files import UploadTo
 from base.models import BaseModel
 
 EMAIL_CONSTRAINT = "accounts_user_email_ci_unique"
@@ -34,6 +35,10 @@ class User(AbstractUser, BaseModel):
     email = models.EmailField("e-mail")
     full_name = models.CharField("nome completo", max_length=150)
     theme = models.CharField("tema", max_length=5, choices=Theme, default=Theme.LIGHT)
+    # Privada (PRD §15.4): sai só por /api/v1/me/avatar/, para o próprio dono.
+    avatar = models.ImageField(
+        "foto de perfil", upload_to=UploadTo("avatar"), max_length=150, null=True, blank=True
+    )
     onboarding_completed_at = models.DateTimeField("onboarding em", null=True, blank=True)
     privacy_policy_version = models.CharField("versão da política", max_length=20, blank=True)
     privacy_consented_at = models.DateTimeField("aceite da política em", null=True, blank=True)

@@ -5,10 +5,11 @@ from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, update_session_auth_hash
-from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
+from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
+from django.core.files.base import File
 from django.db import DEFAULT_DB_ALIAS, IntegrityError, connections, transaction
 from django.db.models import Q
 from django.http import HttpRequest
@@ -19,6 +20,7 @@ from rest_framework.exceptions import APIException
 from accounts.attempts import client_ip, start_attempt
 from accounts.backends import normalize_code
 from accounts.models import EMAIL_CONSTRAINT, EMAIL_TAKEN_MESSAGE, User
+from base.files import delete_on_commit
 
 USER_CODE_SEQUENCE = "accounts_user_code_seq"
 # Momento da última confirmação de identidade (senha ou Google), em segundos desde
@@ -30,6 +32,7 @@ REAUTH_TIMEOUT_SECONDS = 5 * 60
 NEW_ACCOUNT_SESSION_KEY = "sigp_new_account"
 INVALID_CREDENTIALS_MESSAGE = "Usuário ou senha incorretos."
 WRONG_PASSWORD_MESSAGE = "Senha atual incorreta."  # noqa: S105 - mensagem de erro
+NO_PASSWORD_MESSAGE = "Esta conta ainda não tem senha. Use “Definir senha”."  # noqa: S105
 INVALID_LINK_MESSAGE = "Este link é inválido ou expirou. Peça um novo."
 
 
@@ -220,9 +223,12 @@ def update_profile(
     *,
     full_name: str | None = None,
     email: str | None = None,
+    theme: str | None = None,
     current_password: str = "",
 ) -> User:
-    """Altera nome e e-mail de quem está logado (RF05.1). ``None`` mantém o valor.
+    """Altera nome, e-mail e tema de quem está logado (RF05.1, RF04.3).
+
+    ``None`` mantém o valor. Só as colunas informadas são gravadas.
 
     Trocar o e-mail de uma conta com senha exige a senha atual. A conta criada
     pelo Google, sem senha, não tem o que confirmar.
@@ -248,12 +254,21 @@ def update_profile(
             )
         if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
             raise ValidationError({"email": [EMAIL_TAKEN_MESSAGE]})
-    user.email = new_email
+    changed = []
+    if email is not None:
+        user.email = new_email
+        changed.append("email")
     if full_name is not None:
         user.full_name = full_name
+        changed.append("full_name")
+    if theme is not None:
+        user.theme = theme
+        changed.append("theme")
+    if not changed:
+        return user
     try:
         with transaction.atomic():
-            user.save(update_fields=["email", "full_name", "updated_at"])
+            user.save(update_fields=[*changed, "updated_at"])
             if changes_email:
                 _move_email_address(user, old_email)
     except IntegrityError as error:
@@ -345,21 +360,120 @@ def set_password(request: HttpRequest, *, new_password: str, new_password_confir
     clear_reauth(request)
 
 
+def change_password(
+    request: HttpRequest,
+    *,
+    current_password: str,
+    new_password: str,
+    new_password_confirm: str,
+) -> None:
+    """Troca a senha de quem está logado (RF05.4, ``PasswordChangeForm``).
+
+    A sessão atual continua (CA-05.1); as demais sessões da conta caem, porque o
+    hash de sessão muda com a senha. A senha atual errada conta no limite do login.
+
+    Raises:
+        ValidationError: conta sem senha, senha atual errada ou nova recusada.
+        TooManyAttempts: senhas erradas demais.
+
+    """
+    user = cast(User, request.user)
+    if not user.has_usable_password():
+        raise ValidationError(NO_PASSWORD_MESSAGE, code="password_not_set")
+    attempt = start_attempt("login", identifier=user.code, ip=client_ip(request))
+    form = PasswordChangeForm(
+        user,
+        {
+            "old_password": current_password,
+            "new_password1": new_password,
+            "new_password2": new_password_confirm,
+        },
+    )
+    valid = form.is_valid()
+    if "old_password" in form.errors:
+        attempt.commit()
+    else:
+        attempt.release()
+    if not valid:
+        raise ValidationError(_password_errors(form))
+    form.save(commit=False)
+    # Só a senha: a instância da requisição não pode regravar o resto da conta.
+    user.save(update_fields=["password", "updated_at"])
+    update_session_auth_hash(request, user)
+    # A confirmação feita com a senha antiga não vale para a nova.
+    clear_reauth(request)
+
+
 def _save_new_password(user: User, new_password: str, new_password_confirm: str) -> None:
     """``SetPasswordForm`` com os erros nos campos da API."""
     form: SetPasswordForm[User] = SetPasswordForm(
         user, {"new_password1": new_password, "new_password2": new_password_confirm}
     )
     if not form.is_valid():
-        errors: dict[str, list[str]] = {}
-        for field_errors in form.errors.as_data().values():
-            for error in field_errors:
+        raise ValidationError(_password_errors(form))
+    form.save()
+
+
+def _password_errors(form: SetPasswordForm[User]) -> dict[str, list[str]]:
+    """Erros dos formulários de senha do Django nos campos da API."""
+    errors: dict[str, list[str]] = {}
+    for name, field_errors in form.errors.as_data().items():
+        for error in field_errors:
+            if name == "old_password":
+                field, messages = "current_password", [WRONG_PASSWORD_MESSAGE]
+            else:
                 # O form põe as regras de senha no campo de confirmação.
                 mismatch = error.code == "password_mismatch"
                 field = "new_password_confirm" if mismatch else "new_password"
-                errors.setdefault(field, []).extend(error.messages)
-        raise ValidationError(errors)
-    form.save()
+                messages = error.messages
+            errors.setdefault(field, []).extend(messages)
+    return errors
+
+
+def set_avatar(user: User, content: File[Any]) -> User:
+    """Grava a foto, já regravada; a anterior sai do disco no commit (RF04.2).
+
+    A linha da conta fica travada: dois envios ao mesmo tempo não deixam arquivo
+    sem dono. Se a gravação falhar, o arquivo novo é apagado na hora.
+    """
+    written = ""
+    try:
+        with transaction.atomic():
+            locked = _locked(user)
+            previous = locked.avatar.name or ""
+            locked.avatar.save(content.name or "", content, save=False)
+            written = locked.avatar.name or ""
+            locked.save(update_fields=["avatar", "updated_at"])
+            delete_on_commit(locked.avatar.storage, previous)
+    except Exception:
+        if written:
+            user.avatar.storage.delete(written)
+        raise
+    user.avatar = locked.avatar.name
+    return user
+
+
+def remove_avatar(user: User) -> User:
+    """Tira a foto; o arquivo sai do disco no commit (CA-04.3). Sem foto, nada muda."""
+    with transaction.atomic():
+        locked = _locked(user)
+        previous, storage = locked.avatar.name or "", locked.avatar.storage
+        if previous:
+            locked.avatar = None
+            locked.save(update_fields=["avatar", "updated_at"])
+            delete_on_commit(storage, previous)
+    user.avatar = None
+    return user
+
+
+def delete_avatar_file(sender: type[User], instance: User, **kwargs: Any) -> None:
+    """Sinal ``post_delete`` do ``User``: a foto some junto com a conta."""
+    delete_on_commit(instance.avatar.storage, instance.avatar.name or "")
+
+
+def _locked(user: User) -> User:
+    """Trava a linha da conta até o fim da transação e a devolve."""
+    return User.objects.select_for_update(no_key=True).get(pk=user.pk)
 
 
 def _user_from_reset_link(uid: str, token: str) -> User | None:

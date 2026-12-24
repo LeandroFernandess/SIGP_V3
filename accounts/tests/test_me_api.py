@@ -28,13 +28,19 @@ class ProfileTests(AuthApiTestCase):
     def reload(self) -> User:
         return User.objects.get(pk=self.user.pk)
 
-    def test_shows_code_name_and_email_only(self) -> None:
+    def test_shows_code_name_email_theme_and_photo_only(self) -> None:
         response = self.client.get(URL)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(),
-            {"code": self.user.code, "full_name": "Ana Souza", "email": "ana@example.com"},
+            {
+                "code": self.user.code,
+                "full_name": "Ana Souza",
+                "email": "ana@example.com",
+                "theme": "light",
+                "avatar_url": None,
+            },
         )
 
     def test_requires_a_session(self) -> None:

@@ -54,6 +54,8 @@ class SessionEndpointTests(AuthApiTestCase):
                 "full_name": "Ana Souza",
                 "email": "ana@example.com",
                 "onboarding_completed": False,
+                "theme": "light",
+                "avatar_url": None,
             },
         )
 
