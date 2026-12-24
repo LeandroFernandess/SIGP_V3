@@ -147,6 +147,24 @@ class SuccessTests(SyncTestCase):
         for item in FinanceTransaction.objects.filter(provider_id__in=["t-outro", "t-nada"]):
             self.assertIsNone(item.bill, item.provider_id)
 
+    def test_a_bill_of_another_card_already_stored_is_not_linked(self) -> None:
+        # O cartão dono da fatura vem primeiro: no vínculo, ela já está no espelho.
+        self.fake.accounts.insert(0, payloads.credit_account("cartao-2"))
+        self.fake.bills["cartao-2"] = [payloads.bill("fatura-2")]
+        self.fake.transactions["cartao-1"].append(
+            payloads.transaction(
+                "t-outro", creditCardMetadata=payloads.card_metadata(billId="fatura-2")
+            )
+        )
+
+        self.run_sync()
+
+        self.assertIsNone(FinanceTransaction.objects.get(provider_id="t-outro").bill)
+        self.assertEqual(
+            FinanceTransaction.objects.get(provider_id="t-fatura").bill,
+            FinanceBill.objects.get(provider_id="fatura-1"),
+        )
+
     def test_only_the_owners_rows_are_written_and_counted(self) -> None:
         foreign = factories.account(self.other, provider_id="conta-1", balance=Decimal("1.00"))
 
@@ -259,6 +277,17 @@ class FailureTests(SyncTestCase):
         self.assertIsNone(raised.exception.__cause__)
         self.assertTrue(raised.exception.__suppress_context__)
         self.assert_untouched("internal_error")
+
+    def test_a_bill_never_moves_to_another_card(self) -> None:
+        """O mesmo id de fatura em outro cartão é inconsistência do provedor."""
+        self.fake.accounts.append(payloads.credit_account("cartao-2"))
+        self.fake.bills["cartao-2"] = [payloads.bill("fatura-1")]
+
+        with self.assertRaises(pluggy.ProviderBadResponse):
+            self.run_sync()
+
+        self.assert_untouched("provider_bad_response")
+        self.assertEqual(FinanceBill.objects.get().account.provider_id, "cartao-1")
 
     def test_the_lock_is_released_after_a_failure(self) -> None:
         self.fake.fail("/accounts", 423)
@@ -388,6 +417,18 @@ class PrivacyTests(SyncTestCase):
                 "code=provider_rate_limited accounts=0 bills=0 transactions=0"
             ],
         )
+
+
+class RepeatedBillTests(SyncTestCase):
+    def test_a_first_sync_with_one_bill_on_two_cards_writes_nothing(self) -> None:
+        self.fake.accounts.append(payloads.credit_account("cartao-2"))
+        self.fake.bills["cartao-2"] = [payloads.bill("fatura-1")]
+
+        with self.assertRaises(pluggy.ProviderBadResponse):
+            self.run_sync()
+
+        self.assertEqual(snapshot_of_the_mirror(), [[], [], []])
+        self.assertEqual(self.state().error_code, "provider_bad_response")
 
 
 class StaleRunningTests(SyncTestCase):

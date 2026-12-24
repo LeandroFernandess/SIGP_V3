@@ -181,7 +181,13 @@ def _save_account(owner: User, data: pluggy.AccountData, *, used: bool) -> Finan
 def _save_bills(
     owner: User, account: FinanceAccount, items: tuple[pluggy.BillData, ...]
 ) -> dict[str, FinanceBill]:
-    """Grava as faturas e devolve todas as da conta, inclusive as já guardadas."""
+    """Grava as faturas e devolve todas as da conta, inclusive as já guardadas.
+
+    Raises:
+        ProviderBadResponse: o provedor repetiu numa conta o id da fatura de outra. A
+            fatura não muda de cartão; a transação em curso é desfeita.
+
+    """
     fields = (
         "due_date",
         "closing_date",
@@ -192,11 +198,16 @@ def _save_bills(
         "finance_charges",
     )
     for data in items:
-        FinanceBill.objects.update_or_create(
+        values = {name: getattr(data, name) for name in fields}
+        # A conta só entra na criação.
+        bill, _ = FinanceBill.objects.update_or_create(
             owner=owner,
             provider_id=data.provider_id,
-            defaults={name: getattr(data, name) for name in fields} | {"account": account},
+            defaults=values,
+            create_defaults=values | {"account": account},
         )
+        if bill.account_id != account.pk:
+            raise pluggy.ProviderBadResponse
     stored = FinanceBill.objects.for_user(owner).filter(account=account)
     return {bill.provider_id: bill for bill in stored}
 
@@ -222,10 +233,14 @@ def _save_transactions(
         "bill_forecast_date",
     )
     for data in items:
+        bill = bills.get(data.bill_id)
         FinanceTransaction.objects.update_or_create(
             owner=owner,
             provider_id=data.provider_id,
             defaults={name: getattr(data, name) for name in fields}
-            # Só a fatura do mesmo cartão e do mesmo dono.
-            | {"account": account, "bill": bills.get(data.bill_id)},
+            # Só a fatura do mesmo cartão (``bills`` já vem filtrado; a regra fica à vista).
+            | {
+                "account": account,
+                "bill": bill if bill and bill.account_id == account.pk else None,
+            },
         )
