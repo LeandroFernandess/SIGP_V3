@@ -319,16 +319,21 @@ def _check_entries(archive: zipfile.ZipFile, extension: str) -> None:
 
 
 def _check_csv(content: bytes) -> None:
-    """Texto em UTF-8 ou Latin-1, sem caracteres de controle e sem começar por ``<``.
+    """Texto em UTF-8 ou Windows-1252 (que inclui o Latin-1), sem controles e sem ``<`` no início.
 
+    O CSV do Excel em português sai em Windows-1252 (``€``, aspas curvas, travessão).
     Nada que comece como marcação entra: SVG e HTML nunca (D-14).
     """
-    # O BOM sai antes: num Latin-1 ele viraria três letras na frente da marcação.
+    # O BOM sai antes: num 8 bits ele viraria três letras na frente da marcação.
     content = content.removeprefix(codecs.BOM_UTF8)
     try:
         text = content.decode("utf-8")
     except UnicodeDecodeError:
-        text = content.decode("latin-1")
+        try:
+            text = content.decode("cp1252")
+        except UnicodeDecodeError as error:
+            # Bytes que nem o Windows-1252 tem (0x81, 0x8D, 0x8F, 0x90, 0x9D): não é texto.
+            raise _invalid_content("csv") from error
     if _CSV_CONTROL.search(text) or text.lstrip().startswith("<"):
         raise _invalid_content("csv")
 

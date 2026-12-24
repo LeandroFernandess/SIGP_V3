@@ -190,6 +190,7 @@ class RefusedContentTests(UploadCase):
             "utf-8": text.encode(),
             "utf-8 com BOM": text.encode("utf-8-sig"),
             "latin-1": text.encode("latin-1"),
+            "windows-1252 do Excel": "item;valor\ncafé;R$ 5,00 — “promoção” €\n".encode("cp1252"),
             "tab e CRLF": b"a\tb\r\n1\t2\r\n",
             "menor no meio": b"nome;regra\nAna;1<2\nBia;<3\n",
         }

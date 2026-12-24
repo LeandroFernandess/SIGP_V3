@@ -279,9 +279,9 @@ Todo arquivo enviado pelo usuário é privado (PRD §15.4).
 
   SVG, HTML, executáveis e arquivos com macro nunca entram. A checagem não é um antivírus: PDF e XLS
   são conferidos só pela assinatura.
-- **CSV:** texto em UTF-8 ou Latin-1, sem bytes nulos, sem caracteres de controle (exceto
-  tab/CR/LF) e sem começar com `<` (marcação). Um CSV em Windows-1252 com `€`, aspas curvas ou
-  travessão é recusado, porque em Latin-1 esses bytes são controles; salve como UTF-8.
+- **CSV:** texto em UTF-8 ou Windows-1252 (que inclui o Latin-1), sem bytes nulos, sem caracteres
+  de controle (exceto tab/CR/LF) e sem começar com `<` (marcação). O CSV do Excel em português sai
+  em Windows-1252 (`€`, aspas curvas, travessão) e é aceito.
 - **DOCX, XLSX e ODS:** só o índice do ZIP é lido. Os nomes são normalizados (`\` vira `/`, sem
   `./` nem `//`, sem diferenciar maiúsculas); caminho absoluto ou com `..` é recusado. É macro
   qualquer `vbaProject.bin` e, no ODS, tudo em `Basic/` e `Scripts/`, menos os índices
