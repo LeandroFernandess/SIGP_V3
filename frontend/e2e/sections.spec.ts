@@ -1,8 +1,8 @@
 /*
  * Jornadas J2 (onboarding) e J8 (desativar uma seção) e o perfil (PRD §13.2).
  *
- * As apps de seção ainda não existem, então nenhuma seção tem dados: o J8 com o
- * modal de exclusão fica para quando houver (Vitest e testes de API cobrem hoje).
+ * Aqui o J8 é o da seção sem dados; o J8 com o modal de exclusão, com tarefas e
+ * itens de verdade, está em `lists.spec.ts`.
  */
 import { expect, test } from "@playwright/test";
 

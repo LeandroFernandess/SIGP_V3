@@ -56,15 +56,20 @@ export function useSectionWrite<Data, Variables = void>(
  * estado na hora; se a API recusar, volta atrás e avisa. Um segundo clique na
  * mesma linha é ignorado até a resposta.
  *
+ * O cache das listas (comum às guias) avisa a tela um instante depois; o valor
+ * clicado fica também em `clicked` para o checkbox não voltar atrás no clique.
+ *
  * @param key - seção
  * @param send - a ação na API
  * @param apply - a linha como fica na tela
+ * @returns `clicked`, o valor esperando resposta por id, e `toggle`
  */
 export function useRowToggle<Row extends { id: number }>(
   key: DataSectionKey,
   send: (id: number, on: boolean) => Promise<unknown>,
   apply: (row: Row, on: boolean) => Row,
-): (id: number, on: boolean) => void {
+): { clicked: ReadonlyMap<number, boolean>; toggle: (id: number, on: boolean) => void } {
+  const [clicked, setClicked] = useState<ReadonlyMap<number, boolean>>(new Map());
   const queryClient = useQueryClient();
   const toast = useToast();
   const busy = useRef(new Set<number>());
@@ -91,15 +96,18 @@ export function useRowToggle<Row extends { id: number }>(
     },
     onSettled: (_data, _error, { id }) => {
       busy.current.delete(id);
+      setClicked((current) => new Map([...current].filter(([other]) => other !== id)));
       refreshSectionData(queryClient, key);
     },
   });
 
-  return (id, on) => {
+  const toggle = (id: number, on: boolean) => {
     if (busy.current.has(id)) return;
     busy.current.add(id);
+    setClicked((current) => new Map(current).set(id, on));
     mutation.mutate({ id, on });
   };
+  return { clicked, toggle };
 }
 
 /**

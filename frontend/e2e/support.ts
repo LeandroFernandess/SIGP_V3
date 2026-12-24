@@ -37,6 +37,11 @@ export async function completeOnboarding(page: Page, sections: string[] = []): P
   expect(response.status(), await response.text()).toBe(200);
 }
 
+/** POST na API com a sessão do navegador (dados de partida e recusas). */
+export async function postApi(page: Page, path: string, data: object) {
+  return page.request.post(path, { headers: await csrfHeaders(page), data });
+}
+
 /** Grava o tema na conta pela API; com sessão, é ele que vale (CA-04.4). */
 export async function setAccountTheme(page: Page, theme: "light" | "dark"): Promise<void> {
   const response = await page.request.patch("/api/v1/me/", {

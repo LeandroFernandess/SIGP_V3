@@ -3,7 +3,7 @@
  * conclusão, exclusão e paginação. CA-07.2 e CA-SEC.2 na tela.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -507,6 +507,15 @@ describe("foco e cliques repetidos", () => {
 
     expect((await checkbox("Renovar a CNH")).checked).toBe(true);
     expect(api.calls.filter((call) => call.method === "POST")).toHaveLength(1);
+  });
+
+  it("fica marcada no próprio clique, sem esperar o cache nem a API", async () => {
+    start({ "POST /api/v1/todos/1/complete/": () => new Promise<Response>(() => undefined) });
+    const box = await checkbox("Renovar a CNH");
+
+    fireEvent.click(box);
+
+    expect(box.checked).toBe(true);
   });
 
   it("se a tarefa concluída sai do filtro, o foco não se perde", async () => {

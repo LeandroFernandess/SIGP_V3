@@ -1,9 +1,9 @@
 /*
  * Guias internas (RF18): CA-18.1 a CA-18.8 e a jornada J5.
  *
- * As telas de Tarefas, Documentos e Senhas ainda são provisórias (Sprints 6, 9 e
- * 10): o formulário da J5 é o do Perfil, e a "mesma lista" da CA-18.7 é a das
- * seções.
+ * O formulário da J5 aqui é o do Perfil, e a "mesma lista" da CA-18.7 é a das
+ * seções; as versões com Tarefas e Compras estão em `lists.spec.ts`. Exames e
+ * Senhas ainda são telas provisórias (Sprints 9B e 10).
  */
 import { expect, test, type Page } from "@playwright/test";
 

@@ -60,7 +60,7 @@ export function ShoppingPage({ label }: { label: string }) {
   const counters = useShoppingCounters().data;
   const options = useShoppingOptions().data;
   usePageRecovery(list, page, setPage);
-  const toggle = useTogglePurchased();
+  const { clicked, toggle } = useTogglePurchased();
   const remove = useDeleteItem();
   const clear = useClearPurchased();
   // `null`: criando; um item: editando; `undefined`: sem formulário.
@@ -88,7 +88,7 @@ export function ShoppingPage({ label }: { label: string }) {
         <div className="min-w-0 wrap-anywhere">
           <Checkbox
             label={item.name}
-            checked={item.is_purchased}
+            checked={clicked.get(item.id) ?? item.is_purchased}
             onChange={(event) => {
               focus.watch(event.target);
               toggle(item.id, event.target.checked);

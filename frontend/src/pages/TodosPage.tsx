@@ -99,7 +99,7 @@ export function TodosPage({ label }: { label: string }) {
   const counters = useTodoCounters().data;
   const options = useTodoOptions().data;
   usePageRecovery(list, page, setPage);
-  const toggle = useToggleTodo();
+  const { clicked, toggle } = useToggleTodo();
   const remove = useDeleteTodo();
   // `null`: criando; uma tarefa: editando; `undefined`: sem formulário.
   const [editing, setEditing] = useState<Todo | null>();
@@ -125,7 +125,7 @@ export function TodosPage({ label }: { label: string }) {
         <div className="min-w-0 wrap-anywhere">
           <Checkbox
             label={todo.title}
-            checked={todo.is_completed}
+            checked={clicked.get(todo.id) ?? todo.is_completed}
             onChange={(event) => {
               focus.watch(event.target);
               toggle(todo.id, event.target.checked);
