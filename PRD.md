@@ -2626,7 +2626,7 @@ O revisor não executou o E2E nem tocou no Docker; depois da revisão, o E2E 69/
 - [x] **Testes:** CA-18.1 a CA-18.8; E2E da jornada J5 — 531 testes no Vitest (497 ao fim da execução, antes da revisão independente) e `e2e/tabs.spec.ts` nas três larguras. **Adaptados:** J5, CA-18.5 e CA-18.7 usam Perfil, Seções e Configurações, porque ainda não há lista nem formulário de seção (repetir na Sprint 6).
 - [x] README: como as guias funcionam e como uma tela nova se integra a elas — seção "Guias internas".
 
-**Entrega:** a pessoa abre várias seções em guias, alterna entre elas sem perder o que estava fazendo e sem novo login. **Verificada localmente em 2026-12-23** (host; as verificações finais terminaram pouco depois da meia-noite, já em 2026-12-24). O CI e a validação visual do autor ainda não aconteceram.
+**Entrega:** a pessoa abre várias seções em guias, alterna entre elas sem perder o que estava fazendo e sem novo login. **Verificada localmente em 2026-12-23** (host; as verificações finais terminaram pouco depois da meia-noite, já em 2026-12-24) e no CI (run 51516338822, 2026-12-24, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51516338822). Revisão independente feita em 2026-12-24, com cinco achados confirmados e corrigidos. A validação visual do autor está pendente.
 
 **Decisões da execução (Sprint 4B):** executada em 2026-12-23 na mesma VPS Linux das sprints anteriores. Só o frontend mudou.
 
@@ -2657,7 +2657,7 @@ Números refeitos depois das correções da revisão independente (abaixo).
 - Frontend: ESLint, `prettier --check`, `tsc`, 531 testes no Vitest (antes da sprint, 404). Em `src/lib` e `src/features`: instruções 98,72%, ramos 92,27%, funções e linhas 100%. Com `src/tabs`: 98,36%, 92,88%, 98,58% e 99,63%. Build (JavaScript inicial de 137,82 kB comprimido; antes da sprint, 114,33; limite 200), `design:check`, `api:check`, `check_svg_only` e `npm audit --omit=dev` (zero; o completo segue com 8 achados de desenvolvimento).
 - Backend (sem mudança): 296 testes Django (97% de cobertura), `ruff check`, `ruff format --check`, `mypy`, `makemigrations --check` e `pre-commit run --all-files`.
 - E2E: 108 casos no Playwright + axe (36 por largura): 106 passaram e 2 foram pulados (o cenário do celular no tablet e no desktop). Rodado no host contra servidores próprios, sem tocar na stack principal: `testserver` em `127.0.0.1:18012` (banco `test_sigp_e2e`, Google simulado) e Vite em `127.0.0.1:15175`, com `E2E_BASE_URL`, `E2E_DJANGO_URL` e `E2E_MAIL_DIR`. O `tabs.spec.ts` repetido três vezes (111 passaram, 6 pulados) não falhou. A CSP em report-only não acusou violação no build com as guias.
-- CI: não rodado (sem push).
+- CI: run 51516338822 (2026-12-24, 7 jobs verdes, incluindo o E2E contra a stack do Compose e o build da imagem: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51516338822).
 
 *Ambiguidades resolvidas*
 
@@ -3174,7 +3174,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-23:** Sprints 0 a 4B implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente nas cinco primeiras; a Sprint 4B aguarda o CI e a validação visual do autor. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
+**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4 e 4B implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e aguarda a validação visual do autor. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas.
 
 ## 22. Checklist final de qualidade
 
