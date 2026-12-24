@@ -174,6 +174,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Código (somente leitura), nome e e-mail. */
+        get: operations["me_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Altera nome e e-mail; o código enviado é ignorado (CA-05.2). */
+        patch: operations["me_partial_update"];
+        trace?: never;
+    };
     "/api/v1/sections/": {
         parameters: {
             query?: never;
@@ -250,6 +268,26 @@ export interface components {
         PasswordSet: {
             new_password: string;
             new_password_confirm: string;
+        };
+        /** @description Nome e e-mail (RF05.1). Outros campos, como ``code``, são ignorados. */
+        PatchedProfileUpdate: {
+            full_name?: string;
+            /** Format: email */
+            email?: string;
+            /** @description Exigida para trocar o e-mail de uma conta com senha. */
+            current_password?: string;
+        };
+        /** @description O perfil da conta. O código não muda (RF02.4). */
+        Profile: {
+            /** Código SIGP */
+            readonly code: string;
+            /** Nome completo */
+            readonly full_name: string;
+            /**
+             * E-mail
+             * Format: email
+             */
+            readonly email: string;
         };
         /** @description Senha atual de quem já está logado. */
         Reauth: {
@@ -554,6 +592,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    me_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+        };
+    };
+    me_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedProfileUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedProfileUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedProfileUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
                 };
             };
         };

@@ -223,6 +223,46 @@ paths:
               schema:
                 $ref: '#/components/schemas/Session'
           description: ''
+  /api/v1/me/:
+    get:
+      operationId: me_retrieve
+      description: Código (somente leitura), nome e e-mail.
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+          description: ''
+    patch:
+      operationId: me_partial_update
+      description: Altera nome e e-mail; o código enviado é ignorado (CA-05.2).
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileUpdate'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+          description: ''
   /api/v1/sections/:
     get:
       operationId: sections_retrieve
@@ -378,6 +418,42 @@ components:
       required:
       - new_password
       - new_password_confirm
+    PatchedProfileUpdate:
+      type: object
+      description: Nome e e-mail (RF05.1). Outros campos, como ``code``, são ignorados.
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        current_password:
+          type: string
+          writeOnly: true
+          description: Exigida para trocar o e-mail de uma conta com senha.
+    Profile:
+      type: object
+      description: O perfil da conta. O código não muda (RF02.4).
+      properties:
+        code:
+          type: string
+          readOnly: true
+          title: Código SIGP
+        full_name:
+          type: string
+          readOnly: true
+          title: Nome completo
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: E-mail
+      required:
+      - code
+      - email
+      - full_name
     Reauth:
       type: object
       description: Senha atual de quem já está logado.

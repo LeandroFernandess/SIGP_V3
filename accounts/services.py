@@ -10,6 +10,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import DEFAULT_DB_ALIAS, IntegrityError, connections, transaction
+from django.db.models import Q
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.http import urlsafe_base64_decode
@@ -28,6 +29,7 @@ REAUTH_TIMEOUT_SECONDS = 5 * 60
 # Conta criada pelo Google cujo código a pessoa ainda não confirmou ter visto.
 NEW_ACCOUNT_SESSION_KEY = "sigp_new_account"
 INVALID_CREDENTIALS_MESSAGE = "Usuário ou senha incorretos."
+WRONG_PASSWORD_MESSAGE = "Senha atual incorreta."  # noqa: S105 - mensagem de erro
 INVALID_LINK_MESSAGE = "Este link é inválido ou expirou. Peça um novo."
 
 
@@ -199,13 +201,84 @@ def reauthenticate(request: HttpRequest, *, password: str) -> None:
         TooManyAttempts: código ou endereço bloqueado.
 
     """
+    _check_password(request, password, field="password", message="Senha incorreta.")
+    record_reauth(request)
+
+
+def _check_password(request: HttpRequest, password: str, *, field: str, message: str) -> None:
+    """Confere a senha de quem está logado, contando no limite de tentativas."""
     code = cast(User, request.user).code
     attempt = start_attempt("login", identifier=code, ip=client_ip(request))
     if authenticate(request, code=code, password=password) is None:
         attempt.commit()
-        raise ValidationError({"password": ["Senha incorreta."]})
+        raise ValidationError({field: [message]})
     attempt.release()
-    record_reauth(request)
+
+
+def update_profile(
+    request: HttpRequest,
+    *,
+    full_name: str | None = None,
+    email: str | None = None,
+    current_password: str = "",
+) -> User:
+    """Altera nome e e-mail de quem está logado (RF05.1). ``None`` mantém o valor.
+
+    Trocar o e-mail de uma conta com senha exige a senha atual. A conta criada
+    pelo Google, sem senha, não tem o que confirmar.
+
+    Raises:
+        ValidationError: senha atual incorreta ou e-mail de outra conta, por campo.
+        TooManyAttempts: senhas erradas demais.
+
+    """
+    user = cast(User, request.user)
+    old_email = user.email
+    new_email = old_email if email is None else User.objects.normalize_email(email)
+    changes_email = new_email != old_email
+    if changes_email:
+        if user.has_usable_password():
+            if not current_password:
+                raise ValidationError({"current_password": [WRONG_PASSWORD_MESSAGE]})
+            _check_password(
+                request,
+                current_password,
+                field="current_password",
+                message=WRONG_PASSWORD_MESSAGE,
+            )
+        if User.objects.filter(email__iexact=new_email).exclude(pk=user.pk).exists():
+            raise ValidationError({"email": [EMAIL_TAKEN_MESSAGE]})
+    user.email = new_email
+    if full_name is not None:
+        user.full_name = full_name
+    try:
+        with transaction.atomic():
+            user.save(update_fields=["email", "full_name", "updated_at"])
+            if changes_email:
+                _move_email_address(user, old_email)
+    except IntegrityError as error:
+        # Corrida: outra conta gravou o mesmo e-mail depois da checagem acima.
+        if _violated_constraint(error) != EMAIL_CONSTRAINT:
+            raise
+        raise ValidationError({"email": [EMAIL_TAKEN_MESSAGE]}) from error
+    return user
+
+
+def _move_email_address(user: User, old_email: str) -> None:
+    """Leva o ``EmailAddress`` do allauth, se houver, para o e-mail novo.
+
+    Ele só existe em contas criadas pelo Google. O endereço novo fica **não
+    verificado**: quem o confirmou foi o Google, e era o antigo.
+    """
+    from allauth.account.models import EmailAddress
+
+    # O allauth guarda e compara em minúsculas.
+    old, new = old_email.lower(), user.email.lower()
+    own = EmailAddress.objects.filter(user=user)
+    if old == new or not own.exists():
+        return
+    own.filter(Q(email__iexact=old) | Q(email__iexact=new) | Q(primary=True)).delete()
+    EmailAddress.objects.create(user=user, email=new, primary=True, verified=False)
 
 
 def request_password_reset(request: HttpRequest, *, identifier: str) -> None:

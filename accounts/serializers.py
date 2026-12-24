@@ -133,6 +133,29 @@ class PasswordResetConfirmSerializer(serializers.Serializer[Any]):
     new_password_confirm = _password_field()
 
 
+class ProfileSerializer(serializers.ModelSerializer[User]):
+    """O perfil da conta. O código não muda (RF02.4)."""
+
+    class Meta:
+        model = User
+        fields = ("code", "full_name", "email")
+        read_only_fields = ("code", "full_name", "email")
+
+
+class ProfileUpdateSerializer(serializers.Serializer[Any]):
+    """Nome e e-mail (RF05.1). Outros campos, como ``code``, são ignorados."""
+
+    full_name = serializers.CharField(max_length=150, required=False)
+    email = serializers.EmailField(max_length=254, required=False)
+    current_password = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text="Exigida para trocar o e-mail de uma conta com senha.",
+    )
+
+
 class DetailSerializer(serializers.Serializer[Any]):
     """Mensagem para a pessoa."""
 

@@ -1,4 +1,4 @@
-"""Endpoints de ``/api/v1/auth/`` (PRD §15.1).
+"""Endpoints de ``/api/v1/auth/`` (PRD §15.1) e do perfil, ``/api/v1/me/`` (RF05.1).
 
 Negam por padrão. Os que atendem sem sessão declaram ``AllowAny`` e, como o DRF
 só exige CSRF de quem já tem sessão, também ``csrf_protect``.
@@ -27,6 +27,8 @@ from accounts.serializers import (
     PasswordResetConfirmSerializer,
     PasswordResetSerializer,
     PasswordSetSerializer,
+    ProfileSerializer,
+    ProfileUpdateSerializer,
     ReauthSerializer,
     SessionSerializer,
     SignupSerializer,
@@ -186,3 +188,20 @@ class PasswordResetConfirmView(APIView):
         """Redefine a senha; não abre sessão."""
         services.reset_password(**_valid(PasswordResetConfirmSerializer, request))
         return Response(status=204)
+
+
+class MeView(APIView):
+    """Perfil de quem está logado (RF05.1)."""
+
+    @extend_schema(responses=ProfileSerializer)
+    def get(self, request: Request) -> Response:
+        """Código (somente leitura), nome e e-mail."""
+        return Response(ProfileSerializer(cast(User, request.user)).data)
+
+    @extend_schema(request=ProfileUpdateSerializer, responses=ProfileSerializer)
+    def patch(self, request: Request) -> Response:
+        """Altera nome e e-mail; o código enviado é ignorado (CA-05.2)."""
+        serializer = ProfileUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        user = services.update_profile(request._request, **serializer.validated_data)
+        return Response(ProfileSerializer(user).data)
