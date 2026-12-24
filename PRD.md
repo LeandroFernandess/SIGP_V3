@@ -3058,7 +3058,7 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 - [x] **Testes:** CA-SEC.1 a CA-SEC.6 nas duas apps; CA-02.6 (registros ligados por `owner`, repetido em cada app das Sprints 7–10); CA-07.1, CA-07.2, CA-08.1, CA-08.2, CA-06.1; E2E da jornada J4 (parte de Tarefas) — CA-SEC.1 em `test_access.py`; CA-SEC.2 em `test_api.py` e no Vitest; CA-SEC.3, 4 e 5, CA-02.6, CA-07.1, 07.2, 08.1 e 08.2 em `test_api.py` (os CA-07 e 08 também na tela); CA-06.1 em `dashboard/tests/test_api.py`, Vitest e E2E; CA-SEC.6 e J4 em `e2e/lists.spec.ts`. Números em *Verificações*.
 - [x] README: seções disponíveis — seção "Seções disponíveis", com campos, ações, filtros, contadores, agrupamento e as rotas.
 
-**Entrega:** Tarefas e Compras utilizáveis no desktop e no mobile, dentro das guias. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias). O CI do GitHub ainda não rodou (não houve push); fica pendente do autor, assim como a validação visual dele.
+**Entrega:** Tarefas e Compras utilizáveis no desktop e no mobile, dentro das guias. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias) **e no CI** (run 51658826899, 2026-12-24, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51658826899), com revisão independente feita em 2026-12-24. A validação visual do autor fica pendente.
 
 **Decisões da execução (Sprint 6):** executada em 2026-12-24 na mesma VPS Linux das sprints anteriores.
 
@@ -3069,7 +3069,7 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 | Python | 3.15.3 na `.venv` | Nada instalado; `requirements*.txt` não mudaram. |
 | Node.js / npm | 26.15.1 / 12.2.2 | Mantidos. `package.json` e `package-lock.json` não mudaram. |
 | PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Migrações `todos.0001_initial` e `shopping.0001_initial` aplicadas no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
-| Docker + Compose | stack `sigp_homolog` no ar | **Não foi tocada** (ordem da execução); o banco dela **não** recebeu as migrações (ver *Riscos e pendências*). |
+| Docker + Compose | stack `sigp_homolog` no ar | Durante a execução não foi tocada; no fim, `docker compose restart app` aplicou `todos.0001_initial` e `shopping.0001_initial` no banco dela (`showmigrations` confirma; `/health/` e o Vite responderam 200). |
 | Chromium (Playwright) | instalado | Nenhuma. |
 
 *API*
@@ -3107,7 +3107,7 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 *Verificações*
 
 - Backend: `ruff check`, `ruff format --check`, `mypy` (149 arquivos), `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato (`spectacular --validate --fail-on-warn` e `api:types`, sem diferença). **507 testes Django** (412 antes), 98% de cobertura no total; por app: `accounts` 98%, `base` 98%, `sections` 98%, `todos` 100%, `shopping` 100%, `dashboard` 100%, `core` 92%.
-- Frontend: ESLint, `prettier --check`, `tsc`, **629 testes no Vitest** (573 antes); cobertura de `src/{lib,features,tabs}`: instruções 98,64%, ramos 91,53%, funções 99,03%, linhas 99,72% (`src/tabs`: ramos 93,47%); build com JavaScript inicial de 145,44 kB comprimido (limite 200 kB), `design:check`, `check_svg_only`, `npm audit --omit=dev` (zero) e `pre-commit run --all-files`.
+- Frontend: ESLint, `prettier --check`, `tsc`, **629 testes no Vitest** (573 antes); cobertura de `src/{lib,features,tabs}`: instruções 98,64%, ramos 91,53%, funções 99,03%, linhas 99,72% (`src/tabs`: ramos 93,47%); build com JavaScript inicial de 145,42 kB comprimido (limite 200 kB), `design:check`, `check_svg_only`, `npm audit --omit=dev` (zero) e `pre-commit run --all-files`.
 - E2E: **133 testes no Playwright + axe passaram e 2 foram pulados** (só de celular) em 375, 768 e 1280 px (antes: 115 e 2), no host: `testserver` em `127.0.0.1:18012` (banco `test_sigp_e2e`, `MEDIA_ROOT` temporário, Google simulado) e Vite em `127.0.0.1:15175`. `lists.spec.ts` são 18 deles (6 por largura).
 - Visual: capturas em 375 e 1280 px (tema claro) de Início, Tarefas, Compras e do formulário. No tema escuro, o axe cobre Início, Tarefas e Compras com registros (`lists.spec.ts`), sem captura.
 
@@ -3124,16 +3124,20 @@ Depois das correções: 409 testes Django (98% de cobertura; `base/tests/test_fi
 
 *Revisão da sprint*
 
-Auto-revisão pelo próprio agente; não houve revisão independente. Achado e corrigido durante a execução:
+Auto-revisão pelo próprio agente; a revisão independente está abaixo. Achado e corrigido durante a execução:
 
 - A janela entre a checagem de impacto e a desativação (ver *Trava de escrita*).
 - O E2E achou o checkbox voltando ao valor antigo no próprio clique: o cache do TanStack Query avisa a tela num `setTimeout`. O valor clicado passou a ficar também em estado do componente até a resposta; o teste "fica marcada no próprio clique" falhava antes.
 - O gancho de foco continuava vigiando a lista depois da primeira marcação e podia puxar o foco numa atualização qualquer; passou a vigiar só o checkbox clicado. Achado na releitura; o teste veio depois da correção e foi conferido contra o comportamento antigo, no qual falha.
 
+*Revisão independente (pós-implementação, 2026-12-24)*
+
+Revisão somente leitura sobre `git diff a2a5715..3da77df` (os oito commits da Sprint 6; `PRD.md` e `design_system` fora), no escopo do `lf-code-review` e do `lf-security-review`, numa cópia extraída do commit. Rodou 507 testes Django, 629 do Vitest, `ruff`, `ruff format --check`, `mypy`, `tsc`, ESLint, `design:check`, `api:check`, `check`, `makemigrations --check` e conferiu o `schema.yml` regenerado sem diferença; sondou 401/403/404/405/CSRF nas rotas novas, `owner` ignorado, quantidade 0/negativa/texto/1,5/2^31, filtros inválidos, paginação e, em transações seguradas, a desativação concorrente de duas seções com duas escritas, sem deadlock. **Nenhum defeito confirmado.** Registrou um desvio de especificação (baixo), corrigido no commit `073d2cf` (CI run 51658826899): o filtro de status de Tarefas repetia os rótulos no frontend, contra a §11.2; a rota `options/` passou a devolver `statuses` (`value`/`label`), a tela monta os botões com os rótulos da API, e contrato e tipos foram regenerados. O revisor não executou o E2E nem a stack do Compose; o E2E foi rodado no host depois da correção (133 passaram, 2 pulados) e está no CI. As limitações do revisor (aparelho real, Firefox, Safari/iOS, leitor de tela) são as pendências já registradas.
+
 *Riscos e pendências*
 
-- **Stack do Compose no ar:** o `app` monta o repositório e recarrega sozinho, mas as migrações só rodam ao iniciar o contêiner. Até `docker compose restart app`, Tarefas, Compras e o resumo do Início tendem a falhar nela. Não verificado: a stack não foi acessada.
-- **CI e validação visual do autor:** pendentes.
+- **Migração no Compose (resolvida em 2026-12-24):** no fim da execução o container `app` foi reiniciado, `showmigrations todos shopping` mostra `[X] 0001_initial`, e `/health/` e o Vite responderam 200.
+- **Validação visual do autor:** pendente. O CI passou (run 51658826899, 7 jobs verdes).
 - **Trocar de registro em edição** (clicar em "Editar" de outro) descarta o que foi digitado, sem confirmação.
 - **Edição em duas guias:** vale a última gravação, campo a campo; não há detecção de conflito.
 - **Seções sem cartão:** as demais entram no Início nas sprints delas.
@@ -3559,7 +3563,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B e 5 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto; a implementação ainda não foi iniciada.
+**Situação em 2026-12-24:** Sprints 0, 1, 2, 3, 4, 4B, 5 e 6 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas; o fluxo com o Google real ainda não foi percorrido. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). A Sprint 6 foi publicada (CI run 51658826899, 7 jobs verdes), revisada de forma independente em 2026-12-24 (nenhum defeito confirmado; um desvio de especificação baixo, corrigido no commit `073d2cf`) e as migrações `todos.0001_initial` e `shopping.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor fica pendente. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto; a implementação ainda não foi iniciada.
 
 ## 22. Checklist final de qualidade
 
