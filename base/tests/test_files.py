@@ -450,8 +450,10 @@ class UploadToTests(SimpleTestCase):
         stem, extension = parts[3].split(".")
         self.assertEqual(extension, "pdf")
         self.assertEqual(uuid.UUID(stem).version, 4)
-        for leaked in ("SIGP07", "Contrato", "Ana", "42"):
+        for leaked in ("SIGP07", "Contrato", "Ana"):
             self.assertNotIn(leaked, path.removeprefix(f"users/{owner.user_uuid}/"))
+        # O pk não vira nome; um "42" dentro do UUID aleatório é só coincidência.
+        self.assertNotEqual(stem, str(record.pk))
 
     def test_the_user_is_its_own_owner(self) -> None:
         user = SimpleNamespace(user_uuid=uuid.uuid4())
