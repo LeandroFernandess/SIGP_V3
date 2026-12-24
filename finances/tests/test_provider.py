@@ -15,6 +15,7 @@ import requests
 from django.test import SimpleTestCase, override_settings
 
 from finances.providers import pluggy_passport as pluggy
+from finances.providers import records
 from finances.tests import payloads
 from finances.tests.support import (
     CLIENT_ID,
@@ -421,6 +422,48 @@ class SanitizationTests(AdapterTestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(self.one_transaction(description=raw).description, expected)
 
+    def test_a_name_cut_after_a_connector_is_still_the_holder(self) -> None:
+        redact = records.Redactor(["João da Silva"])
+        cases = {
+            "PIX JOAO DA": "PIX titular",
+            "PIX JOAO D": "PIX titular",
+            "PIX JOÃO DOS": "PIX titular",
+            "PIX JOAO E": "PIX titular",
+            "PIX JOAO DA SILVA": "PIX titular",
+            # Com o texto seguindo adiante, é outra pessoa ou uma frase comum.
+            "PIX JOAO DA PADARIA": "PIX JOAO DA PADARIA",
+            "TAXA DE MANUTENCAO DA CONTA": "TAXA DE MANUTENCAO DA CONTA",
+            "COMPRA NA CASA DO PAO DE": "COMPRA NA CASA DO PAO DE",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(redact(raw), expected)
+
+    def test_documents_written_with_spaces_or_other_separators_are_hidden(self) -> None:
+        redact = records.Redactor()
+        cases = {
+            "CPF 123 456 789 01": "CPF ***",
+            "CPF 123.456.789 01": "CPF ***",
+            "CPF 123-456-789-01": "CPF ***",
+            "CPF 123456789 01": "CPF ***",
+            "CNPJ 12 345 678 0001 90": "CNPJ ***",
+            "CNPJ 12 345 678/0001-90": "CNPJ ***",
+            "CNPJ 12.345.678 0001-90": "CNPJ ***",
+            "CNPJ 12-345-678-0001-90": "CNPJ ***",
+            # O dígito da conta não pode sobrar como se o resto fosse um CPF.
+            "TED 12345678901-4": "TED ***",
+            "TED 033 12345678-4": "TED ***",
+            "TED 554-26817354-3": "TED ***",
+            # Datas, valores e parcelas ficam.
+            "COMPRA 12/05/2026 R$ 1.234,56": "COMPRA 12/05/2026 R$ 1.234,56",
+            "SALDO R$ 123.456.789,01": "SALDO R$ 123.456.789,01",
+            "FATURA 2026-12-10 VALOR 100,00": "FATURA 2026-12-10 VALOR 100,00",
+            "LOJA 100 PARCELA 02 12 2026": "LOJA 100 PARCELA 02 12 2026",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(redact(raw), expected)
+
     def test_the_category_loses_the_holder_and_the_document(self) -> None:
         item = self.one_transaction(category=f"Transfer {payloads.HOLDER} {payloads.CPF}")
 
@@ -580,12 +623,12 @@ class LocalServerTests(SimpleTestCase):
         return records
 
     def test_debug_logs_have_no_item_id_key_or_secret(self) -> None:
-        records = self.capture_everything()
+        captured = self.capture_everything()
         with local_server() as url:
             client = pluggy.PluggyClient(CLIENT_ID, CLIENT_SECRET, base_url=url)
             client.fetch_accounts(ITEM_ID)
 
-        logged = "\n".join(records.messages)
+        logged = "\n".join(captured.messages)
         for secret in (ITEM_ID, CLIENT_SECRET, "chave-de-api-real", "itemId", CLIENT_ID):
             self.assertNotIn(secret, logged)
 

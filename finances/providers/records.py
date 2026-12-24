@@ -35,8 +35,16 @@ _NUMBERS = re.compile(
     r"|\d{5,}-[0-9Xx](?![0-9A-Za-z])"  # conta com dígito
     r"|\d{8,}"
 )
+#: CNPJ e CPF com espaço, ponto ou hífen em qualquer posição, ou só em algumas. Fica à
+#: parte de ``_NUMBERS``: numa alternação única, um padrão tiraria o trecho do outro.
+_SPACED_DOCUMENTS = re.compile(
+    r"(?<!\d)(?:\d{2}[ .-]?\d{3}[ .-]?\d{3}[ ./-]?\d{4}[ .-]?\d{2}"  # CNPJ
+    r"|\d{3}[ .-]?\d{3}[ .-]?\d{3}[ .-]?\d{2})(?!\d)"  # CPF
+)
 _WORD = re.compile(r"\w+")
 _CONNECTORS = frozenset({"da", "das", "de", "do", "dos", "e"})
+#: O que sobra de um conector quando o banco corta no meio dele ("JOAO D").
+_CUT_CONNECTOR = "d"
 _CODE = re.compile(r"[A-Z][A-Z0-9_]*")
 
 
@@ -44,6 +52,24 @@ def _plain(text: str) -> str:
     """Sem acento e sem diferença de caixa."""
     decomposed = unicodedata.normalize("NFKD", text.casefold())
     return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _hide_numbers(text: str) -> str:
+    """Troca a união dos trechos casados: nada do que um padrão acha sobra pelo outro."""
+    found = sorted(
+        match.span()
+        for pattern in (_NUMBERS, _SPACED_DOCUMENTS)
+        for match in pattern.finditer(text)
+    )
+    spans: list[tuple[int, int]] = []
+    for start, end in found:
+        if spans and start < spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], end))
+        else:
+            spans.append((start, end))
+    for start, end in reversed(spans):
+        text = f"{text[:start]}{HIDDEN_NUMBER}{text[end:]}"
+    return text
 
 
 class Redactor:
@@ -66,7 +92,7 @@ class Redactor:
         """O texto sem os nomes e números."""
         for first, others in self._holders:
             text = self._without_name(text, first, others)
-        return _NUMBERS.sub(HIDDEN_NUMBER, text)
+        return _hide_numbers(text)
 
     @staticmethod
     def _without_name(text: str, first: str, others: frozenset[str]) -> str:
@@ -83,11 +109,15 @@ class Redactor:
                 word = _plain(words[position].group())
                 if word in _CONNECTORS:
                     continue
-                if not any(other.startswith(word) for other in others):
+                if any(other.startswith(word) for other in others):
+                    last, named = position, True
+                elif word != _CUT_CONNECTOR or position != len(words) - 1:
                     break
-                last, named = position, True
-            # Sozinho no fim do texto: o nome foi cortado, ou é só o primeiro nome.
-            if named or index == len(words) - 1:
+            else:
+                # O texto acaba no nome: foi cortado (até num conector), ou é só o
+                # primeiro nome.
+                last, named = len(words) - 1, True
+            if named:
                 spans.append((words[index].start(), words[last].end()))
             index = last + 1
         for start, end in reversed(spans):
