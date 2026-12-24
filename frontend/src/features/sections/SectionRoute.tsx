@@ -4,6 +4,7 @@ import { Navigate } from "react-router";
 import { DISABLED_PARAM, SECTION_SETTINGS_PATH, type SectionKey } from "../../app/sections";
 import { LoadError } from "../../components/LoadError";
 import { Spinner } from "../../components/Spinner";
+import { FinancesPage } from "../../pages/FinancesPage";
 import { NotFoundContent } from "../../pages/NotFoundPage";
 import { SectionPlaceholderPage } from "../../pages/SectionPlaceholderPage";
 import { ShoppingPage } from "../../pages/ShoppingPage";
@@ -13,6 +14,7 @@ import { useSections } from "./catalog";
 
 /** As telas já feitas; as outras seções mostram o provisório. */
 const PAGES: Partial<Record<SectionKey, (props: { label: string }) => ReactNode>> = {
+  finances: FinancesPage,
   shopping: ShoppingPage,
   todos: TodosPage,
 };

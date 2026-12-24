@@ -55,6 +55,27 @@ export const CATALOG = (
 
 export const ALL_KEYS = CATALOG.map((section) => section.key);
 
+/** Só o dono recebe esta seção no catálogo (RF24), depois das outras. */
+export const FINANCES = {
+  key: "finances",
+  label: "Finanças",
+  description: "Contas, cartões e extrato do seu banco.",
+  icon: "landmark",
+  path: "/financas",
+  available: true,
+};
+
+/** O catálogo como o dono das Finanças o recebe. */
+export function ownerSectionList(enabled: readonly string[] = ["finances"]) {
+  return {
+    onboarding_completed: true,
+    sections: [...CATALOG, FINANCES].map((section) => ({
+      ...section,
+      enabled: enabled.includes(section.key),
+    })),
+  };
+}
+
 /** Resposta de `/api/v1/sections/` com as seções `enabled` ativas. */
 export function sectionList(enabled: readonly string[] = [], onboardingCompleted = true) {
   return {
@@ -140,6 +161,195 @@ export function item(id: number, name: string, extra: Record<string, unknown> = 
   };
 }
 
+const card = { id: 3, name: "Cartão Principal", account_type: "CREDIT", number_last4: "1111" };
+
+/** Uma conta como a API de Finanças a devolve. */
+export function account(id: number, name: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    account_type: "BANK",
+    account_type_label: "Conta bancária",
+    subtype: "CHECKING_ACCOUNT",
+    subtype_label: "Conta corrente",
+    name,
+    number_last4: "0001",
+    balance: "1520.35",
+    currency: "BRL",
+    credit_brand: "",
+    credit_level: "",
+    credit_limit: null as string | null,
+    used_credit_limit: null as string | null,
+    available_credit_limit: null as string | null,
+    minimum_payment: null as string | null,
+    balance_due_date: null as string | null,
+    is_active: true,
+    inactive_note: "",
+    open_bill_estimate: null as string | null,
+    open_bill_note: "",
+    card_finals: [] as string[],
+    ...extra,
+  };
+}
+
+/** Um cartão de crédito com limite, saldo devedor e fatura aberta estimada. */
+export function creditCard(id: number, name: string, extra: Record<string, unknown> = {}) {
+  return account(id, name, {
+    account_type: "CREDIT",
+    account_type_label: "Cartão de crédito",
+    subtype: "CREDIT_CARD",
+    subtype_label: "Cartão de crédito",
+    number_last4: "1111",
+    balance: "2815.40",
+    credit_brand: "VISA",
+    credit_level: "PLATINUM",
+    credit_limit: "8000.00",
+    used_credit_limit: "2815.40",
+    available_credit_limit: "5184.60",
+    minimum_payment: "187.31",
+    balance_due_date: "2027-01-10",
+    open_bill_estimate: "1234.56",
+    open_bill_note: "Estimativa: soma dos lançamentos pendentes. O app do banco é a fonte oficial.",
+    card_finals: ["1111", "2222"],
+    ...extra,
+  });
+}
+
+export const SYNCED = {
+  status: "OK" as string | null,
+  status_label: "Concluída" as string | null,
+  last_attempt_at: "2026-12-24T09:30:00-03:00" as string | null,
+  last_success_at: "2026-12-24T09:30:00-03:00" as string | null,
+  error_code: "",
+  error_message: "",
+  accounts_count: 3,
+  transactions_count: 42,
+  bills_count: 3,
+};
+
+export const NEVER_SYNCED = {
+  ...SYNCED,
+  status: null,
+  status_label: null,
+  last_attempt_at: null,
+  last_success_at: null,
+  accounts_count: 0,
+  transactions_count: 0,
+  bills_count: 0,
+};
+
+/** `GET /api/v1/finances/summary/` com uma conta, um cartão ativo e um inativo. */
+export const FINANCES_SUMMARY = {
+  sync: SYNCED,
+  bank_balance_total: "1520.35",
+  bank_accounts: [account(1, "Conta do banco")],
+  cards: [
+    creditCard(3, "Cartão Principal"),
+    creditCard(4, "Cartão Reserva", {
+      number_last4: "9999",
+      balance: "0.00",
+      credit_limit: "0.01",
+      used_credit_limit: "0.00",
+      available_credit_limit: "0.01",
+      minimum_payment: null,
+      balance_due_date: null,
+      open_bill_estimate: "0.00",
+      card_finals: [],
+      is_active: false,
+      inactive_note: "Cartão sem transações e com limite mínimo — pode estar inativo.",
+    }),
+  ],
+  upcoming_due: [
+    {
+      kind: "bill",
+      account_id: 3,
+      account_name: "Cartão Principal",
+      number_last4: "1111",
+      due_date: "2027-01-10",
+      amount: "1248.73",
+      bill_id: 7,
+    },
+  ],
+};
+
+export const EMPTY_SUMMARY = {
+  sync: NEVER_SYNCED,
+  bank_balance_total: "0.00",
+  bank_accounts: [],
+  cards: [],
+  upcoming_due: [],
+};
+
+/** Um lançamento do extrato; o padrão é uma compra no cartão. */
+export function transaction(id: number, description: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    date: "2026-12-20",
+    description,
+    amount: "129.90",
+    transaction_type: "DEBIT",
+    transaction_type_label: "Débito",
+    status: "POSTED",
+    status_label: "Lançado",
+    category: "Compras",
+    payment_method: "",
+    installment_number: null as number | null,
+    total_installments: null as number | null,
+    purchase_date: null as string | null,
+    card_last4: "1111" as string | null,
+    bill_forecast_date: null as string | null,
+    has_bill: false,
+    account: card,
+    ...extra,
+  };
+}
+
+/** Uma fatura fechada; o total não é a soma dos lançamentos (RF24.7). */
+export function bill(id: number, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    account: card,
+    due_date: "2026-12-10",
+    closing_date: "2026-12-03" as string | null,
+    total_amount: "1248.73",
+    minimum_payment: "187.31" as string | null,
+    allows_installments: true,
+    payments: [] as Record<string, unknown>[],
+    finance_charges: [] as Record<string, unknown>[],
+    transactions_count: 2,
+    ...extra,
+  };
+}
+
+/** Um agrupamento provável de compra parcelada. */
+export function installmentGroup(id: number, description: string) {
+  const parcel = (number: number, date: string, status: string, forecast: boolean) => ({
+    number,
+    date,
+    amount: "129.90",
+    status,
+    status_label: status === "POSTED" ? "Lançado" : "Pendente",
+    is_forecast: forecast,
+  });
+  return {
+    id,
+    description,
+    account: card,
+    card_last4: "2222",
+    total_installments: 10,
+    amount: "129.90",
+    purchase_date: "2026-10-05",
+    found: 3,
+    paid: 2,
+    remaining: 8,
+    next_dates: ["2027-01-05"],
+    installments: [
+      parcel(1, "2026-11-05", "POSTED", false),
+      parcel(2, "2026-12-05", "POSTED", false),
+      parcel(3, "2027-01-05", "PENDING", true),
+    ],
+  };
+}
+
 export interface Call {
   method: string;
   path: string;
@@ -183,6 +393,9 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     "GET /api/v1/shopping/": json(200, page([])),
     "GET /api/v1/shopping/counters/": json(200, { total: 0, pending: 0, purchased: 0 }),
     "GET /api/v1/shopping/options/": json(200, SHOPPING_OPTIONS),
+    "GET /api/v1/finances/summary/": json(200, EMPTY_SUMMARY),
+    "GET /api/v1/finances/transactions/": json(200, page([])),
+    "GET /api/v1/finances/installments/": json(200, page([])),
     ...routes,
   };
   vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {

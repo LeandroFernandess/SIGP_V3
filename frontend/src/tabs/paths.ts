@@ -82,8 +82,10 @@ export function describePath(path: string, sections: readonly Section[] | undefi
   }
   const key = sectionKeyOf(path);
   if (!key) return { label: "Página não encontrada", icon: "info" };
-  const section = sections?.find((item) => item.key === key);
+  if (!sections) return { label: "Seção", icon: "info" };
+  const section = sections.find((item) => item.key === key);
+  // Fora do catálogo de quem está logado (seção restrita): a tela é o 404.
   return section
     ? { label: section.label, icon: sectionIcon(section.icon) }
-    : { label: "Seção", icon: "info" };
+    : { label: "Página não encontrada", icon: "info" };
 }
