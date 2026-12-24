@@ -16,6 +16,9 @@ services:
       EMAIL_FILE_PATH: /app/.mail
       # Google de mentira, só para o E2E (README). Vem do ambiente ou do .env; o padrão é desligado.
       GOOGLE_OAUTH_SIMULATED: ${GOOGLE_OAUTH_SIMULATED:-false}
+      # Finanças: Pluggy de mentira (só testes) e o código do dono.
+      PLUGGY_SIMULATED: ${PLUGGY_SIMULATED:-false}
+      FINANCES_OWNER_CODE: ${FINANCES_OWNER_CODE:-SIGP01}
     volumes:
       - .:/app
       - media_data:/app/media

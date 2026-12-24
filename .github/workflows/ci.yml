@@ -156,6 +156,8 @@ jobs:
           POSTGRES_USER=sigp
           POSTGRES_PASSWORD=ci-password
           GOOGLE_OAUTH_SIMULATED=true
+          PLUGGY_SIMULATED=true
+          FINANCES_OWNER_CODE=SIGP9999
           ENV
       # Antes do Compose: senão o Docker cria frontend/node_modules como root.
       - run: npm ci --prefix frontend
@@ -166,6 +168,8 @@ jobs:
         run: >-
           curl --fail --silent --show-error --retry 90 --retry-delay 2 --retry-all-errors
           http://127.0.0.1:5173/health/
+      - name: Conta do dono das Finanças (J17)
+        run: docker compose exec -T app python manage.py loaddata frontend/e2e/finances-owner.json
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: npm run test:e2e --prefix frontend
