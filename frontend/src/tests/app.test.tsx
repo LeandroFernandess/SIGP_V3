@@ -16,6 +16,7 @@ import {
   json,
   noContent,
   pending,
+  profile,
   refusal,
   renderAt,
   sectionList,
@@ -186,9 +187,13 @@ describe("com sessão", () => {
   });
 
   it("a troca de tema pelas configurações vale na hora na topbar", async () => {
-    fakeApi({ [SESSION]: json(200, signedIn) });
+    fakeApi({
+      [SESSION]: json(200, signedIn),
+      "PATCH /api/v1/me/": (call) =>
+        json(200, { ...profile, ...(call.body as { theme: string }) })(),
+    });
     document.documentElement.dataset.theme = "light";
-    renderAt("/configuracoes");
+    renderAt("/configuracoes/foto-e-tema");
 
     await userEvent.click(await screen.findByRole("switch", { name: "Tema escuro" }));
 

@@ -123,7 +123,7 @@ export function Sidebar({
       </nav>
       <div className="flex flex-col gap-2 border-t border-border pt-3">
         <div className={cx("flex items-center gap-3 px-1", compact && "justify-center")}>
-          <Avatar name={user.name} decorative={!compact} />
+          <Avatar name={user.name} src={user.avatarUrl} decorative={!compact} />
           <div className={cx("min-w-0", compact && "sr-only")}>
             <p className="truncate font-semibold">{user.name}</p>
             <p className="text-sm text-muted">{user.code}</p>

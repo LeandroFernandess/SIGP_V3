@@ -7,6 +7,7 @@ import { address, fakeApi, heading, json, noContent, refusal, renderAt, signedIn
 
 const SESSION = "GET /api/v1/auth/session/";
 const SET = "POST /api/v1/auth/password/set/";
+const CHANGE = "POST /api/v1/auth/password/change/";
 const REAUTH = "POST /api/v1/auth/reauth/";
 const LIST = "GET /_allauth/browser/v1/account/providers";
 const UNLINK = "DELETE /_allauth/browser/v1/account/providers";
@@ -42,7 +43,8 @@ async function submitPassword(password = "uma senha nova e longa", confirm = pas
 }
 
 async function confirmCurrentPassword(password = "a senha atual bem longa") {
-  await userEvent.type(await screen.findByLabelText(/^Senha atual/), password);
+  const dialog = within(await screen.findByRole("dialog"));
+  await userEvent.type(dialog.getByLabelText(/^Senha atual/), password);
   await userEvent.click(await button("Confirmar"));
 }
 
@@ -63,15 +65,118 @@ describe(PATH, () => {
   });
 
   describe("senha", () => {
-    it("conta com senha não vê o formulário de definir", async () => {
+    it("conta com senha vê a troca, e não o formulário de definir (RF05.4)", async () => {
       fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked() });
       renderAt(PATH);
 
       await heading("Segurança");
 
-      expect(screen.getByText(/já tem uma senha/)).toBeDefined();
-      expect(screen.queryByLabelText(/^Nova senha/)).toBeNull();
+      expect(screen.getByRole("heading", { level: 2, name: "Trocar senha" })).toBeDefined();
+      expect(screen.getByLabelText(/^Senha atual/)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Trocar senha" })).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Definir senha" })).toBeNull();
       expect(screen.queryByRole("button", { name: /Confirmar com o Google/ })).toBeNull();
+      expect(screen.queryByText(/próxima etapa/)).toBeNull();
+    });
+
+    it("conta sem senha não vê a troca", async () => {
+      fakeApi({ [SESSION]: json(200, googleOnly), [LIST]: linked(account) });
+      renderAt(PATH);
+
+      await button("Confirmar com o Google");
+
+      expect(screen.queryByLabelText(/^Senha atual/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Trocar senha" })).toBeNull();
+    });
+
+    const change = async (current: string, next = "uma senha nova e longa", again = next) => {
+      await userEvent.type(await screen.findByLabelText(/^Senha atual/), current);
+      await userEvent.type(screen.getByLabelText(/^Nova senha/), next);
+      await userEvent.type(screen.getByLabelText(/^Confirme a nova senha/), again);
+      await userEvent.click(await button("Trocar senha"));
+    };
+
+    it("troca a senha, limpa os campos e continua logado (CA-05.1)", async () => {
+      const api = fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(),
+        [CHANGE]: noContent,
+      });
+      renderAt(PATH);
+
+      await change("a senha atual");
+
+      expect(await screen.findByText(/Senha trocada/)).toBeDefined();
+      expect(api.last("POST", "/api/v1/auth/password/change/")?.body).toEqual({
+        current_password: "a senha atual",
+        new_password: "uma senha nova e longa",
+        new_password_confirm: "uma senha nova e longa",
+      });
+      for (const label of [/^Senha atual/, /^Nova senha/, /^Confirme a nova senha/]) {
+        expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe("");
+      }
+      expect(address()).toBe(PATH);
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Trocar senha" }));
+    });
+
+    it("mostra o erro no campo, leva o foco a ele e não limpa o que foi digitado", async () => {
+      fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(),
+        [CHANGE]: refusal(400, "validation_error", "Verifique os campos informados.", {
+          current_password: ["Senha atual incorreta."],
+        }),
+      });
+      renderAt(PATH);
+
+      await change("errada");
+
+      expect(await screen.findByText("Senha atual incorreta.")).toBeDefined();
+      const field = screen.getByLabelText<HTMLInputElement>(/^Senha atual/);
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe("errada");
+      expect(screen.queryByText(/Senha trocada/)).toBeNull();
+    });
+
+    it("mostra o bloqueio por tentativas como erro do formulário", async () => {
+      fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(),
+        [CHANGE]: refusal(429, "too_many_attempts", "Muitas tentativas."),
+      });
+      renderAt(PATH);
+
+      await change("qualquer");
+
+      expect(await screen.findByText("Muitas tentativas.")).toBeDefined();
+    });
+
+    it("se a conta já não tem senha, consulta a sessão e passa a oferecer definir", async () => {
+      const api = fakeApi({
+        [SESSION]: json(200, signedIn),
+        [LIST]: linked(account),
+        [CHANGE]: refusal(400, "password_not_set", "Esta conta ainda não tem senha."),
+      });
+      renderAt(PATH);
+      await screen.findByLabelText(/^Senha atual/);
+      api.on(SESSION, json(200, googleOnly));
+
+      await change("qualquer");
+
+      expect(await button("Confirmar com o Google")).toBeDefined();
+    });
+
+    it("o que foi digitado e não salvo pede confirmação ao fechar a guia (RF18.6)", async () => {
+      fakeApi({ [SESSION]: json(200, signedIn), [LIST]: linked(), [CHANGE]: noContent });
+      renderAt(PATH);
+      await userEvent.type(await screen.findByLabelText(/^Senha atual/), "x");
+
+      await userEvent.keyboard("{Alt>}w{/Alt}");
+
+      const dialog = screen.getByRole("dialog", { name: "Fechar a guia?" });
+      await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+      expect(screen.getByLabelText<HTMLInputElement>(/^Senha atual/).value).toBe("x");
     });
 
     it("sem confirmação recente, pede a confirmação no Google (CA-01.13)", async () => {
@@ -209,7 +314,9 @@ describe(PATH, () => {
 
       expect(await screen.findByText("Senha incorreta.")).toBeDefined();
       expect(screen.getByRole("dialog")).toBeDefined();
-      expect(document.activeElement).toBe(screen.getByLabelText(/^Senha atual/));
+      expect(document.activeElement).toBe(
+        within(screen.getByRole("dialog")).getByLabelText(/^Senha atual/),
+      );
     });
 
     it("cancelar o pedido de senha não mostra o formulário do Google", async () => {

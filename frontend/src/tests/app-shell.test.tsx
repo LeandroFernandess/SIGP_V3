@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell, DESKTOP_QUERY } from "../app/AppShell";
 import { ErrorBoundary } from "../app/ErrorBoundary";
 import { ToastProvider } from "../components/Toast";
+import { SessionContext, type SessionApi } from "../features/auth/sessionContext";
 
 function viewport(desktop: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -74,11 +76,24 @@ function Demo() {
   );
 }
 
+// O botão de tema da topbar consulta a sessão; aqui não há ninguém logado.
+const noSession: SessionApi = {
+  session: { status: "anonymous", signedOut: false },
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  expire: vi.fn(),
+  refresh: vi.fn(),
+};
+
 const renderShell = () =>
   render(
-    <ToastProvider>
-      <Demo />
-    </ToastProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <SessionContext value={noSession}>
+        <ToastProvider>
+          <Demo />
+        </ToastProvider>
+      </SessionContext>
+    </QueryClientProvider>,
   );
 
 const menuButton = () => screen.getByRole("button", { name: "Abrir menu" });

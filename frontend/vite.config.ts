@@ -18,6 +18,8 @@ export default defineConfig(({ command, mode }) => {
     "api",
     "_allauth",
     "accounts",
+    // Não existe: assim o Vite responde o 404 do Django, como em produção (PRD §15.4).
+    "media",
     "media-protegida",
     adminPath,
     "health",

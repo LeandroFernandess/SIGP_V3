@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router";
 
+import { Avatar } from "../components/Avatar";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Input } from "../components/Input";
@@ -10,7 +12,7 @@ import { useSession } from "../features/auth/sessionContext";
 import { useProfile, useSaveProfile, type Profile } from "../features/settings/profile";
 import { Icon } from "../icons/Icon";
 import { useDirtyForm } from "../tabs/useDirtyForm";
-import { FormError } from "./auth/AuthLayout";
+import { FormError, LINK_CLASS } from "./auth/AuthLayout";
 import { SettingsHeader } from "./SettingsHeader";
 
 /** Nome e e-mail. O código aparece no cabeçalho e não tem campo (CA-05.2). */
@@ -121,7 +123,19 @@ export function ProfilePage() {
       <SettingsHeader title="Perfil" />
       <Card>
         {profile.data ? (
-          <ProfileForm profile={profile.data} />
+          <>
+            <div className="mb-4 flex items-center gap-4">
+              <Avatar
+                name={profile.data.full_name}
+                src={profile.data.avatar_url ?? undefined}
+                size="lg"
+              />
+              <Link to="/configuracoes/foto-e-tema" className={LINK_CLASS}>
+                {profile.data.avatar_url ? "Trocar a foto" : "Adicionar uma foto"}
+              </Link>
+            </div>
+            <ProfileForm profile={profile.data} />
+          </>
         ) : profile.isError ? (
           <LoadError
             message="Não foi possível carregar o seu perfil."

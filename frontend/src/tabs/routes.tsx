@@ -6,6 +6,7 @@ import { SectionRoute } from "../features/sections/SectionRoute";
 import { FailurePage } from "../pages/FailurePage";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundContent } from "../pages/NotFoundPage";
+import { PhotoAndThemePage } from "../pages/PhotoAndThemePage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { SectionsPage } from "../pages/SectionsPage";
 import { SecurityPage } from "../pages/SecurityPage";
@@ -25,6 +26,7 @@ export const TAB_ROUTES: RouteObject[] = [
         element: <SectionRoute key={section.key} sectionKey={section.key} />,
       })),
       { path: `${SETTINGS_ITEM.to}/perfil`, element: <ProfilePage /> },
+      { path: `${SETTINGS_ITEM.to}/foto-e-tema`, element: <PhotoAndThemePage /> },
       { path: `${SETTINGS_ITEM.to}/secoes`, element: <SectionsPage /> },
       { path: `${SETTINGS_ITEM.to}/seguranca`, element: <SecurityPage /> },
       { path: `${SETTINGS_ITEM.to}/*`, element: <SettingsPage /> },

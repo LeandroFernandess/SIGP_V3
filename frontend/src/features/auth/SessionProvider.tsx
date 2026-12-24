@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
 import { api, ApiError } from "../../lib/api";
+import { setTheme } from "../../lib/theme";
 import { clearTabs } from "../../tabs/storage";
 import { SESSION_KEY, type SessionData } from "./session";
 import { SessionContext, type Session } from "./sessionContext";
@@ -33,11 +34,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
   const { data, isError } = query;
 
+  // O tema da conta vale assim que a sessão chega (login, outra aba, outro
+  // aparelho). Sem sessão fica o último, que o cookie lembra.
+  const theme = data?.user?.theme;
+  useLayoutEffect(() => {
+    if (theme) setTheme(theme);
+  }, [theme]);
+
   const session = useMemo<Session>(() => {
     if (data?.user) {
       return {
         status: "authenticated",
-        user: { name: data.user.full_name, code: data.user.code },
+        user: {
+          name: data.user.full_name,
+          code: data.user.code,
+          avatarUrl: data.user.avatar_url ?? undefined,
+        },
         account: {
           consentRequired: data.consent_required,
           hasPassword: data.has_password,

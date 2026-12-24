@@ -11,4 +11,6 @@ export interface NavItem {
 export interface NavUser {
   name: string;
   code: string;
+  /** Endereço protegido da foto, quando há uma. */
+  avatarUrl?: string | undefined;
 }

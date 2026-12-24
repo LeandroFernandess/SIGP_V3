@@ -12,6 +12,7 @@ import { Card } from "../components/Card";
 import { Checkbox } from "../components/Checkbox";
 import { EmptyState } from "../components/EmptyState";
 import { IconButton } from "../components/IconButton";
+import { ImageUpload } from "../components/ImageUpload";
 import { Input } from "../components/Input";
 import { List } from "../components/List";
 import { Logo } from "../components/Logo";
@@ -179,6 +180,33 @@ function Theme({
             { value: "high", label: "Alta" },
             { value: "low", label: "Baixa" },
           ]}
+        />
+      </Block>
+
+      <Block title="ImageUpload">
+        <ImageUpload
+          label="Escolher foto"
+          extensions={["png"]}
+          accept="image/png"
+          typesLabel="PNG"
+          subject="A foto"
+          maxBytes={2 * 1024 * 1024}
+          previewAlt="Prévia"
+          hint="JPEG, PNG ou WebP, até 2 MB."
+          file={null}
+          onChange={noop}
+        />
+        <ImageUpload
+          label="Trocar foto"
+          extensions={["png"]}
+          accept="image/png"
+          typesLabel="PNG"
+          subject="A foto"
+          maxBytes={2 * 1024 * 1024}
+          previewAlt="Prévia"
+          error="A foto deve ter no máximo 2 MB."
+          file={null}
+          onChange={noop}
         />
       </Block>
 

@@ -1,16 +1,18 @@
 import { IconButton } from "../components/IconButton";
-import { setTheme, useTheme } from "../lib/theme";
+import { useThemeChoice } from "../features/settings/theme";
+import { useTheme } from "../lib/theme";
 
-/** Botão da topbar que troca o tema na hora. */
+/** Botão da topbar que troca o tema na hora (e, com sessão, o grava na conta). */
 export function ThemeToggle() {
   const dark = useTheme() === "dark";
+  const choose = useThemeChoice();
 
   return (
     <IconButton
       icon={dark ? "sun" : "moon"}
       label={dark ? "Usar tema claro" : "Usar tema escuro"}
       onClick={() => {
-        setTheme(dark ? "light" : "dark");
+        choose(dark ? "light" : "dark");
       }}
     />
   );

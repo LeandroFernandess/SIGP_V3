@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe("/configuracoes", () => {
-  it("leva a Perfil, Seções e Segurança, com o código", async () => {
+  it("leva a Perfil, Foto e tema, Seções e Segurança, com o código", async () => {
     fakeApi({ [SESSION]: json(200, signedIn) });
     renderAt("/configuracoes");
 
@@ -49,12 +49,13 @@ describe("/configuracoes", () => {
     expect(within(screen.getByRole("tabpanel")).getByText("Código SIGP07")).toBeDefined();
     for (const [name, path] of [
       [/^Perfil/, "/configuracoes/perfil"],
+      [/^Foto e tema/, "/configuracoes/foto-e-tema"],
       [/^Seções/, "/configuracoes/secoes"],
       [/^Segurança/, "/configuracoes/seguranca"],
     ] as const) {
       expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(path);
     }
-    expect(screen.getByRole("switch", { name: "Tema escuro" })).toBeDefined();
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 
   it.each(["/configuracoes/perfil", "/configuracoes/secoes"])(

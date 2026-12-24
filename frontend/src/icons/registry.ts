@@ -34,6 +34,7 @@ import {
   Sun,
   Trash2,
   TriangleAlert,
+  Upload,
   Wallet,
   X,
 } from "lucide-react";
@@ -71,6 +72,7 @@ export const ICONS = {
   stethoscope: Stethoscope,
   sun: Sun,
   trash: Trash2,
+  upload: Upload,
   wallet: Wallet,
 } as const;
 

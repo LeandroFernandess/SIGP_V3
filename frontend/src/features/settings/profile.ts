@@ -9,7 +9,7 @@ export type Profile = components["schemas"]["Profile"];
 /** O código nunca vai no corpo: ele não muda (CA-05.2). */
 export type ProfileUpdate = components["schemas"]["PatchedProfileUpdate"];
 
-const PROFILE_KEY = ["me"] as const;
+export const PROFILE_KEY = ["me"] as const;
 
 /** O perfil de quem está logado. */
 export function useProfile() {

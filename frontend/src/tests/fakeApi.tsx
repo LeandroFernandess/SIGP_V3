@@ -13,6 +13,8 @@ export const USER = {
   full_name: "Ana Beatriz",
   email: "ana@example.com",
   onboarding_completed: true,
+  theme: "light",
+  avatar_url: null as string | null,
 };
 
 export const anonymous = {
@@ -61,7 +63,13 @@ export function sectionList(enabled: readonly string[] = [], onboardingCompleted
   };
 }
 
-export const profile = { code: USER.code, full_name: USER.full_name, email: USER.email };
+export const profile = {
+  code: USER.code,
+  full_name: USER.full_name,
+  email: USER.email,
+  theme: "light",
+  avatar_url: null as string | null,
+};
 
 export interface Call {
   method: string;
@@ -106,7 +114,7 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     const call: Call = {
       method,
       path: url,
-      body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+      body: typeof init.body === "string" ? JSON.parse(init.body) : (init.body ?? undefined),
       headers: new Headers(init.headers),
     };
     calls.push(call);

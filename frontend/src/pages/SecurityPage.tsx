@@ -106,7 +106,100 @@ function PasswordForm({
   );
 }
 
-/** "Definir senha" para quem entrou pelo Google (RF01.5a). */
+/** "Trocar senha" para quem já tem uma (RF05.4, CA-05.1). */
+function ChangePasswordForm() {
+  const { refresh } = useSession();
+  const [typed, setTyped] = useState(false);
+  useDirtyForm(typed);
+  const save = useMutation({
+    mutationFn: (body: components["schemas"]["PasswordChange"]) =>
+      api.post("/api/v1/auth/password/change/", { body }),
+    // A confirmação recente vale para a senha antiga: a sessão diz de novo.
+    onSuccess: refresh,
+    onError: (error) => {
+      // A conta já não tem senha: a sessão diz o que mostrar.
+      if (error instanceof ApiError && error.code === "password_not_set") refresh();
+    },
+  });
+  const form = useFocusOnError(save.error);
+
+  return (
+    <form
+      ref={form}
+      noValidate
+      className="flex flex-col gap-4"
+      onInput={(event) => {
+        const fields = event.currentTarget.querySelectorAll("input");
+        setTyped([...fields].some((field) => field.value !== ""));
+        if (save.isSuccess) save.reset();
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (save.isPending) return;
+        const element = event.currentTarget;
+        const data = new FormData(element);
+        save.mutate(
+          {
+            current_password: textValue(data, "current_password"),
+            new_password: textValue(data, "new_password"),
+            new_password_confirm: textValue(data, "new_password_confirm"),
+          },
+          {
+            onSuccess: () => {
+              element.reset();
+              setTyped(false);
+            },
+          },
+        );
+      }}
+    >
+      <Notice
+        tone="success"
+        message={
+          save.isSuccess
+            ? "Senha trocada. Nos outros aparelhos será preciso entrar de novo."
+            : undefined
+        }
+      />
+      <Notice tone="error" message={formError(save.error)} />
+      <Input
+        label="Senha atual"
+        name="current_password"
+        type="password"
+        autoComplete="current-password"
+        required
+        error={fieldError(save.error, "current_password")}
+      />
+      <Input
+        label="Nova senha"
+        name="new_password"
+        type="password"
+        autoComplete="new-password"
+        hint="Pelo menos 8 caracteres. Evite senhas comuns ou só números."
+        required
+        error={fieldError(save.error, "new_password")}
+      />
+      <Input
+        label="Confirme a nova senha"
+        name="new_password_confirm"
+        type="password"
+        autoComplete="new-password"
+        required
+        error={fieldError(save.error, "new_password_confirm")}
+      />
+      {/* Sem `loading`: desativado durante o envio, o botão perderia o foco. */}
+      <Button type="submit" aria-busy={save.isPending || undefined}>
+        {save.isPending && <Spinner decorative size={16} />}
+        Trocar senha
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * A senha da conta: trocar, para quem tem uma, ou definir a primeira, para quem
+ * entrou pelo Google (RF01.5a). Só aparece a opção que se aplica (RF05.4).
+ */
 function PasswordCard({ account, code }: { account: AccountState; code: string }) {
   const { refresh } = useSession();
   const save = useMutation({
@@ -119,8 +212,11 @@ function PasswordCard({ account, code }: { account: AccountState; code: string }
     },
   });
 
+  // Recém-definida: a mensagem fica, e a troca aparece na próxima visita.
+  const changes = account.hasPassword && !save.isSuccess;
+
   return (
-    <Card title="Senha">
+    <Card title={changes ? "Trocar senha" : "Senha"}>
       <Notice
         tone="success"
         message={
@@ -130,27 +226,24 @@ function PasswordCard({ account, code }: { account: AccountState; code: string }
         }
       />
       <Notice tone="error" message={formError(save.error)} />
-      {!save.isSuccess &&
-        (account.hasPassword ? (
+      {changes ? (
+        <ChangePasswordForm />
+      ) : save.isSuccess ? null : !account.reauthRecent ? (
+        <div className="flex flex-col gap-3">
           <p className="text-fg-soft">
-            Esta conta já tem uma senha. A troca de senha chega em uma próxima etapa.
+            Antes de criar a senha, confirme no Google que é você mesmo. A confirmação vale por 5
+            minutos.
           </p>
-        ) : !account.reauthRecent ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-fg-soft">
-              Antes de criar a senha, confirme no Google que é você mesmo. A confirmação vale por 5
-              minutos.
-            </p>
-            <GoogleForm
-              process="login"
-              callbackUrl={PATH}
-              label="Confirmar com o Google"
-              variant="primary"
-            />
-          </div>
-        ) : (
-          <PasswordForm save={save} />
-        ))}
+          <GoogleForm
+            process="login"
+            callbackUrl={PATH}
+            label="Confirmar com o Google"
+            variant="primary"
+          />
+        </div>
+      ) : (
+        <PasswordForm save={save} />
+      )}
     </Card>
   );
 }
