@@ -167,6 +167,35 @@ class RefusedContentTests(UploadCase):
             with self.subTest(name=name, content=content[:12]):
                 self.assertRefused(name, content, files.DOCUMENT, "invalid_content")
 
+    def test_a_csv_cannot_hide_markup_behind_padding_or_a_bom(self) -> None:
+        for content in (
+            b" " * 1500 + b"<html><script>alert(1)</script></html>",
+            b"\r\n" * 2000 + b"<svg></svg>",
+            b"<body><img src=x>",
+            # O BOM seguido de um byte fora do UTF-8 cai no Latin-1.
+            b"\xef\xbb\xbf<html>\xff",
+        ):
+            with self.subTest(content=content[:12], size=len(content)):
+                self.assertRefused("dados.csv", content, files.DOCUMENT, "invalid_content")
+
+    def test_a_csv_has_no_control_characters(self) -> None:
+        for content in (bytes(range(1, 256)), b"a;b\x01", b"a;b\x1bc", b"a;b\x7f", b"a;b\x0c"):
+            with self.subTest(content=content[:8]):
+                self.assertRefused("dados.csv", content, files.DOCUMENT, "invalid_content")
+
+    def test_text_csv_in_utf8_or_latin1_is_accepted(self) -> None:
+        text = "nome;descrição\nAna;ação\n"
+        cases = {
+            "utf-8": text.encode(),
+            "utf-8 com BOM": text.encode("utf-8-sig"),
+            "latin-1": text.encode("latin-1"),
+            "tab e CRLF": b"a\tb\r\n1\t2\r\n",
+            "menor no meio": b"nome;regra\nAna;1<2\nBia;<3\n",
+        }
+        for name, content in cases.items():
+            with self.subTest(name=name):
+                self.assertAccepted("dados.csv", content, files.DOCUMENT)
+
     def test_macro_files_and_unlisted_extensions_are_refused(self) -> None:
         content = samples.docx_bytes()
         for name in ("a.docm", "a.xlsm", "a.exe", "a.zip", "a.txt", "semextensao", "a."):

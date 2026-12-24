@@ -10,6 +10,7 @@ exceção é a foto de perfil, que é regravada (``reencode_image``). O
 ``content_type`` declarado pelo navegador é sempre ignorado.
 """
 
+import codecs
 import logging
 import re
 import uuid
@@ -116,8 +117,8 @@ _ODS_MIMETYPE = b"application/vnd.oasis.opendocument.spreadsheet"
 _ZIP_MAIN_ENTRY = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "ods": "mimetype"}
 # Módulos e scripts de um ODS; os índices ``script-l?.xml`` existem sem macro nenhuma.
 _ODS_MACRO = re.compile(r"^(?:basic/[^/]+/(?!script-lb\.xml$)[^/]+\.xml|scripts/.*[^/])$")
-# Marcação que um CSV não começa: SVG e HTML nunca entram (D-14).
-_MARKUP_STARTS = ("<svg", "<?xml", "<!doctype", "<html", "<script")
+# Controles que um texto não tem (C0, DEL e C1), fora a tabulação e as quebras de linha.
+_CSV_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 _CONTENT_TYPES = {
     "pdf": "application/pdf",
@@ -288,14 +289,17 @@ def _check_entries(archive: zipfile.ZipFile, extension: str) -> None:
 
 
 def _check_csv(content: bytes) -> None:
-    """Texto em UTF-8 ou Latin-1, sem bytes nulos e sem marcação no começo."""
-    if b"\x00" in content:
-        raise _invalid_content("csv")
+    """Texto em UTF-8 ou Latin-1, sem caracteres de controle e sem começar por ``<``.
+
+    Nada que comece como marcação entra: SVG e HTML nunca (D-14).
+    """
+    # O BOM sai antes: num Latin-1 ele viraria três letras na frente da marcação.
+    content = content.removeprefix(codecs.BOM_UTF8)
     try:
-        text = content.decode("utf-8-sig")
+        text = content.decode("utf-8")
     except UnicodeDecodeError:
         text = content.decode("latin-1")
-    if text[:1024].lstrip().lower().startswith(_MARKUP_STARTS):
+    if _CSV_CONTROL.search(text) or text.lstrip().startswith("<"):
         raise _invalid_content("csv")
 
 
