@@ -133,7 +133,9 @@ tabela `sigp_cache`, login e recuperação de senha respondem 500.
   no Google, válida por 5 minutos. Depois disso a conta também entra com código e senha.
 - **Vincular e desvincular** (mesma tela): uma conta Google por usuário. Só dá para desvincular
   com senha definida. As duas ações pedem a senha atual (a confirmação vale por 5 minutos), como
-  no cofre: uma sessão esquecida aberta não basta para ligar outro Google à conta.
+  no cofre: uma sessão esquecida aberta não basta para ligar outro Google à conta. O vínculo único
+  é garantido também no banco (índice `socialaccount_one_google_per_user`): dois vínculos
+  simultâneos na mesma sessão não se completam, e o segundo recebe o mesmo aviso.
 - **Admin:** o login em `ADMIN_URL` usa o mesmo código e senha, mas **não tem o limite de
   tentativas** nem 2FA (Sprints 10B e 11F). Não o exponha antes disso.
 

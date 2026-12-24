@@ -18,7 +18,7 @@ from django.http import HttpRequest, HttpResponseRedirect
 from accounts import services
 from accounts.google_simulator import SimulatedGoogleSession
 from accounts.models import EMAIL_TAKEN_MESSAGE, User
-from accounts.providers import REAUTH_STATE_KEY
+from accounts.providers import ALREADY_LINKED, REAUTH_STATE_KEY
 from accounts.services import create_user_with_code
 
 # Marcadores que a SPA traduz (frontend: features/auth/google.ts).
@@ -26,7 +26,6 @@ EMAIL_IN_USE = "email_em_uso"
 EMAIL_NOT_VERIFIED = "email_nao_verificado"
 OTHER_ACCOUNT = "outra_conta"
 STALE_CONFIRMATION = "confirmacao_antiga"
-ALREADY_LINKED = "google_ja_vinculado"
 REAUTH_REQUIRED = "confirmacao_necessaria"
 
 # Quanto o relógio do Google pode estar adiantado em relação ao daqui.

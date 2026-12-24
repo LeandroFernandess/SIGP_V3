@@ -1,10 +1,14 @@
 """Vincular e desvincular o Google: CA-01.15, CA-01.16, CA-01.18 e CA-01.19."""
 
 import time
+from unittest import mock
 
 from allauth.socialaccount.models import SocialAccount
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from accounts import services
+from accounts.adapters import SigpSocialAccountAdapter
 from accounts.models import User
 from accounts.tests.google import (
     PROVIDERS_URL,
@@ -230,3 +234,42 @@ class GoogleOnlyDisconnectTests(ConnectTestCase):
 
     def test_the_list_needs_a_session(self) -> None:
         self.assertEqual(self.client.get(PROVIDERS_URL).status_code, 401)
+
+
+class ConnectRaceTests(ConnectTestCase):
+    """Dois ``connect`` simultâneos na mesma sessão (revisão independente da Sprint 3)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.user = make_user("ana@example.com")
+        self.log_in(self.user)
+        self.confirm()
+        self.assertEqual(
+            self.connect(identity("ana.google@example.com")), f"{SECURITY}?google=vinculado"
+        )
+
+    def test_the_database_refuses_a_second_google_link(self) -> None:
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            SocialAccount.objects.create(
+                user=self.user, provider="google", uid="outra-conta", extra_data={}
+            )
+        self.assertEqual(SocialAccount.objects.count(), 1)
+
+    def test_a_second_link_that_passed_the_check_returns_the_error(self) -> None:
+        # A corrida: as duas requisições passaram pela checagem de vínculo único
+        # antes de qualquer uma gravar. O índice único recusa a segunda gravação e
+        # o callback devolve o mesmo aviso, sem erro 500.
+        with mock.patch.object(SigpSocialAccountAdapter, "_refuse_second_link", return_value=None):
+            destination = self.connect(identity("segunda@example.com"))
+        self.assertEqual(destination, f"{RETURN_URL}?erro=google_ja_vinculado")
+        self.assertEqual(SocialAccount.objects.count(), 1)
+
+    def test_the_callback_locks_the_row_of_who_is_logged_in(self) -> None:
+        with CaptureQueriesContext(connection) as queries:
+            self.connect(identity("segunda@example.com"))
+
+        sql = [query["sql"] for query in queries.captured_queries]
+        self.assertTrue(
+            any("accounts_user" in text and "FOR UPDATE" in text for text in sql),
+            "o callback não travou a linha do usuário",
+        )

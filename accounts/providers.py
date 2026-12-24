@@ -18,11 +18,16 @@ from allauth.socialaccount.providers.google.provider import GoogleProvider
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.oauth2.views import OAuth2CallbackView
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse
+from django.db import IntegrityError, transaction
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
+
+from accounts.models import User
 
 # Chave, no estado do OAuth, de quem abriu o fluxo já logado.
 REAUTH_STATE_KEY = "sigp_reauth_user"
+# Marcador para a SPA (frontend: features/auth/google.ts): já há outro vínculo.
+ALREADY_LINKED = "google_ja_vinculado"
 # Pede ao Google o momento da autenticação. Ele só responde para apps publicados e
 # verificados com "Session age claims" ligado.
 AUTH_TIME_CLAIMS = json.dumps({"id_token": {"auth_time": {"essential": True}}})
@@ -120,8 +125,22 @@ _callback_view = OAuth2CallbackView.adapter_view(SigpGoogleOAuth2Adapter)
 
 def google_callback(request: HttpRequest) -> HttpResponse:
     """``/accounts/google/login/callback/``, o retorno do Google."""
-    response: HttpResponse = _callback_view(request)
-    return response
+    if not request.user.is_authenticated:
+        return _callback_view(request)
+    # Dois vínculos simultâneos na mesma sessão passariam juntos pela checagem de
+    # vínculo único (caixa e depois grava). Travar a linha de quem está logado até o
+    # fim do callback faz o segundo esperar e enxergar o vínculo que o primeiro
+    # gravou. O índice único do banco é a rede de segurança se ainda assim escapar.
+    with transaction.atomic():
+        User.objects.select_for_update().filter(pk=request.user.pk).first()
+        try:
+            # Ponto de retorno: se a gravação for recusada pelo índice, a transação
+            # de fora continua utilizável para montar a resposta.
+            with transaction.atomic():
+                return _callback_view(request)
+        except IntegrityError:
+            url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/retorno-google"
+            return HttpResponseRedirect(add_query_params(url, {"erro": ALREADY_LINKED}))
 
 
 provider_classes = [SigpGoogleProvider]
