@@ -1543,7 +1543,7 @@ Esta seção trata os seis pontos críticos do prompt refinado e os riscos próp
 | Servimento | Só por endpoint protegido (ex.: `GET /api/v1/documents/<id>/download/`): sessão + seção ativa + `owner` + 404 para outros. Resposta `FileResponse` com `Content-Disposition: attachment` (documentos, planilhas e imagens enviadas), `inline` só para o avatar regravado e para o "Abrir laudo" de PDF de exame (aberto numa aba nova com `Content-Security-Policy: sandbox` na resposta, para que nenhum script do PDF rode na origem do SIGP; confirmar na Sprint 5 que Chrome, Safari e Firefox ainda exibem o PDF com esse cabeçalho `[A VALIDAR]`; não confirmado na Sprint 5, que não tem rota de laudo: fica para a Sprint 9B), mais `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`. A SPA usa links comuns da mesma origem, então o cookie de sessão vai junto. Não existe `MEDIA_URL` público e não há rota `/media/` no Django nem no Traefik. |
 | Limites | Documentos e exames: 10 MB. Foto: 2 MB `[A VALIDAR]`. Aplicados no frontend (aviso antes de enviar), no validator do serializer, em `DATA_UPLOAD_MAX_MEMORY_SIZE`/`FILE_UPLOAD_MAX_MEMORY_SIZE` e no middleware `buffering.maxRequestBodyBytes` do Traefik (12 MB). |
 | Tipos aceitos (D-14, decidida) | **Documentos:** PDF; imagens JPEG, PNG, WebP, GIF, AVIF e HEIC/HEIF (HEIC depende do `pillow-heif`, seção 4); DOCX; planilhas XLSX, XLS, ODS e CSV. **Exames:** PDF e as mesmas imagens (foto de laudo impresso). **Foto de perfil:** JPEG, PNG e WebP. **Nunca aceitos:** SVG (pode carregar script), HTML, executáveis e arquivos com macro (`.docm`, `.xlsm`). |
-| Validação do conteúdo real | Extensão na lista permitida **e** conteúdo compatível. O `content_type` enviado pelo navegador é ignorado. **PDF:** começa com `%PDF-`. **Imagens:** assinatura (`FF D8 FF`, `89 50 4E 47`, `GIF8`, `RIFF....WEBP`, `ftypavif`, `ftypheic`/`ftypmif1`) e `Pillow.Image.verify()`. **DOCX, XLSX e ODS** (são arquivos ZIP): assinatura `PK 03 04`; leitura só do índice do ZIP com `zipfile` da biblioteca padrão, sem descompactar; até 1.000 entradas e até 100 MB descompactados declarados (proteção contra "zip bomb"); entrada obrigatória (`word/document.xml`, `xl/workbook.xml` ou `mimetype` de planilha ODS); recusado se tiver `vbaProject.bin` (macro). **XLS:** assinatura OLE2 `D0 CF 11 E0 A1 B1 1A E1`. **CSV:** texto em UTF-8 ou Latin-1, sem bytes nulos. Nenhum arquivo é aberto, convertido ou executado no servidor além dessas checagens. |
+| Validação do conteúdo real | Extensão na lista permitida **e** conteúdo compatível. O `content_type` enviado pelo navegador é ignorado. **PDF:** começa com `%PDF-`. **Imagens:** assinatura (`FF D8 FF`, `89 50 4E 47`, `GIF8`, `RIFF....WEBP`, `ftypavif`, `ftypheic`/`ftypmif1`) e `Pillow.Image.verify()`. **DOCX, XLSX e ODS** (são arquivos ZIP): assinatura `PK 03 04`; leitura só do índice do ZIP com `zipfile` da biblioteca padrão, sem descompactar; até 1.000 entradas e até 100 MB descompactados declarados (proteção contra "zip bomb"); entrada obrigatória (`word/document.xml`, `xl/workbook.xml` ou `mimetype` de planilha ODS); recusado se tiver `vbaProject.bin` (macro). **XLS:** assinatura OLE2 `D0 CF 11 E0 A1 B1 1A E1`. **CSV:** texto em UTF-8 ou Latin-1, sem bytes nulos, sem caracteres de controle (exceto tab/CR/LF) e sem começar com `<` (marcação). Nenhum arquivo é aberto, convertido ou executado no servidor além dessas checagens. |
 | Limpeza | Excluir o registro, trocar o arquivo, desativar a seção (D-09) ou excluir a conta remove o arquivo do disco, depois do commit da transação (`transaction.on_commit`). |
 | Testes obrigatórios | Um arquivo válido de cada tipo aceito passa. Arquivo renomeado (ex.: `.exe` → `.pdf`, `.zip` → `.docx`) é rejeitado. SVG é rejeitado. DOCX/XLSX com `vbaProject.bin` é rejeitado. ZIP com tamanho descompactado acima do limite é rejeitado. Arquivo acima do limite é rejeitado. Usuário B baixando arquivo do A → 404. Sem sessão → 401. Nenhuma URL `/media/` responde 200. |
 
@@ -2732,14 +2732,14 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 **Requisitos:** RF04 (foto e tema), RF05 (Foto e tema, Segurança com troca de senha).
 **Bloqueios:** nenhum (D-14 decidida).
 
-- [x] `base/files.py`: `upload_to` com `user_uuid` + `uuid4`, validadores de extensão, tamanho e conteúdo para todos os tipos da D-14 (§15.4: assinatura, Pillow, índice do ZIP sem descompactar, recusa de macro e de SVG), helper de `FileResponse` protegido (attachment e `inline` com `sandbox`) e remoção com `on_commit` — `UploadTo`, `FileValidator`/`validate_upload`, `protected_file_response`, `delete_on_commit` e `reencode_image`, com 49 testes em `base/tests/test_files.py`.
+- [x] `base/files.py`: `upload_to` com `user_uuid` + `uuid4`, validadores de extensão, tamanho e conteúdo para todos os tipos da D-14 (§15.4: assinatura, Pillow, índice do ZIP sem descompactar, recusa de macro e de SVG), helper de `FileResponse` protegido (attachment e `inline` com `sandbox`) e remoção com `on_commit` — `UploadTo`, `FileValidator`/`validate_upload`, `protected_file_response`, `delete_on_commit` e `reencode_image`, com 64 testes em `base/tests/test_files.py`.
 - [x] Decidir e registrar o suporte a HEIC (`pillow-heif`) depois de testar o upload de uma foto pelo iPhone — decidido: aceito em documentos e exames, não na foto de perfil. **Parcial:** testado com HEIF gerado pelo `pillow-heif` no Python 3.15.3; **o upload por um iPhone real não foi feito** `[A VALIDAR]` (seção 4).
-- [x] Endpoints de foto (enviar, trocar, remover) com regravação Pillow (≤ 512 px, sem EXIF) e endpoint protegido do avatar — `GET`, `POST` e `DELETE /api/v1/me/avatar/`, com 21 testes em `accounts/tests/test_avatar_api.py`.
+- [x] Endpoints de foto (enviar, trocar, remover) com regravação Pillow (≤ 512 px, sem EXIF) e endpoint protegido do avatar — `GET`, `POST` e `DELETE /api/v1/me/avatar/`, com 26 testes em `accounts/tests/test_avatar_api.py`.
 - [x] Componente de upload com prévia, aviso de tamanho e tipo antes do envio — `components/ImageUpload.tsx`, na galeria do design system, coberto no Vitest e no E2E.
 - [x] Escolha de tema em Configurações (persistida e aplicada em todas as guias) — Configurações → Foto e tema e botão da topbar gravam `User.theme`; E2E com duas guias, recarregamento e segundo navegador.
 - [x] Troca de senha (`PasswordChangeForm`) para contas com senha — `POST /api/v1/auth/password/change/` e "Trocar senha" em Segurança (11 testes de API, Vitest e E2E).
 - [x] Garantir que nenhuma rota `/media/` existe (nem com `DEBUG=True`) e configurar os limites de upload — `base/tests/test_media.py` (`GET` e `HEAD` com `DEBUG` ligado e desligado); foto 2 MB, documentos 10 MB, requisição 12 MB.
-- [x] **Testes:** CA-04.1 a CA-04.4, CA-05.1, CA-11.3; testes unitários dos validadores com um arquivo válido e um inválido de cada tipo; o avatar de B é inacessível para A; E2E de troca de foto e tema — 389 testes Django, 572 no Vitest e 115 no Playwright + axe (2 pulados, só de celular).
+- [x] **Testes:** CA-04.1 a CA-04.4, CA-05.1, CA-11.3; testes unitários dos validadores com um arquivo válido e um inválido de cada tipo; o avatar de B é inacessível para A; E2E de troca de foto e tema — 409 testes Django, 572 no Vitest e 115 no Playwright + axe (2 pulados, só de celular).
 - [x] README: onde ficam os arquivos e por que não há `/media/` — seção "Arquivos privados", com o uso de `base/files.py` pelas próximas apps.
 
 **Entrega:** perfil completo e infraestrutura de arquivos pronta. **Verificada localmente em 2026-12-24** (host, E2E com `testserver` e Vite em portas próprias). O CI não rodou (não houve push); faltam a revisão independente e a validação visual do autor.
@@ -2752,13 +2752,13 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 |---|---|---|
 | Python | 3.15.3 na `.venv` | `pillow-heif` 1.9.0 instalado na `.venv` a partir da wheel fornecida pelo autor e registrado em `requirements.txt`; `pip check` sem conflitos. Nada no sistema. |
 | Node.js / npm | 26.15.1 / 12.2.2 | Mantidos. `package.json` e `package-lock.json` não mudaram. |
-| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Migração `accounts.0003_user_avatar` aplicada no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Migrações `accounts.0003_user_avatar` e `0004_alter_user_avatar` aplicadas no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
 | Docker + Compose | 29.10.2 / v5.8.1 | Imagem `app` reconstruída (para o `pillow-heif`) e contêiner recriado, sem apagar volumes; migração aplicada. `app` e `frontend` parados e religados uma vez para o E2E padrão. |
 | Chromium (Playwright 1.66.0) | instalado | Nenhuma. |
 
 *API*
 
-- **Foto:** campo `User.avatar` (migração `accounts.0003_user_avatar`). `GET /api/v1/me/avatar/` entrega só a própria (`inline`, `private, no-store`, `nosniff`; 404 sem foto); `POST` (`multipart`, campo `avatar`) envia ou troca; `DELETE` remove e é idempotente. Os dois últimos respondem 200 com o perfil. Não há rota por usuário nem por arquivo, e o admin não mostra o campo.
+- **Foto:** campo `User.avatar` (migrações `accounts.0003_user_avatar` e `0004_alter_user_avatar`, esta só do validator do campo). `GET /api/v1/me/avatar/` entrega só a própria (`inline`, `private, no-store`, `nosniff`; 404 sem foto); `POST` (`multipart`, campo `avatar`) envia ou troca; `DELETE` remove e é idempotente. Os dois últimos respondem 200 com o perfil. Não há rota por usuário nem por arquivo, e o admin não mostra o campo.
 - **`avatar_url` e versão:** `GET /api/v1/me/` e o `user` da `session/` trazem `avatar_url` (`/api/v1/me/avatar/?v=<uuid do arquivo>`, ou `null`). O `v` muda a cada foto.
 - **Tema:** sem rota nova: `PATCH /api/v1/me/` aceita `theme` (`light` ou `dark`), e `me/` e `session/` o devolvem. O `PATCH` passou a gravar só as colunas enviadas.
 - **Senha:** `POST /api/v1/auth/password/change/` com `current_password`, `new_password` e `new_password_confirm`; 204. Erros nos campos; conta sem senha recebe 400 `password_not_set`.
@@ -2766,19 +2766,22 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 *Foto regravada*
 
 - Sempre **WebP** (qualidade 85), lado maior até 512 px, sem ampliar. A orientação do EXIF é aplicada e a transparência preservada; de uma imagem animada fica o primeiro quadro.
+- A foto vai até **16 megapixels**. Para gastar menos memória, a orientação é aplicada no próprio objeto e a imagem só é convertida quando o modo muda. Pico por regravação, medido em processo separado (16 MP, imagem lisa, cerca de 45 MiB já antes da chamada): PNG e JPEG, de 229 para ~117 MiB; PNG RGBA, 178 MiB; JPEG girado pelo EXIF, 169 MiB; WebP, 293 MiB. Em 50 MP o PNG chegava a 618 MiB e agora é recusado antes de decodificar.
 - Sai **todo metadado**, inclusive o perfil de cor: uma foto em Display P3 (comum em celular) pode perder um pouco de saturação, porque não há conversão de cor.
 
 *Arquivos (`base/files.py`)*
 
 - Caminho `users/<user_uuid>/<section>/<uuid4>.<ext>`. `validate_upload` devolve a extensão; `FileValidator("exam" | "document" | "avatar")` serve a campos de model.
-- **Além da §15.4:** imagens acima de 50 megapixels são recusadas; o CSV que começa com marcação (`<svg`, `<html`, `<?xml`...) é recusado; no ODS também são macro os módulos `Basic/` e `Scripts/`.
-- `Image.verify()` só confere a integridade completa do PNG: um JPEG cortado passa nos documentos. A foto de perfil é decodificada, e o problema aparece.
+- **Pixels:** a foto é recusada acima de 16 megapixels; imagens de documentos e exames, acima de 50 (só passam pelo `verify`, sem decodificar). O `User.avatar` leva o `FileValidator("avatar")`, para o que não passar pelo serializer.
+- **CSV:** UTF-8 ou Latin-1, sem bytes nulos, sem caracteres de controle (exceto tab/CR/LF) e sem começar com `<` (no texto inteiro, depois do BOM e dos espaços). Um CSV em Windows-1252 com `€`, aspas curvas ou travessão é recusado, porque em Latin-1 esses bytes são controles.
+- **ZIP:** os nomes das entradas são normalizados antes das checagens; caminho absoluto ou com `..` é recusado. Além do `vbaProject.bin`, no ODS é macro tudo em `Basic/` e `Scripts/`, menos os índices `script-lc.xml` e `script-lb.xml`, e há de haver um só `mimetype`.
+- `Image.verify()` não garante imagem íntegra: um JPEG, GIF, AVIF ou HEIC cortado pode passar nos documentos e exames; PNG e WebP cortados em 90% foram recusados. No HEIC e no AVIF, o resultado muda com a imagem. A foto de perfil é decodificada, e a que perdeu pixels é recusada.
 - A resposta protegida usa o `Content-Type` da extensão gravada pelo servidor; `sandbox=True` acrescenta `Content-Security-Policy: sandbox`. O `sandbox` só tem teste unitário: nenhuma rota o usa ainda.
 
 *HEIC (decidido)*
 
 - Aceito em **documentos e exames**; não na foto de perfil, que segue JPEG, PNG e WebP.
-- Evidência: `pillow-heif` 1.9.0 (libheif 1.23.7) importa no Python 3.15.3 e na imagem do `app`; nos testes, HEIF válido passa no validador, e texto ou só o cabeçalho são recusados; numa sondagem fora da suíte, um HEIF cortado também foi recusado; o AVIF continua aberto pelo próprio Pillow.
+- Evidência: `pillow-heif` 1.9.0 (libheif 1.23.7) importa no Python 3.15.3 e na imagem do `app`; nos testes, HEIF válido passa no validador, e texto ou só o cabeçalho são recusados; um HEIF cortado, porém, pode passar no validador (ver *Arquivos*); o AVIF continua aberto pelo próprio Pillow.
 - **Não testado:** foto de um iPhone real, e o que o Safari envia (costuma converter para JPEG) `[A VALIDAR]`.
 
 *Limites*
@@ -2808,10 +2811,11 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 
 *Verificações*
 
-- Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, 389 testes Django (97% de cobertura), `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato (`spectacular --validate --fail-on-warn` e `api:check`).
+- Backend: `ruff check`, `ruff format --check`, `mypy`, `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, 409 testes Django (98% de cobertura), `pip check`, `pip-audit` (só o CVE já ignorado) e drift do contrato (`spectacular --validate --fail-on-warn` e `api:check`).
 - Frontend: ESLint, `prettier --check`, `tsc`, 572 testes no Vitest (`src/lib` e `src/features`: instruções 98,35%, ramos 92%, funções 98,68%, linhas 99,66%; `src/tabs`: 98,05%, 93,47%, 97,34% e 99,3%), build (JavaScript inicial de 140,04 kB comprimido, limite 200 kB), `design:check`, `check_svg_only` e `npm audit --omit=dev` (zero; o completo acusa 8 achados em dependências de desenvolvimento, 6 moderados e 2 altos).
 - E2E: 115 testes no Playwright + axe em 375, 768 e 1280 px passaram e 2 foram pulados (só de celular), no host: `testserver` em `127.0.0.1:18012` (banco `test_sigp_e2e`, `MEDIA_ROOT` temporário, Google simulado) e Vite em `127.0.0.1:15175`, com `spa-shell.spec.ts` contra o build servido pelo Django. Depois do ajuste no `playwright.config.ts`, `profile.spec.ts` e `spa-shell.spec.ts` também passaram (15/15) na configuração padrão.
 - Visual: capturas em 375 px (claro) e 1280 px (escuro) de Foto e tema, Segurança e Perfil.
+- Depois das correções da revisão independente, o E2E não foi repetido: elas mexem no backend e nos documentos.
 - **CI:** não rodou; não houve push.
 
 *Ambiguidades resolvidas*
@@ -2826,14 +2830,14 @@ Revisão somente leitura sobre `git diff 2e97b43..c6246e4`. Rodou os 296 testes 
 
 *Revisão da sprint*
 
-Auto-revisão pelo próprio agente; a revisão independente ainda não foi feita. Encontrado e corrigido pelos testes e por ela: o contrato declarava 204 para o `DELETE` da foto, que responde 200; o tema não voltava quando a falha chegava antes de a tela ser redesenhada; o foco se perdia depois de remover a foto (o diálogo o devolvia a um botão que já não existia); havia um vão no formulário "Trocar senha"; e o E2E escrevia na `media/` do projeto.
+Auto-revisão pelo próprio agente; depois dela, os seis itens de uma revisão independente foram corrigidos. Encontrado e corrigido pelos testes e por ela: o contrato declarava 204 para o `DELETE` da foto, que responde 200; o tema não voltava quando a falha chegava antes de a tela ser redesenhada; o foco se perdia depois de remover a foto (o diálogo o devolvia a um botão que já não existia); havia um vão no formulário "Trocar senha"; e o E2E escrevia na `media/` do projeto.
 
 *Riscos e pendências*
 
 - **iPhone real (HEIC)** e **PDF com `sandbox` em Chrome, Safari e Firefox:** `[A VALIDAR]`.
 - **Documentos e exames:** os validadores e a resposta protegida só têm testes unitários; as rotas chegam nas Sprints 9 e 9B. A checagem não é antivírus (R21).
 - **Licença:** a wheel do `pillow-heif` é GPLv2. O uso no servidor não distribui nada; distribuir a imagem Docker traria obrigações. As bibliotecas nativas dentro dela (libheif, libde265, x265) não são vistas pelo `pip-audit`.
-- **Envio de foto** não tem limite de frequência, e uma imagem de até 50 megapixels é decodificada em memória.
+- **Envio de foto** continua sem limite de frequência. Uma foto de até 16 megapixels é decodificada em memória (até ~293 MiB por envio, no WebP); documentos e exames, até 50 megapixels, só passam pelo `verify`.
 - **Troca de senha** não avisa por e-mail.
 - **Pillow, CVE-2026-137940** (revisto em 2026-12-24): o `pip-audit` não aponta versão corrigida; a exceção continua.
 - **Produção:** o proxy precisa do teto de 12 MB (Sprint 13).
