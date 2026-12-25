@@ -1,8 +1,8 @@
 # PRD — SIGP: Sistema Inteligente de Gestão Pessoal
 
-> **Versão:** 1.3 (seção Finanças pelo Pluggy Passport, só para o `SIGP01`)
-> **Data:** 2026-12-24
-> **Status:** todas as 40 decisões tomadas pelo autor (seção 21.1); nenhuma pendente (seção 21.2).
+> **Versão:** 1.4 (seção Finanças pelo Pluggy Passport, só para o `SIGP01`, com investimentos, empréstimos e patrimônio)
+> **Data:** 2026-12-25
+> **Status:** todas as 41 decisões tomadas pelo autor (seção 21.1); nenhuma pendente (seção 21.2).
 > **Domínio de produção previsto:** `sigpbr.com.br` `[A VALIDAR]`
 > **Stack núcleo:** Backend Python 3.15 · Django 6.1 · Django REST Framework · PostgreSQL 18 · django-allauth headless (Google) — Frontend React 19 · TypeScript 6.0 · Vite 8 · Tailwind CSS 4 · ícones Lucide e ilustrações em SVG — Infra Docker Compose (dev) · Docker Swarm + Traefik (prod)
 
@@ -143,6 +143,7 @@
   - [Sprint 4B — Guias internas](#sprint-4b--guias-internas)
   - [Sprint 5 — Foto de perfil, tema e infraestrutura de arquivos privados](#sprint-5--foto-de-perfil-tema-e-infraestrutura-de-arquivos-privados)
   - [Sprint 5B — Finanças (Open Finance via Pluggy Passport)](#sprint-5b--finanças-open-finance-via-pluggy-passport)
+  - [Sprint 5C — Investimentos, empréstimos e patrimônio (extensão do RF24)](#sprint-5c--investimentos-empréstimos-e-patrimônio-extensão-do-rf24)
   - [Sprint 6 — Lista de tarefas e Compras](#sprint-6--lista-de-tarefas-e-compras)
   - [Sprint 7 — Links úteis e Lista de desejos](#sprint-7--links-úteis-e-lista-de-desejos)
   - [Sprint 8 — Renda mensal e Lembretes](#sprint-8--renda-mensal-e-lembretes)
@@ -277,7 +278,7 @@ O SIGP tem **um único perfil funcional: o titular da conta**. Não há papéis,
 - Seção IA com chat e histórico (RF16), assistente contextual em todas as seções (RF19), melhorias do sistema pelo `SIGP01` via pull request (RF20) e leitura de laudos por IA (RF10.3).
 - Autenticação em dois fatores por app autenticador ou chave de acesso (passkey), com códigos de recuperação (RF21, D-38).
 - Seção Estudos: livros em PDF, modo leitura e tradução por IA (RF22).
-- Seção Finanças (`finances`, RF24), só para o `SIGP01`: contas, extrato, cartões, faturas fechadas e parcelamentos do Open Finance do próprio autor, lidos do Pluggy Passport.
+- Seção Finanças (`finances`, RF24), só para o `SIGP01`: contas, extrato, cartões, faturas fechadas, parcelamentos, investimentos, empréstimos e patrimônio estimado do Open Finance do próprio autor, lidos do Pluggy Passport.
 - Administração do sistema pelo `SIGP01` no Django Admin, sem dados privados dos usuários (RF23).
 - Interface em React + TypeScript + Tailwind, baseada em SVG (RNF13).
 - Docker Compose para desenvolvimento, Docker Swarm + Traefik para produção, backup e restauração.
@@ -710,12 +711,18 @@ Tela mínima depois do login, necessária para a navegação. Mostra saudação 
 - Dados devolvidos: contas `BANK` (corrente e poupança) e `CREDIT` (dois cartões), extrato dos últimos 12 meses nas contas e no cartão, 12 faturas fechadas por cartão, parcelas com `installmentNumber` e `totalInstallments` (inclusive futuras, `PENDING`), um mesmo cartão com 4 finais de cartão e um cartão inativo (sem transações e com limite mínimo).
 - Comportamentos que o código precisa tratar: a soma das transações com `billId` diferiu do `totalAmount` em 12 de 12 faturas; fatura aberta não existe como objeto (só compras `PENDING` sem `billId`); a resposta pode trazer **HTTP 423**, que é limite operacional do provedor.
 
+**Fatos verificados em 2026-12-25 (investimentos e empréstimos, mesma conta e mesmo item):**
+
+- `GET /investments?itemId` devolve `{page, total, totalPages, results}` (paginação por `pageSize` e `page`, padrão 500); vieram 4 posições: 3 `TOTAL_WITHDRAWAL` (zeradas) e 1 `ACTIVE` (CDB do Santander: `amountOriginal` 2000, `amount` 2102,80, `taxes` 23,13, `balance` 2079,67, `rate` 103, `rateType` `CDI`, `ratePeriodicity` `DAILY`, `dueDate` 2030-06-10, `quantity` 200000, `value` 0,010514). `amountProfit`, `annualRate`, `lastMonthRate` e `lastTwelveMonthsRate` não fazem parte do Open Finance e vêm nulos. `taxes2` veio zero.
+- `GET /loans?itemId` devolve o mesmo formato de página; veio 1 contrato (`kind` `LOAN`, `type` `CHEQUE_ESPECIAL`, `contractAmount` 4000, `contractDate` 2026-12-17, `dueDate` 2027-01-17, `preFixedRate` 1,51817, `CET` 0, `payments.contractOutstandingBalance` 0, parcelas zeradas; `contractNumber` e `ipocCode` presentes).
+- `GET /identity` devolve CPF, nome, nascimento e endereço do titular: **não é importado** (RF24.11). `GET /payment-data` responde 403 para o item.
+
 **Regras de negócio**
 
 1. **Acesso só do `SIGP01` (D-40):** a seção `finances` tem disponibilidade restrita ao superusuário; catálogo, onboarding, configurações e sidebar dos demais não a mostram, e qualquer rota `/api/v1/finances/...` chamada por outro usuário responde **404**. O `SIGP01` ativa e desativa a seção como qualquer outra.
-2. **Tela `/financas`:** quatro guias: **Visão geral** (saldos das contas, limite usado e disponível, fatura aberta estimada, próximos vencimentos e último sync), **Extrato** (filtros por conta, período, texto, status e final do cartão; paginado de 20 em 20, mais recente primeiro), **Cartões** (por cartão, o histórico de faturas fechadas e os lançamentos de cada uma) e **Parcelamentos** (compras parceladas agrupadas).
+2. **Tela `/financas`:** seis guias: **Visão geral** (saldos das contas, limite usado e disponível, fatura aberta estimada, próximos vencimentos, patrimônio líquido estimado, investimentos e empréstimos resumidos e último sync), **Extrato** (filtros por conta, período, texto, status e final do cartão; paginado de 20 em 20, mais recente primeiro), **Cartões** (por cartão, o histórico de faturas fechadas e os lançamentos de cada uma), **Parcelamentos** (compras parceladas agrupadas), **Investimentos** (posições, rendimento, alocação e vencimentos) e **Empréstimos** (contratos, saldo devedor, parcelas e taxas).
 3. **Provedor e configuração:** Pluggy Passport, com `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` (seção 14.5) e `FINANCES_OWNER_CODE` (`SIGP01`). Sem as três credenciais, a seção fica indisponível e a API responde 503 com o código `finances_not_configured`, sem chamar o provedor.
-4. **Espelho local e sincronização:** contas, faturas, transações e o estado do sync ficam no banco do SIGP (seção 10.2); a tela lê só do espelho. O provedor é chamado pelo botão **Atualizar** (`POST /api/v1/finances/sync/`, com trava de 5 minutos e resposta 429 com o tempo restante se chamado antes) e pelo comando `manage.py sync_finances`, para o cron diário; abrir a tela não chama o provedor. A sincronização busca tudo antes de gravar: se uma chamada falhar no meio, o espelho não muda (tudo ou nada). O que já foi sincronizado não é apagado quando sai da janela do provedor.
+4. **Espelho local e sincronização:** contas, faturas, transações, investimentos, empréstimos e o estado do sync ficam no banco do SIGP (seção 10.2); a tela lê só do espelho. O provedor é chamado pelo botão **Atualizar** (`POST /api/v1/finances/sync/`, com trava de 5 minutos e resposta 429 com o tempo restante se chamado antes) e pelo comando `manage.py sync_finances`, para o cron diário; abrir a tela não chama o provedor. A sincronização busca tudo antes de gravar: se uma chamada falhar no meio, o espelho não muda (tudo ou nada). O que já foi sincronizado não é apagado quando sai da janela do provedor.
 5. **Autenticação e segredos:** a `apiKey` fica só em memória do processo, é renovada ao expirar (2 h) e em resposta 401, e nunca é gravada no banco, em log ou em resposta. O `Client Secret` fica só no `.env` ou Docker secret do servidor; expirado (180 dias), a tela pede um novo acesso no Passport, sem apagar o espelho. **HTTP 423** é tratado como limite operacional: mensagem clara, nada é apagado e o sync pode ser repetido mais tarde.
 6. **Contas e cartões:** tipo `BANK` (corrente e poupança) e `CREDIT` (cartões), com saldo e limites como o banco devolve, em BRL e `Decimal` (nunca `float`). Um cartão sem transações na janela e com limite mínimo aparece marcado como **inativo**, com aviso, sem sumir. Um mesmo cartão pode concentrar vários finais: o final aparece em cada lançamento e pode ser filtrado; a fatura continua sendo do cartão (conta), não do final.
 7. **Faturas fechadas:** vêm de `/bills`, com vencimento, fechamento, total, pagamento mínimo, pagamentos e encargos. **O total da fatura é sempre `totalAmount`; nunca a soma das transações** (no teste, a soma divergiu em todas as faturas). O `billId` serve só para agrupar os lançamentos da fatura.
@@ -723,8 +730,12 @@ Tela mínima depois do login, necessária para a navegação. Mostra saudação 
 9. **Sinais e datas:** no banco o valor já vem com sinal (débito negativo, crédito positivo); no cartão a compra vem como `DEBIT` positivo e o pagamento ou estorno como `CREDIT` negativo. A tela normaliza a exibição (compra como saída, pagamento como entrada) e o banco guarda o valor e o tipo originais. Datas em `America/Sao_Paulo`, mostradas `dd/mm/aaaa`; valores em `R$` pt-BR.
 10. **Parcelamentos:** agrupados por heurística (descrição normalizada, final do cartão, total de parcelas, valor e data da compra), sempre rotulados como **"agrupamento provável"**, com parcela paga/total, restantes e próximas datas. Parcelas futuras (`PENDING` com data à frente) aparecem como **previstas**.
 11. **Minimização e LGPD:** guardar só o necessário para a tela: id do provedor, tipo, nome, final de 4 dígitos do cartão ou conta, valores, datas, descrição, categoria, parcelas, `billId` e status. **Nunca** copiar nem exibir CPF (`taxNumber`), nome do titular, número completo de conta ou cartão, `paymentData` de pagador/recebedor nem identificador de dispositivo. Dados financeiros são dados pessoais (LGPD, art. 5º, I): acesso só do dono (aqui, o `SIGP01`), sem registro no Django Admin (RF23.3), fora dos logs, incluídos na exportação e na exclusão da conta (RF17) e apagados ao desativar a seção (D-09). Revogar o consentimento ou desconectar a conta é no Passport; a tela registra a data do último sync e orienta quando o provedor recusar.
-12. **API:** `GET /api/v1/finances/summary/`, `accounts/`, `transactions/`, `bills/`, `bills/<id>/`, `installments/`, `GET` e `POST /api/v1/finances/sync/`. Todas exigem sessão, onboarding concluído, seção ativa e o dono `SIGP01`; outro usuário recebe 404.
+12. **API:** `GET /api/v1/finances/summary/`, `accounts/`, `transactions/`, `bills/`, `bills/<id>/`, `installments/`, `investments/`, `loans/`, `GET` e `POST /api/v1/finances/sync/`. Todas exigem sessão, onboarding concluído, seção ativa e o dono `SIGP01`; outro usuário recebe 404.
 13. **Limites desta versão:** sem escrita, pagamento, Pix ou iniciação de transação; sem outros bancos; sem categorização própria, orçamento, projeções ou notificações; sem agendador próprio (o cron diário fica no host; Sprint 13). O provedor devolve cerca de 12 meses de extrato na primeira carga, e o Passport atualiza os dados a cada 24 h.
+
+14. **Investimentos:** posições de renda fixa, fundos, ações, previdência e demais tipos que o provedor devolver, com nome, tipo e subtipo, emissor, status, valores (aplicado, bruto, imposto de renda, IOF, líquido e disponível para saque), quantidade e valor da cota, taxa contratada (`rate` e `rateType`, ex.: 103% do CDI) ou taxa fixa ao ano, data de referência, aplicação, emissão, carência e vencimento. **O valor atual é o `balance` (líquido, depois de impostos); o bruto é `amount`; o rendimento calculado é `amount − amountOriginal` (bruto) e `balance − amountOriginal` (líquido)**, porque o Open Finance não devolve `amountProfit`. O `amountProfit`, quando vier, tem precedência sobre o cálculo do líquido. As posições ativas entram nos totais e nos insights; as resgatadas (`TOTAL_WITHDRAWAL`) e as pendentes aparecem à parte, com rótulo, e somam zero. A alocação por tipo e por indexador usa o líquido. O que veio do provedor é `Decimal`; percentuais são calculados com `Decimal` e arredondados em duas casas. Sem cotação de mercado própria: a tela mostra o que o banco informa e a data de referência.
+15. **Empréstimos e financiamentos:** contratos de crédito (cheque especial, empréstimo pessoal, consignado, financiamento e demais tipos do Open Finance), com nome e tipo, valor contratado, saldo devedor (`payments.contractOutstandingBalance`), total restante, próxima parcela, parcela em atraso, taxa (pré ou pós), CET, periodicidade, datas de contrato, primeira parcela e vencimento e contagem de parcelas (total, pagas, restantes). **O saldo devedor do contrato é o `contractOutstandingBalance`**; um contrato com `contractAmount` e sem saldo devedor informado é mostrado como "sem saldo devedor informado", não como zero. `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias e listas de pagamentos e encargos **não** são guardados. O tipo é mostrado com rótulo em português, com o código original guardado.
+16. **Patrimônio e insights na Visão geral:** a Visão geral passa a mostrar (a) o patrimônio líquido estimado, **soma dos saldos das contas bancárias + valor líquido dos investimentos − saldo devedor dos cartões − saldo devedor dos empréstimos**, com a explicação de que é uma estimativa do espelho e de que o app do banco é a fonte oficial; (b) o bloco de investimentos (aplicado, líquido, rendimento bruto, rendimento líquido, rentabilidade líquida %, imposto estimado, quantidade de posições ativas e resgatadas, alocação por tipo e por indexador com participação %, próximos vencimentos) e (c) o bloco de empréstimos (contratado, saldo devedor, quantidade). Nenhum insight chama o provedor: todos saem do espelho. Cálculo com `Decimal`; percentual de rentabilidade nulo quando o aplicado é zero. No cartão, o "saldo devedor" é o `balance` (positivo) que o banco já informa.
 
 ## 7. Requisitos não funcionais
 
@@ -1048,7 +1059,9 @@ Toda model de negócio herda de `OwnedModel`. As exceções são `User` (herda `
 | `FinanceAccount` (finances) | `provider_id`, `account_type` (`BANK`/`CREDIT`), `subtype`, `name`, `number_last4`, `balance` (`Decimal 14,2`), `currency`, `credit_brand`, `credit_level`, `credit_limit`, `available_credit_limit`, `minimum_payment`, `balance_due_date`, `is_active` | único `(owner, provider_id)`; índice `(owner, account_type)`. Só final de 4 dígitos; nunca o número completo. |
 | `FinanceBill` (finances) | `provider_id`, `account` (FK, CASCADE), `due_date`, `closing_date`, `total_amount`, `minimum_payment`, `allows_installments`, `payments` (JSON), `finance_charges` (JSON) | único `(owner, provider_id)`; índice `(owner, account, -due_date)`. O `owner` da fatura é o da conta (validado e testado); o total é sempre o `totalAmount`. |
 | `FinanceTransaction` (finances) | `provider_id`, `account` (FK, CASCADE), `bill` (FK, null), `description`, `amount` (`Decimal 14,2`, sinal original), `transaction_type` (`CREDIT`/`DEBIT`), `status` (`POSTED`/`PENDING`), `date` (data em `America/Sao_Paulo`), `category`, `payment_method`, `installment_number`, `total_installments`, `purchase_date`, `card_last4`, `bill_forecast_date` | único `(owner, provider_id)`; índices `(owner, account, -date)`, `(owner, bill)`, `(owner, status)`. `bill` sai de `creditCardMetadata.billId`; `card_last4` é o final de 4 dígitos do cartão; `owner` igual ao da conta. |
-| `FinanceSyncState` (finances) | `last_attempt_at`, `last_success_at`, `status` (`OK`/`ERROR`/`RUNNING`), `error_code`, `accounts_count`, `transactions_count`, `bills_count` | um por usuário (`UniqueConstraint(owner)`). Guarda só estado e contagens, sem payload. |
+| `FinanceSyncState` (finances) | `last_attempt_at`, `last_success_at`, `status` (`OK`/`ERROR`/`RUNNING`), `error_code`, `accounts_count`, `transactions_count`, `bills_count`, `investments_count`, `loans_count` | um por usuário (`UniqueConstraint(owner)`). Guarda só estado e contagens, sem payload. |
+| `FinanceInvestment` (finances) | `provider_id`, `name`, `investment_type`, `subtype`, `status`, `currency`, `amount_original`, `amount_gross`, `income_tax`, `financial_tax`, `balance`, `amount_withdrawal`, `quantity`, `unit_value`, `issuer`, `rate`, `rate_type`, `rate_periodicity`, `fixed_annual_rate`, `reference_date`, `issue_date`, `purchase_date`, `due_date`, `grace_period_date`, `is_active` | único `(owner, provider_id)`; índice `(owner, status)`. `balance` é o líquido; `amount_gross` é `amount`; `income_tax` é `taxes` e `financial_tax` é `taxes2`. Não guarda `owner` (nome), `issuerCNPJ`, `code`, `isin`, `number` nem `metadata`. |
+| `FinanceLoan` (finances) | `provider_id`, `product_name`, `loan_type`, `kind`, `currency`, `contract_amount`, `outstanding_balance`, `total_remaining_amount`, `next_installment_amount`, `cet`, `interest_rate`, `interest_rate_type`, `interest_rate_periodicity`, `installment_periodicity`, `contract_date`, `due_date`, `first_installment_due_date`, `settlement_date`, `total_installments`, `paid_installments`, `due_installments`, `past_due_installments`, `remaining_installments` | único `(owner, provider_id)`; índice `(owner, kind)`. `outstanding_balance` é `payments.contractOutstandingBalance`. Não guarda `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias, pagamentos nem encargos. |
 
 ### 10.3 Diagrama ER
 
@@ -1429,6 +1442,7 @@ flowchart TD
 | J15 | Exportar com o cofre | Configurações → Privacidade → Exportar → incluir senhas → código do 2FA → aviso → baixar ZIP | Sim |
 | J16 | Pedir melhoria (só `SIGP01`) | `/ia/melhorias` → descrever → código do 2FA → acompanhar → revisar diff e CI → aprovar e mesclar | Parcial (GitHub e Hermes simulados) |
 | J17 | Finanças (só `SIGP01`) | `/financas` → Visão geral → "Atualizar" → Extrato com filtro → Cartões → fatura fechada e lançamentos → Parcelamentos | Sim (Pluggy simulada) |
+| J18 | Investimentos e empréstimos (só `SIGP01`) | `/financas` → Visão geral com patrimônio líquido → Investimentos → Empréstimos | Sim (Pluggy simulada) |
 
 ---
 
@@ -1777,13 +1791,13 @@ flowchart LR
 | Provedor e conta | Pluggy Passport, produto pessoal da Pluggy (instituição autorizada pelo Banco Central), de um CPF por conta. Só a conta do autor; o `itemId` é o da conexão do Santander selecionada em "Conexões na API". O Passport não é usado por outros usuários nem para uso comercial (D-40). |
 | Autenticação | `POST https://api.pluggy.ai/auth` com `clientId` e `clientSecret` do Passport devolve `apiKey` de 2 h, enviada no cabeçalho `X-API-KEY`. A `apiKey` fica em memória do processo, renovada ao expirar ou em 401, e nunca é gravada em banco, log, resposta ou frontend. |
 | Segredos | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID` só no `.env` (dev) ou Docker secret (produção), lidos pelo servidor; o Client Secret aparece uma vez no Passport e expira em 180 dias. Nada de variável `VITE_*`. Sem os três, a seção fica indisponível. |
-| Chamadas | Só do servidor: `GET /accounts?itemId`, `GET /v2/transactions?accountId` (cursor `next`; a v1 responde 410) e `GET /bills?accountId`. O filtro por fatura é local, por `creditCardMetadata.billId` (a v2 não aceita `billId` na consulta). Tempo limite de conexão e leitura, retry curto só em falha de rede e nova autenticação em 401. |
+| Chamadas | Só do servidor: `GET /accounts?itemId`, `GET /v2/transactions?accountId` (cursor `next`; a v1 responde 410), `GET /bills?accountId`, `GET /investments?itemId` e `GET /loans?itemId` (paginação `page`/`totalPages`, com teto de páginas). O filtro por fatura é local, por `creditCardMetadata.billId` (a v2 não aceita `billId` na consulta). Tempo limite de conexão e leitura, retry curto só em falha de rede, nova autenticação em 401 e HTTP 423 como limite operacional. `/identity` e `/payment-data` não são chamados. |
 | Falhas e limite | HTTP 423 é limite operacional do provedor: a tela explica, o espelho não é apagado e o sync é retentado depois. Falha no meio da sincronização não grava nada (tudo ou nada). Sem credenciais, 503 `finances_not_configured`. Erro do provedor não vaza corpo da resposta nem token. |
-| Dados no espelho | Só os campos das seções 6 e 10.2: sem CPF, nome do titular, número completo de conta ou cartão, dados de pagador/recebedor ou identificador de dispositivo. Os campos recebidos a mais são descartados e não entram em log. |
+| Dados no espelho | Só os campos das seções 6 e 10.2: sem CPF, nome do titular, número completo de conta ou cartão, dados de pagador/recebedor, identificador de dispositivo, `contractNumber`, `ipocCode`, `cnpjConsignee`, `owner`, `code`, `isin` nem `number`. Os campos recebidos a mais são descartados e não entram em log. |
 | Acesso | Só o `SIGP01`, superusuário e dono da conexão. Os demais não veem a seção e recebem 404 na API; a seção respeita o bloqueio de onboarding e a trava de gravação da desativação. |
-| Logs e auditoria | Só evento e contagem (`finances.sync user=<id> status=<s> accounts=<n> bills=<n> transactions=<n>`), sem valores, descrições ou segredo. |
+| Logs e auditoria | Só evento e contagem (`finances.sync user=<id> status=<s> accounts=<n> bills=<n> transactions=<n> investments=<n> loans=<n>`), sem valores, descrições, nomes de investimento ou segredo. |
 | Admin e IA | Nenhuma model de Finanças é registrada no Django Admin (RF23.3). Nesta versão, a IA não lê nem altera dados de Finanças `[A VALIDAR se entra depois]`. |
-| Testes obrigatórios | HTTP simulado: cursor em duas páginas, 401 com renovação, 423 sem apagar, timeout, 500; `apiKey` e secret nunca aparecem em log nem no banco; sync idempotente e tudo ou nada; usuário comum 404 em todas as rotas; nenhum CPF ou número completo na resposta; fatura por `totalAmount`; fatura aberta estimada; sinais; agrupamento provável de parcelas; purga ao desativar. |
+| Testes obrigatórios | HTTP simulado: cursor em duas páginas, páginas de investimentos (`page`/`totalPages`), 401 com renovação, 423 sem apagar, timeout, 500; `apiKey` e secret nunca aparecem em log nem no banco; sync idempotente e tudo ou nada; usuário comum 404 em todas as rotas; nenhum CPF, número completo ou identificador de contrato na resposta; fatura por `totalAmount`; fatura aberta estimada; sinais; agrupamento provável de parcelas; rendimento e alocação de investimentos; patrimônio líquido; purga ao desativar. |
 
 ## 16. Plano de deploy (Docker Swarm + Traefik)
 
@@ -2165,8 +2179,16 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 | CA-24.12 | Dadas parcelas de várias compras, quando a guia Parcelamentos abre, então cada compra aparece agrupada e rotulada como agrupamento provável, com parcela paga/total, restantes e próximas datas; parcelas futuras `PENDING` aparecem como previstas. | API + Vitest |
 | CA-24.13 | Dadas transações e faturas no espelho, quando a resposta da API, o banco e os logs são inspecionados, então não há CPF, nome do titular, número completo de conta ou cartão, dados de pagador/recebedor, e os logs não têm valores nem segredo. | API |
 | CA-24.14 | Dado o `SIGP01`, quando aciona Atualizar duas vezes em menos de 5 minutos, então a segunda resposta é 429 com o tempo restante; o comando `manage.py sync_finances` sincroniza o dono e sai com código diferente de zero em erro. | API |
-| CA-24.15 | Dada a seção Finanças com dados, quando o `SIGP01` a desativa e confirma, então contas, faturas, transações e estado de sync são apagados (D-09), e os dados dos demais usuários não mudam. | API |
+| CA-24.15 | Dada a seção Finanças com dados, quando o `SIGP01` a desativa e confirma, então contas, faturas, transações, investimentos, empréstimos e estado de sync são apagados (D-09), e os dados dos demais usuários não mudam. | API |
 | CA-24.16 | Dado o Django Admin, quando as models de Finanças são procuradas, então nenhuma está registrada (RF23.3). | API |
+| CA-24.17 | Dado o provedor com duas páginas em `/investments`, quando sincroniza, então todas as páginas são lidas por `page`/`totalPages`, cada posição é gravada uma vez (idempotente) e uma posição que sumiu do provedor continua no espelho. | API |
+| CA-24.18 | Dada uma posição ativa com `amountOriginal` 2000, `amount` 2102,80, `taxes` 23,13 e `balance` 2079,67, quando a API responde, então o líquido é 2079,67, o bruto 2102,80, o rendimento bruto 102,80 (5,14%) e o líquido 79,67 (3,98%); uma posição `TOTAL_WITHDRAWAL` não entra nos totais e aparece com o rótulo de resgatada. | API + Vitest |
+| CA-24.19 | Dado o espelho com posições de tipos e indexadores diferentes, quando a Visão geral abre, então a alocação por tipo e por indexador soma o valor líquido das posições ativas e os próximos vencimentos listam só posições ativas com vencimento à frente. | API + Vitest + E2E |
+| CA-24.20 | Dado o provedor com dois contratos em `/loans`, quando sincroniza, então os contratos entram no espelho com saldo devedor, parcelas e taxa; contrato sem saldo devedor informado aparece como "sem saldo devedor informado"; `contractNumber` e `ipocCode` não são gravados nem devolvidos. | API + Vitest |
+| CA-24.21 | Dado o espelho com contas, cartões, investimentos e empréstimos, quando a Visão geral abre, então o patrimônio líquido é a soma dos saldos das contas + líquido dos investimentos − saldo devedor dos cartões − saldo devedor dos empréstimos, com a explicação de estimativa. | API + Vitest |
+| CA-24.22 | Dadas as guias Investimentos e Empréstimos, quando abertas, então as posições e contratos aparecem com rótulos em português, valores em R$ e datas dd/mm/aaaa; a guia vazia mostra estado vazio; nenhuma tela chama o provedor. | API + Vitest + E2E |
+| CA-24.23 | Dada a resposta da API, o banco e os logs de investimentos e empréstimos, quando inspecionados, então não há CPF, nome do titular, `contractNumber`, `ipocCode`, `owner`, `code`, `isin` nem número de contrato; os logs só têm contagens. | API |
+| CA-24.24 | Dada a seção Finanças com investimentos e empréstimos, quando o `SIGP01` a desativa e confirma, então essas tabelas também são apagadas (D-09), e o impacto mostra as contagens. | API |
 
 ### RNF
 
@@ -2200,7 +2222,7 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 - [ ] Bloco "Decisões da execução" registrado abaixo da sprint, com ambiguidades resolvidas e dependências adicionadas.
 - [ ] Critérios de aceite da sprint marcados só com evidência desta execução.
 
-**Ordem e dependências:** 0 → 1 → 2 → 3 → 4 → 4B → 5 → 5B → (6, 7, 8 em qualquer ordem) → 9 → 9B → 9C → 9D → 10 → 10B → 11 → 11B → 11C → 11D → 11E → 11F → 12 → 13.
+**Ordem e dependências:** 0 → 1 → 2 → 3 → 4 → 4B → 5 → 5B → 5C → (6, 7, 8 em qualquer ordem) → 9 → 9B → 9C → 9D → 10 → 10B → 11 → 11B → 11C → 11D → 11E → 11F → 12 → 13.
 
 **Deploy só no fim (decisão do autor, 2026-12-16):** nada vai para produção antes de as Sprints 0 a 12 estarem concluídas e validadas (todos os critérios de aceite com evidência, pipeline verde, E2E completo e validação manual do autor no ambiente local). A Sprint 13 só começa depois disso.
 
@@ -2229,11 +2251,11 @@ Formato **Dado / Quando / Então**. A coluna "Verificação" diz como provar: **
 | RF21 | 10B |
 | RF22 | 9D (biblioteca e leitor), 11E (tradução) |
 | RF23 | 11F |
-| RF24 | 5B |
+| RF24 | 5B (contas, cartões, extrato, faturas, parcelamentos), 5C (investimentos, empréstimos e patrimônio) |
 | RF17 | 2 (aceite), 3 (aceite no Google), 11 (exportação e exclusão) |
 | RF18 | 4B; cada sprint de seção (6–10) confere suas telas dentro das guias |
 | RNF01–RNF14 | 0, 1, 12, 13 (mais o DoD de cada sprint) |
-| RNF15 | 5B |
+| RNF15 | 5B, 5C |
 
 ---
 
@@ -3144,6 +3166,22 @@ As verificações do backend foram repetidas depois das correções (números em
 
 ---
 
+### Sprint 5C — Investimentos, empréstimos e patrimônio (extensão do RF24)
+
+**Objetivo:** completar o espelho das Finanças com as posições de investimento e os contratos de empréstimo que o Pluggy Passport devolve e que a Sprint 5B não importou, e mostrar na Visão geral o patrimônio líquido estimado e os insights de investimentos e empréstimos.
+**Requisitos:** RF24 (regras 14 a 16), RF24.11 (minimização), RF23.3 (fora do admin), RNF15.
+**Bloqueios:** nenhum.
+
+- [ ] Modelos `FinanceInvestment` e `FinanceLoan` (seção 10.2), migração, registros fora do admin, purga e impacto em `section_data.py` (D-09) e contagens `investments_count` e `loans_count` no `FinanceSyncState`.
+- [ ] Adaptador: `GET /investments?itemId` e `GET /loans?itemId` com paginação `page`/`totalPages`, teto de páginas, retry e HTTP 423; higienização em `records.py` sem `owner` (nome), `issuerCNPJ`, `code`, `isin`, `number`, `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias, pagamentos e encargos; `Snapshot` com investimentos e empréstimos; simulador com posições e contratos fictícios.
+- [ ] Sincronização e API: `investments/` e `loans/` (paginados de 20 em 20), `summary/` com patrimônio líquido, bloco de investimentos (aplicado, bruto, IR, IOF, líquido, rendimento bruto e líquido, rentabilidade, alocação por tipo e por indexador, próximos vencimentos, ativas e resgatadas) e bloco de empréstimos (contratado, saldo devedor, quantidade); rótulos em português vindos da API; `Decimal` em todo cálculo.
+- [ ] Tela `/financas`: guias Investimentos e Empréstimos, Visão geral com patrimônio líquido e os dois blocos novos, estados vazios e de erro, só tokens do design system e SVG, 375, 768 e 1280 px.
+- [ ] **Testes:** CA-24.17 a CA-24.24; adaptador com paginação de investimentos, 401 e 423; sincronização idempotente e tudo ou nada incluindo as tabelas novas; permissões (outro usuário 404); resposta sem dados pessoais nem identificadores de contrato; Vitest dos cálculos e das telas; E2E da jornada J18 (Investimentos e Empréstimos, com a Pluggy simulada, 375, 768 e 1280 px, axe).
+- [ ] README: Finanças com investimentos, empréstimos e patrimônio; limitações (sem histórico de aportes, sem rendimento medido pelo provedor no Open Finance, saldo devedor pode vir zerado).
+- [ ] PRD: registrar em "Decisões da execução (Sprint 5C)" os números verificados, os rótulos adotados e o que não foi verificado; incluir `FinanceInvestment` e `FinanceLoan` na lista da Sprint 11 (exportação e exclusão).
+
+---
+
 ### Sprint 6 — Lista de tarefas e Compras
 
 **Objetivo:** duas seções CRUD simples, ponta a ponta.
@@ -3479,7 +3517,7 @@ Depois das correções: 768 testes Django (98% de cobertura), 779 no Vitest (ins
 - [ ] Novo aceite quando a política mudar de versão (`consent_required` na sessão e permissão na API)
 - [ ] Exportação em ZIP gerado em memória (um JSON por seção + arquivos + cofre decifrado), com segundo fator obrigatório (RF21), aviso sobre as senhas legíveis e `no-store` (D-16)
 - [ ] Exclusão de conta com reautenticação + digitação do código, CASCADE, remoção dos arquivos e encerramento da sessão
-- [ ] Incluir as tabelas de Finanças (`FinanceAccount`, `FinanceBill`, `FinanceTransaction`, `FinanceSyncState`) na exportação (só do dono) e na exclusão da conta (RF24.11, registrado na Sprint 5B)
+- [ ] Incluir as tabelas de Finanças (`FinanceAccount`, `FinanceBill`, `FinanceTransaction`, `FinanceSyncState`, `FinanceInvestment`, `FinanceLoan`) na exportação (só do dono) e na exclusão da conta (RF24.11, registrado na Sprint 5B e na Sprint 5C)
 - [ ] Texto da política atualizado com a retenção dos backups e a exclusão ao desativar seções `[A VALIDAR jurídico]`
 - [ ] **Testes:** CA-17.2 a CA-17.6; a exportação de A não contém nada de B; E2E da jornada J10
 - [ ] README: direitos do titular e como são atendidos
@@ -3674,6 +3712,7 @@ Depois das correções: 768 testes Django (98% de cobertura), 779 no Vitest (ins
 | R42 | Client Secret do Passport expira em 180 dias ou o consentimento do banco expira e o sync para | Médio | Alta | Erro 401 tratado com mensagem clara no log e na tela; renovação do acesso documentada no README; espelho não é apagado; validade do consentimento no Passport `[A VALIDAR]` |
 | R43 | Provedor muda a API (a v1 foi desligada com 410) ou impõe limite operacional (423) | Médio | Média | Só endpoints v2 verificados, filtro de fatura local, tratamento de 423 sem apagar dados, testes com respostas simuladas, adaptador isolado |
 | R44 | Dados financeiros do autor no espelho local vazam por backup ou acesso indevido | Alto | Baixa | Só o `SIGP01` acessa (404 para os demais), sem CPF nem número completo no banco, fora do admin e dos logs, backup cifrado (§16.8) |
+| R45 | Rendimento e patrimônio calculados pelo SIGP divergem do app do banco (o Open Finance não devolve `amountProfit`; investimentos e empréstimos vêm com defasagem) | Médio | Média | Fórmulas explícitas no RF24.14 e RF24.16, data de referência do provedor na tela, aviso de estimativa e de que o app do banco é a fonte oficial |
 
 ## 20. Fora do escopo e ideias futuras
 
@@ -3732,6 +3771,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 | D-38 | Métodos de 2FA além do app | B: chave de acesso (passkey) pelo WebAuthn do allauth | RF21 |
 | D-39 | Confirmação de identidade em conta sem senha | Política adotada em 2026-12-23 (opção C): a senha do SIGP confirma em toda conta que tem senha; o app autenticador (TOTP, Sprint 10B) é o segundo passo forte das contas criadas pelo Google sem senha; a confirmação pelo Google fica só para definir a primeira senha. Sem publicar nem verificar o app no Google | RF01.5a, RF01.10, §15.2 |
 | D-40 | Seção Finanças e provedor | Autor em 2026-12-24: seção `finances` ("Finanças"), rota `/financas`, só para o `SIGP01`, com leitura do Open Finance via Pluggy Passport (conta pessoal, um CPF) e espelho local; demais usuários e outros bancos ficam para depois | RF24, §15.11, Sprint 5B |
+| D-41 | Investimentos, empréstimos e patrimônio nas Finanças | Autor em 2026-12-25: completar o espelho do RF24 com investimentos e empréstimos do Pluggy Passport e mostrar na Visão geral o patrimônio líquido estimado e os insights (rentabilidade, alocação por tipo e indexador, vencimentos, saldo devedor) | RF24 (regras 14 a 16), Sprint 5C |
 | — | Momento do deploy | Só com as Sprints 0 a 12 concluídas e validadas | §18.1, Sprint 13 |
 | — | Seção Estudos e administração pelo `SIGP01` | Pedidos do autor em 2026-12-16 | RF22, RF23 |
 | — | Exportar o cofre | Exige segundo fator (app autenticador ou passkey) | RF21, RF17.3 |
@@ -3871,6 +3911,7 @@ Resultado da revisão deste documento (versão 1.3, 2026-12-24):
 
 | Versão | Data | Mudanças |
 |---|---|---|
+| 1.4 | 2026-12-25 | Sprint 5C: o RF24 ganhou investimentos, empréstimos e patrimônio (regras 14 a 16, CAs CA-24.17 a CA-24.24, entidades `FinanceInvestment` e `FinanceLoan`, D-41, §15.11 e jornada J18), depois de o autor validar o sync real e apontar os dados que faltavam. |
 | 1.3 | 2026-12-24 | Nova seção **Finanças** (`finances`, RF24, D-40, Sprint 5B), só para o `SIGP01`: leitura do Open Finance via Pluggy Passport, com os fatos verificados no teste com o Santander (`/auth`, `/accounts`, `/v2/transactions` com cursor e 410 na v1, `/bills`, HTTP 423, fatura por `totalAmount`, fatura aberta estimada, sinais, parcelamentos prováveis, finais de cartão). Novos RNF15, CAs CA-24.1 a CA-24.16, riscos R41–R44, §5.6, §15.11, variáveis `PLUGGY_*`, entidades `Finance*` e jornada J17. Corrigida a citação dos CA-01.18 e CA-01.19 na Sprint 3. |
 | 1.2 | 2026-12-21 | Revisão contra o registro de IA de 2026-12-10: incorporados fatos e regras que faltavam (operação do servidor de API do Hermes, single-owner, sem credencial do ERP nem SQL livre para a IA, `agent.max_turns` e `max_concurrent_runs`, risco contratual do Go, alerta pelo gateway de mensageria, serviço do Hermes pessoal, referências de custo dos planos Hostinger, itens futuros de monitor de Gmail e SQL direto). Escolhas superadas por decisões de 2026-12-16 não foram reintroduzidas. |
 | 1.1 | 2026-12-16 | Revisão estrutural: índice com links no início, histórico movido para esta seção, requisitos e critérios de aceite em ordem numérica, riscos e decisões ordenados, os 6 diagramas Mermaid renderizados sem erro, objetivos, personas, rotas, jornadas e custos atualizados com IA, Estudos, 2FA e administração. |
