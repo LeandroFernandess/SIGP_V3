@@ -60,7 +60,9 @@ SECTIONS: tuple[Section, ...] = (
     Section("ai", "IA", "Conversa com a inteligência artificial.", "sparkles", "/ia"),
     Section("vault", "Senhas", "Cofre de logins e senhas.", "lock", "/senhas"),
     Section("wishlist", "Lista de desejos", "O que você quer ter um dia.", "heart", "/desejos"),
-    Section("reminders", "Lembretes", "O que se repete de tempos em tempos.", "bell", "/lembretes"),
+    Section(
+        "reminders", "Lembretes", "O que se repete ou acontece uma vez só.", "bell", "/lembretes"
+    ),
     Section(
         "finances",
         "Finanças",

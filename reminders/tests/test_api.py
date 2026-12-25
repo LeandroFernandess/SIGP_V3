@@ -548,6 +548,38 @@ class OneTimeTests(ReminderApiTestCase):
                 self.assertEqual(body["next_due_on"], "2026-12-28")
                 self.assertEqual(body["interval_label"], "única vez")
 
+    def test_done_on_sent_by_the_client_is_ignored(self) -> None:
+        created = self.api.post(
+            URL,
+            {
+                "title": "Exame",
+                "repeat": False,
+                "last_done_on": "2027-01-15",
+                "done_on": "2026-12-01",
+            },
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        self.assertIsNone(created.json()["done_on"])
+
+        reminder = Reminder.objects.get(pk=created.json()["id"])
+        with frozen(date(2026, 12, 25)):
+            self.api.post(detail(reminder, "done"))
+            response = self.api.patch(detail(reminder), {"done_on": "2020-01-01"})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["done_on"], "2026-12-25")
+
+    def test_patching_a_one_time_reminder_with_an_interval_drops_it(self) -> None:
+        reminder = self.one_time()
+
+        response = self.api.patch(detail(reminder), {"interval_value": 3, "interval_unit": "days"})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(response.json()["interval_value"])
+        self.assertIsNone(response.json()["interval_unit"])
+        reminder.refresh_from_db()
+        self.assertEqual((reminder.interval_value, reminder.interval_unit), (None, None))
+
     def test_feito_hoje_marks_it_done_without_moving_the_date(self) -> None:
         reminder = self.one_time()
 

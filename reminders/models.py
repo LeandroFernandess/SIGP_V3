@@ -46,7 +46,7 @@ class Reminder(OwnedModel):
         validators=[MinValueValidator(1), MaxValueValidator(MAX_INTERVAL)],
     )
     interval_unit = models.CharField(  # noqa: DJ001 - nulo no lembrete único (RF15)
-        "unidade do intervalo", max_length=6, choices=IntervalUnit, null=True
+        "unidade do intervalo", max_length=6, choices=IntervalUnit, null=True, blank=True
     )
     #: Nos que repetem é a última vez; no lembrete único, o dia de fazer.
     last_done_on = models.DateField(

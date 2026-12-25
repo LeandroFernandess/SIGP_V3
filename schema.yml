@@ -3476,7 +3476,6 @@ components:
           title: Intervalo
         interval_unit:
           nullable: true
-          title: Unidade do intervalo
           oneOf:
           - $ref: '#/components/schemas/IntervalUnitEnum'
           - $ref: '#/components/schemas/NullEnum'
@@ -3731,7 +3730,6 @@ components:
           title: Intervalo
         interval_unit:
           nullable: true
-          title: Unidade do intervalo
           oneOf:
           - $ref: '#/components/schemas/IntervalUnitEnum'
           - $ref: '#/components/schemas/NullEnum'

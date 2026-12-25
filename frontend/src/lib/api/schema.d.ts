@@ -1660,7 +1660,6 @@ export interface components {
             repeat?: boolean;
             /** Intervalo */
             interval_value?: number | null;
-            /** Unidade do intervalo */
             interval_unit?: (components["schemas"]["IntervalUnitEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly interval_unit_label?: string | null;
             /** @description Ex.: "a cada 2 meses"; "única vez" no lembrete único. */
@@ -1807,7 +1806,6 @@ export interface components {
             repeat?: boolean;
             /** Intervalo */
             interval_value?: number | null;
-            /** Unidade do intervalo */
             interval_unit?: (components["schemas"]["IntervalUnitEnum"] | components["schemas"]["NullEnum"]) | null;
             readonly interval_unit_label: string | null;
             /** @description Ex.: "a cada 2 meses"; "única vez" no lembrete único. */

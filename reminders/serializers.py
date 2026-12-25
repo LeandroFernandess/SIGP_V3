@@ -17,6 +17,10 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
     """Um lembrete, com o vencimento e a situação calculados no backend (RF15)."""
 
     category_label = serializers.CharField(source="get_category_display", read_only=True)
+    # Declarado à mão: com ``blank=True`` no modelo, o DRF aceitaria string vazia.
+    interval_unit = serializers.ChoiceField(
+        choices=Reminder.IntervalUnit.choices, allow_null=True, required=False
+    )
     interval_unit_label = serializers.CharField(
         source="get_interval_unit_display", read_only=True, allow_null=True
     )
