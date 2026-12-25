@@ -3226,7 +3226,7 @@ Revisão somente leitura sobre `3e6347c..f23841b` (`PRD.md` e `design_system` fo
 - **Baixo, formatos que o filtro não pegava** (`records.py`): CPF/CNPJ com separadores repetidos (`123  456  789  01`) e cartão com pontos (`5555.4444.3333.1111`) passavam; os padrões agora aceitam separadores repetidos e pontos.
 - **Baixo, valor que arredonda até o teto da coluna** (`records.py`): `999999999999.995` passava na conferência e estourava no INSERT (erro 500 `internal_error` em vez de `provider_bad_response`); agora o arredondamento vem antes da conferência do teto.
 
-Desvios de especificação: o `amount_profit` foi acrescentado à §10.2 junto com o modelo; o mais é decisão registrada na Sprint. O revisor não executou o E2E, a Pluggy real nem o Compose; a suíte E2E do host foi repetida depois das correções (156 passaram, 2 pulados) e o CI passou.
+Desvios de especificação: o `amount_profit` foi acrescentado à §10.2 junto com o modelo; o restante são decisões de execução, registradas acima. O revisor não executou o E2E, a Pluggy real nem o Compose; a suíte E2E do host foi repetida depois das correções (156 passaram, 2 pulados) e o CI passou.
 
 *Riscos e pendências*
 
