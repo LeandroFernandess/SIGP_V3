@@ -246,6 +246,198 @@ paths:
               schema:
                 $ref: '#/components/schemas/Session'
           description: ''
+  /api/v1/bookmarks/:
+    get:
+      operationId: bookmarks_list
+      description: Links do usuário.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          enum:
+          - shopping
+          - entertainment
+          - studies
+          - social
+          - work
+          - utilities
+          - videos
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          Sem o parâmetro, todas.
+
+          * `shopping` - Compras
+          * `entertainment` - Entretenimento
+          * `studies` - Estudos
+          * `social` - Social
+          * `work` - Trabalho
+          * `utilities` - Utilitários
+          * `videos` - Vídeos
+          * `other` - Outros
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - bookmarks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBookmarkList'
+          description: ''
+    post:
+      operationId: bookmarks_create
+      description: Links do usuário.
+      tags:
+      - bookmarks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Bookmark'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Bookmark'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Bookmark'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bookmark'
+          description: ''
+  /api/v1/bookmarks/{id}/:
+    get:
+      operationId: bookmarks_retrieve
+      description: Links do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este link.
+        required: true
+      tags:
+      - bookmarks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bookmark'
+          description: ''
+    put:
+      operationId: bookmarks_update
+      description: Links do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este link.
+        required: true
+      tags:
+      - bookmarks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Bookmark'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Bookmark'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Bookmark'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bookmark'
+          description: ''
+    patch:
+      operationId: bookmarks_partial_update
+      description: Links do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este link.
+        required: true
+      tags:
+      - bookmarks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBookmark'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBookmark'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBookmark'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bookmark'
+          description: ''
+    delete:
+      operationId: bookmarks_destroy
+      description: Links do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este link.
+        required: true
+      tags:
+      - bookmarks
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/bookmarks/options/:
+    get:
+      operationId: bookmarks_options_retrieve
+      description: Categorias com os rótulos.
+      tags:
+      - bookmarks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookmarkOptions'
+          description: ''
   /api/v1/dashboard/:
     get:
       operationId: dashboard_retrieve
@@ -1520,6 +1712,80 @@ components:
       - payment_date
       - payment_mode
       - value_type
+    Bookmark:
+      type: object
+      description: Um link.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        url:
+          type: string
+          format: uri
+          maxLength: 2000
+        category:
+          allOf:
+          - $ref: '#/components/schemas/BookmarkCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - category_label
+      - created_at
+      - id
+      - title
+      - updated_at
+      - url
+    BookmarkCategoryEnum:
+      enum:
+      - shopping
+      - entertainment
+      - studies
+      - social
+      - work
+      - utilities
+      - videos
+      - other
+      type: string
+      description: |-
+        * `shopping` - Compras
+        * `entertainment` - Entretenimento
+        * `studies` - Estudos
+        * `social` - Social
+        * `work` - Trabalho
+        * `utilities` - Utilitários
+        * `videos` - Vídeos
+        * `other` - Outros
+    BookmarkOptions:
+      type: object
+      description: Categorias, na ordem de exibição.
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+      required:
+      - categories
     Choice:
       type: object
       description: |-
@@ -1797,6 +2063,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Bill'
+    PaginatedBookmarkList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bookmark'
     PaginatedInstallmentGroupList:
       type: object
       required:
@@ -1947,6 +2236,42 @@ components:
       required:
       - new_password
       - new_password_confirm
+    PatchedBookmark:
+      type: object
+      description: Um link.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        url:
+          type: string
+          format: uri
+          maxLength: 2000
+        category:
+          allOf:
+          - $ref: '#/components/schemas/BookmarkCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
     PatchedProfileUpdate:
       type: object
       description: Nome, e-mail e tema (RF05.1, RF04.3). Outros campos, como ``code``,

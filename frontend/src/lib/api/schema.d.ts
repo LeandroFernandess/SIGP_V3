@@ -191,6 +191,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookmarks/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Links do usuário. */
+        get: operations["bookmarks_list"];
+        put?: never;
+        /** @description Links do usuário. */
+        post: operations["bookmarks_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookmarks/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Links do usuário. */
+        get: operations["bookmarks_retrieve"];
+        /** @description Links do usuário. */
+        put: operations["bookmarks_update"];
+        post?: never;
+        /** @description Links do usuário. */
+        delete: operations["bookmarks_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Links do usuário. */
+        patch: operations["bookmarks_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/bookmarks/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Categorias com os rótulos. */
+        get: operations["bookmarks_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/": {
         parameters: {
             query?: never;
@@ -778,6 +833,45 @@ export interface components {
             readonly amount: string | null;
             readonly currency_code: string | null;
         };
+        /** @description Um link. */
+        Bookmark: {
+            readonly id: number;
+            /** Título */
+            title: string;
+            /** Format: uri */
+            url: string;
+            /** Categoria */
+            category?: components["schemas"]["BookmarkCategoryEnum"];
+            readonly category_label: string;
+            /** Descrição */
+            description?: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `shopping` - Compras
+         *     * `entertainment` - Entretenimento
+         *     * `studies` - Estudos
+         *     * `social` - Social
+         *     * `work` - Trabalho
+         *     * `utilities` - Utilitários
+         *     * `videos` - Vídeos
+         *     * `other` - Outros
+         * @enum {string}
+         */
+        BookmarkCategoryEnum: "shopping" | "entertainment" | "studies" | "social" | "work" | "utilities" | "videos" | "other";
+        /** @description Categorias, na ordem de exibição. */
+        BookmarkOptions: {
+            readonly categories: components["schemas"]["Choice"][];
+        };
         /**
          * @description Uma escolha fixa: o valor gravado e o rótulo em português.
          *
@@ -894,6 +988,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Bill"][];
         };
+        PaginatedBookmarkList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Bookmark"][];
+        };
         PaginatedInstallmentGroupList: {
             /** @example 123 */
             count: number;
@@ -975,6 +1084,29 @@ export interface components {
         PasswordSet: {
             new_password: string;
             new_password_confirm: string;
+        };
+        /** @description Um link. */
+        PatchedBookmark: {
+            readonly id?: number;
+            /** Título */
+            title?: string;
+            /** Format: uri */
+            url?: string;
+            /** Categoria */
+            category?: components["schemas"]["BookmarkCategoryEnum"];
+            readonly category_label?: string;
+            /** Descrição */
+            description?: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at?: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at?: string;
         };
         /** @description Nome, e-mail e tema (RF05.1, RF04.3). Outros campos, como ``code``, são ignorados. */
         PatchedProfileUpdate: {
@@ -1585,6 +1717,184 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
+                };
+            };
+        };
+    };
+    bookmarks_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Sem o parâmetro, todas.
+                 *
+                 *     * `shopping` - Compras
+                 *     * `entertainment` - Entretenimento
+                 *     * `studies` - Estudos
+                 *     * `social` - Social
+                 *     * `work` - Trabalho
+                 *     * `utilities` - Utilitários
+                 *     * `videos` - Vídeos
+                 *     * `other` - Outros
+                 */
+                category?: "shopping" | "entertainment" | "studies" | "social" | "work" | "utilities" | "videos" | "other";
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedBookmarkList"];
+                };
+            };
+        };
+    };
+    bookmarks_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bookmark"];
+                "application/x-www-form-urlencoded": components["schemas"]["Bookmark"];
+                "multipart/form-data": components["schemas"]["Bookmark"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bookmark"];
+                };
+            };
+        };
+    };
+    bookmarks_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este link. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bookmark"];
+                };
+            };
+        };
+    };
+    bookmarks_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este link. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bookmark"];
+                "application/x-www-form-urlencoded": components["schemas"]["Bookmark"];
+                "multipart/form-data": components["schemas"]["Bookmark"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bookmark"];
+                };
+            };
+        };
+    };
+    bookmarks_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este link. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    bookmarks_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este link. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedBookmark"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedBookmark"];
+                "multipart/form-data": components["schemas"]["PatchedBookmark"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bookmark"];
+                };
+            };
+        };
+    };
+    bookmarks_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookmarkOptions"];
                 };
             };
         };
