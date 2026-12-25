@@ -23,6 +23,11 @@ describe("money", () => {
     expect(money("-10")).toBe(brl("-R$ 10,00"));
   });
 
+  it("zero negativo é zero, sem sinal", () => {
+    expect(money("-0.00")).toBe(brl("R$ 0,00"));
+    expect(money(-0)).toBe(brl("R$ 0,00"));
+  });
+
   it("respeita outra moeda, e sem moeda usa o real", () => {
     expect(money("1", "USD")).toBe("US$\u00a01,00");
     expect(money("1", "")).toBe(brl("R$ 1,00"));
@@ -42,12 +47,24 @@ describe("day", () => {
     expect(day("2027-01-01")).toBe("01/01/2027");
   });
 
-  it.each([null, undefined, "", "abc", "24/12/2026", "2026-12-24T10:00:00Z"])(
-    "o que não é um dia (%s) mostra um travessão",
-    (value) => {
-      expect(day(value)).toBe("—");
-    },
-  );
+  it.each([
+    null,
+    undefined,
+    "",
+    "abc",
+    "24/12/2026",
+    "2026-12-24T10:00:00Z",
+    "2026-02-31",
+    "2026-13-01",
+    "2026-00-10",
+    "2025-02-29",
+  ])("o que não é um dia (%s) mostra um travessão", (value) => {
+    expect(day(value)).toBe("—");
+  });
+
+  it("aceita o 29 de fevereiro de um ano bissexto", () => {
+    expect(day("2024-02-29")).toBe("29/02/2024");
+  });
 });
 
 describe("date e moment", () => {
@@ -59,9 +76,18 @@ describe("date e moment", () => {
     expect(moment("2026-12-24T12:30:00Z")).toBe("24/12/2026, 09:30");
   });
 
-  it.each([null, undefined, "", "abc"])("sem instante válido (%s), um travessão", (value) => {
-    expect(date(value)).toBe("—");
-    expect(moment(value)).toBe("—");
+  it.each([null, undefined, "", "abc", "2026-02-30T12:00:00Z", "2026-04-31T12:00:00Z"])(
+    "sem instante válido (%s), um travessão",
+    (value) => {
+      expect(date(value)).toBe("—");
+      expect(moment(value)).toBe("—");
+    },
+  );
+
+  it("uma data sem hora é o próprio dia, sem voltar por causa do fuso", () => {
+    expect(date("2026-12-24")).toBe("24/12/2026");
+    expect(moment("2026-12-24")).toBe("24/12/2026");
+    expect(date("2026-02-31")).toBe("—");
   });
 });
 
@@ -85,6 +111,11 @@ describe("parseMoney", () => {
     ["12345678901", "12345678901.00"],
   ])("%j vira %j", (text, expected) => {
     expect(parseMoney(text)).toBe(expected);
+  });
+
+  it("zero negativo é zero", () => {
+    expect(parseMoney("-0,00")).toBe("0.00");
+    expect(parseMoney("-0")).toBe("0.00");
   });
 
   it.each(["", "   "])("vazio (%j) é sem preço", (text) => {
@@ -123,6 +154,11 @@ describe("moneyInput", () => {
     expect(moneyInput("-5.00")).toBe("-5,00");
     expect(moneyInput(null)).toBe("");
     expect(moneyInput(undefined)).toBe("");
+  });
+
+  it("o que não é um número fica vazio, nunca NaN", () => {
+    expect(moneyInput("abc")).toBe("");
+    expect(moneyInput("Infinity")).toBe("");
   });
 
   it("o que sai volta igual pelo parseMoney", () => {

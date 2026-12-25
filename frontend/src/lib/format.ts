@@ -8,6 +8,17 @@ const TIME_ZONE = "America/Sao_Paulo";
 /** O que mostrar quando não há valor (nunca `NaN` nem `Invalid Date`). */
 const EMPTY = "—";
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Um dia que existe no calendário: mês de 1 a 12 e dia dentro do mês (bissexto incluso). */
+const isCalendarDay = (year: number, month: number, day: number): boolean => {
+  if (month < 1 || month > 12 || day < 1) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+};
+
 const DATE: Intl.DateTimeFormatOptions = {
   timeZone: TIME_ZONE,
   day: "2-digit",
@@ -28,17 +39,24 @@ export function money(value: string | number | null | undefined, currency = "BRL
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: currency || "BRL",
-  }).format(number);
+  }).format(number === 0 ? 0 : number);
 }
 
 /** `"2026-12-24"` → `24/12/2026`. Sem `Date`: um dia não tem fuso. */
 export function day(value: string | null | undefined): string {
-  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
-  return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : EMPTY;
+  const parts = DATE_ONLY.exec(value ?? "");
+  if (!parts) return EMPTY;
+  const valid = isCalendarDay(Number(parts[1]), Number(parts[2]), Number(parts[3]));
+  return valid ? `${parts[3]}/${parts[2]}/${parts[1]}` : EMPTY;
 }
 
 const instantIn = (value: string | null | undefined, options: Intl.DateTimeFormatOptions) => {
-  const instant = new Date(value ?? "");
+  const text = value ?? "";
+  // Sem hora, a data é o próprio dia: interpretada como UTC, voltaria um dia em São Paulo.
+  if (DATE_ONLY.test(text)) return day(text);
+  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
+  if (!parts || !isCalendarDay(Number(parts[1]), Number(parts[2]), Number(parts[3]))) return EMPTY;
+  const instant = new Date(text);
   return Number.isNaN(instant.getTime()) ? EMPTY : instant.toLocaleString("pt-BR", options);
 };
 
@@ -68,10 +86,15 @@ export function parseMoney(text: string): string | null | undefined {
   if (!match) return undefined;
   const [, sign = "", whole = "", cents = ""] = match;
   const digits = whole.replaceAll(".", "").replace(/^0+(?=\d)/, "");
-  return `${sign}${digits}.${cents.padEnd(2, "0")}`;
+  const decimal = `${digits}.${cents.padEnd(2, "0")}`;
+  // "-0,00" é zero, não um valor negativo.
+  return sign && !/^0+\.0+$/.test(decimal) ? `-${decimal}` : decimal;
 }
 
 /** O decimal da API como o texto do campo: `"1234.50"` → `"1.234,50"`; nulo é vazio. */
 export function moneyInput(value: string | null | undefined): string {
-  return value ? DECIMAL.format(Number(value)) : "";
+  if (!value) return "";
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "";
+  return DECIMAL.format(number === 0 ? 0 : number);
 }
