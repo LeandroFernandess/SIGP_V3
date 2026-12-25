@@ -1,6 +1,7 @@
 # Desenvolvimento (PRD §14.3). Todas as portas ficam só em 127.0.0.1.
 services:
   app:
+    restart: unless-stopped
     build:
       context: .
       target: backend-dev
@@ -29,6 +30,7 @@ services:
         condition: service_healthy
 
   frontend:
+    restart: unless-stopped
     image: node:26-slim
     working_dir: /app/frontend
     command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
@@ -44,6 +46,7 @@ services:
       - app
 
   db:
+    restart: unless-stopped
     image: postgres:18
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
