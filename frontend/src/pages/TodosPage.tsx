@@ -27,6 +27,7 @@ import {
 } from "../features/todos/api";
 import { TodoForm } from "../features/todos/TodoForm";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { date } from "../lib/format";
 import { FormError } from "./auth/AuthLayout";
 
 const STATUS_COUNTER: Record<TodoStatus, keyof TodoCounters> = {
@@ -34,8 +35,6 @@ const STATUS_COUNTER: Record<TodoStatus, keyof TodoCounters> = {
   pending: "pending",
   completed: "completed",
 };
-
-const date = (value: string) => new Date(value).toLocaleDateString("pt-BR");
 
 /** Filtros de status (com os contadores), categoria e prioridade (RF07). */
 function Filters({

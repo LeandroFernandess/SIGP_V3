@@ -1,26 +1,11 @@
-/* Como as Finanças aparecem: R$ e datas em pt-BR, no fuso de São Paulo (RNF06). */
+/*
+ * Como as Finanças mostram um lançamento. Moeda e datas vêm de `lib/format`,
+ * reexportadas aqui para as telas da seção.
+ */
+import { money } from "../../lib/format";
 import type { Transaction } from "./api";
 
-/** `"1248.73"` → `R$ 1.248,73`. */
-export const money = (value: string | number, currency = "BRL") =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: currency || "BRL" }).format(
-    Number(value),
-  );
-
-/** `"2026-12-24"` → `24/12/2026`. Sem `Date`: um dia não tem fuso. */
-export const day = (value: string | null | undefined) =>
-  value ? value.split("-").reverse().join("/") : "—";
-
-/** Um instante da API como data e hora de São Paulo. */
-export const moment = (value: string) =>
-  new Date(value).toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export { day, money, moment } from "../../lib/format";
 
 /** O sentido de um lançamento para quem lê. */
 export interface Movement {

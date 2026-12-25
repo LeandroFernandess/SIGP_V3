@@ -1,0 +1,133 @@
+/* Moeda e datas em pt-BR (CA-RNF.4) e o preço digitado virando texto decimal. */
+import { describe, expect, it } from "vitest";
+
+import { date, day, money, moneyInput, moment, parseMoney } from "../lib/format";
+
+/** O Intl separa "R$" do número com um espaço sem quebra. */
+const brl = (text: string) => text.replace("R$ ", "R$\u00a0");
+
+describe("money", () => {
+  it.each([
+    ["1234.56", "R$ 1.234,56"],
+    ["0.00", "R$ 0,00"],
+    ["0", "R$ 0,00"],
+    ["0.5", "R$ 0,50"],
+    ["1234567.8", "R$ 1.234.567,80"],
+    ["9999999999.99", "R$ 9.999.999.999,99"],
+    [1234.56, "R$ 1.234,56"],
+  ])("%s vira %s (CA-RNF.4)", (value, expected) => {
+    expect(money(value)).toBe(brl(expected));
+  });
+
+  it("mostra o sinal de um valor negativo", () => {
+    expect(money("-10")).toBe(brl("-R$ 10,00"));
+  });
+
+  it("respeita outra moeda, e sem moeda usa o real", () => {
+    expect(money("1", "USD")).toBe("US$\u00a01,00");
+    expect(money("1", "")).toBe(brl("R$ 1,00"));
+  });
+
+  it.each([null, undefined, "", "   ", "abc", Number.NaN, Number.POSITIVE_INFINITY])(
+    "sem valor (%s) mostra um travessão, nunca NaN",
+    (value) => {
+      expect(money(value)).toBe("—");
+    },
+  );
+});
+
+describe("day", () => {
+  it("um dia da API vira dd/mm/aaaa, sem fuso (CA-RNF.4)", () => {
+    expect(day("2026-12-24")).toBe("24/12/2026");
+    expect(day("2027-01-01")).toBe("01/01/2027");
+  });
+
+  it.each([null, undefined, "", "abc", "24/12/2026", "2026-12-24T10:00:00Z"])(
+    "o que não é um dia (%s) mostra um travessão",
+    (value) => {
+      expect(day(value)).toBe("—");
+    },
+  );
+});
+
+describe("date e moment", () => {
+  it("usam o fuso de São Paulo, não o de quem roda", () => {
+    // 02:00 em UTC ainda é o dia anterior em São Paulo.
+    expect(date("2026-12-24T02:00:00Z")).toBe("23/12/2026");
+    expect(date("2027-01-01T02:59:59Z")).toBe("31/12/2026");
+    expect(date("2027-01-01T03:00:00Z")).toBe("01/01/2027");
+    expect(moment("2026-12-24T12:30:00Z")).toBe("24/12/2026, 09:30");
+  });
+
+  it.each([null, undefined, "", "abc"])("sem instante válido (%s), um travessão", (value) => {
+    expect(date(value)).toBe("—");
+    expect(moment(value)).toBe("—");
+  });
+});
+
+describe("parseMoney", () => {
+  it.each([
+    ["1.234,56", "1234.56"],
+    ["1234,56", "1234.56"],
+    ["1.234", "1234.00"],
+    ["1234", "1234.00"],
+    ["0,00", "0.00"],
+    ["0", "0.00"],
+    ["0,5", "0.50"],
+    ["007,1", "7.10"],
+    ["  12,00  ", "12.00"],
+    ["R$ 1.234,56", "1234.56"],
+    ["R$\u00a01.234,56", "1234.56"],
+    ["r$10", "10.00"],
+    ["1.234.567,89", "1234567.89"],
+    // Quem recusa o negativo é a API, com a mensagem dela no campo.
+    ["-5", "-5.00"],
+    ["12345678901", "12345678901.00"],
+  ])("%j vira %j", (text, expected) => {
+    expect(parseMoney(text)).toBe(expected);
+  });
+
+  it.each(["", "   "])("vazio (%j) é sem preço", (text) => {
+    expect(parseMoney(text)).toBeNull();
+  });
+
+  it.each([
+    "abc",
+    "1.5",
+    "12.50",
+    "1.23.456",
+    "1,234",
+    "1,2,3",
+    "1.000.00",
+    "12.34,0",
+    "1234.567",
+    "1e3",
+    "NaN",
+    "Infinity",
+    "R$",
+    ",",
+    ",5",
+    "5,",
+    "1 000",
+    "--1",
+  ])("o que não é um valor em pt-BR (%j) é recusado, sem adivinhar", (text) => {
+    expect(parseMoney(text)).toBeUndefined();
+  });
+});
+
+describe("moneyInput", () => {
+  it("prepara o texto do campo a partir do decimal da API", () => {
+    expect(moneyInput("1234.50")).toBe("1.234,50");
+    expect(moneyInput("0.00")).toBe("0,00");
+    expect(moneyInput("9999999999.99")).toBe("9.999.999.999,99");
+    expect(moneyInput("-5.00")).toBe("-5,00");
+    expect(moneyInput(null)).toBe("");
+    expect(moneyInput(undefined)).toBe("");
+  });
+
+  it("o que sai volta igual pelo parseMoney", () => {
+    for (const value of ["0.00", "7.10", "1234.56", "1234567.89"]) {
+      expect(parseMoney(moneyInput(value))).toBe(value);
+    }
+  });
+});
