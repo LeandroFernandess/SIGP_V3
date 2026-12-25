@@ -10,6 +10,7 @@ import { NotFoundContent } from "../../pages/NotFoundPage";
 import { SectionPlaceholderPage } from "../../pages/SectionPlaceholderPage";
 import { ShoppingPage } from "../../pages/ShoppingPage";
 import { TodosPage } from "../../pages/TodosPage";
+import { WishlistPage } from "../../pages/WishlistPage";
 import { useTabActive } from "../../tabs/context";
 import { useSections } from "./catalog";
 
@@ -19,6 +20,7 @@ const PAGES: Partial<Record<SectionKey, (props: { label: string }) => ReactNode>
   finances: FinancesPage,
   shopping: ShoppingPage,
   todos: TodosPage,
+  wishlist: WishlistPage,
 };
 
 /** Tela de uma seção, só para quem a tem ativa (RF03.7, CA-03.4). */
