@@ -92,6 +92,25 @@ class CreateTests(WishlistApiTestCase):
 
         self.assertFalse(WishlistItem.objects.exists())
 
+    def test_a_negative_price_answers_with_the_correct_typo_fixed(self) -> None:
+        """A mensagem de campo em português sai sem o erro de digitação do catálogo do DRF."""
+        response = self.api.post(URL, {"title": "x", "estimated_price": "-1"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["fields"]["estimated_price"],
+            ["Certifique-se de que este valor seja maior ou igual a 0."],
+        )
+
+    def test_a_negative_zero_is_stored_and_answered_as_zero(self) -> None:
+        response = self.api.post(URL, {"title": "x", "estimated_price": "-0.00"})
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["estimated_price"], "0.00")
+        self.assertEqual(
+            WishlistItem.objects.get(pk=response.json()["id"]).estimated_price, Decimal("0.00")
+        )
+
     def test_the_database_also_refuses_a_negative_price(self) -> None:
         """CA-14.1 sem passar pelo serializer."""
         with self.assertRaisesMessage(IntegrityError, "wishlist_item_price_not_negative"):

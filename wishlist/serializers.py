@@ -28,8 +28,17 @@ class WishlistItemSerializer(serializers.ModelSerializer[WishlistItem]):
         min_value=Decimal("0"),
         required=False,
         allow_null=True,
+        error_messages={
+            "min_value": "Certifique-se de que este valor seja maior ou igual a {min_value}."
+        },
     )
     priority_label = serializers.CharField(source="get_priority_display", read_only=True)
+
+    def validate_estimated_price(self, value: Decimal | None) -> Decimal | None:
+        """Zero negativo é zero: o banco gravaria ``0.00`` e a resposta sairia ``-0.00``."""
+        if value is not None and value == 0:
+            return Decimal("0.00")
+        return value
 
     class Meta:
         model = WishlistItem
