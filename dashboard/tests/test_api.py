@@ -313,6 +313,34 @@ class IncomeAndReminderCardTests(DashboardTestCase):
             self.add_reminder(self.user, "um", date(2026, 1, 1))
             self.assertEqual(self.card("reminders")["summary"], "1 vencido")
 
+    def test_one_time_reminders_count_until_they_are_done(self) -> None:
+        """CA-15.4: o único vence no próprio dia e, feito, sai da contagem."""
+        self.add_reminder(
+            self.user,
+            "exame",
+            date(2026, 12, 20),
+            repeat=False,
+            interval_value=None,
+            interval_unit=None,
+        )  # venceu em 20/12: vencido
+        self.add_reminder(
+            self.user,
+            "consulta",
+            date(2026, 12, 30),
+            repeat=False,
+            interval_value=None,
+            interval_unit=None,
+        )  # 5 dias: próximo
+
+        with mock.patch("reminders.services.today", return_value=date(2026, 12, 25)):
+            self.assertEqual(self.card("reminders")["summary"], "1 vencido, 1 próximo")
+
+            Reminder.objects.filter(title="exame").update(done_on=date(2026, 12, 23))
+            self.assertEqual(self.card("reminders")["summary"], "0 vencidos, 1 próximo")
+
+            Reminder.objects.filter(title="consulta").update(done_on=date(2026, 12, 25))
+            self.assertEqual(self.card("reminders")["summary"], "0 vencidos")
+
     def test_the_order_is_the_catalog_one_and_a_disabled_section_has_no_card(self) -> None:
         self.assertEqual([card["key"] for card in self.cards()], ["income", "reminders"])
 

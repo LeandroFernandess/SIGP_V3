@@ -3465,26 +3465,40 @@ components:
         category_label:
           type: string
           readOnly: true
+        repeat:
+          type: boolean
+          title: Repete
         interval_value:
           type: integer
           maximum: 1000
           minimum: 1
+          nullable: true
           title: Intervalo
         interval_unit:
-          allOf:
-          - $ref: '#/components/schemas/IntervalUnitEnum'
+          nullable: true
           title: Unidade do intervalo
+          oneOf:
+          - $ref: '#/components/schemas/IntervalUnitEnum'
+          - $ref: '#/components/schemas/NullEnum'
         interval_unit_label:
           type: string
           readOnly: true
+          nullable: true
         interval_label:
           type: string
-          description: 'Ex.: "a cada 2 meses".'
+          description: 'Ex.: "a cada 2 meses"; "única vez" no lembrete único.'
           readOnly: true
         last_done_on:
           type: string
           format: date
-          title: Última vez
+          title: Data
+          description: Última vez nos que repetem; o dia de fazer no lembrete único.
+        done_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Feito em
         notes:
           type: string
           title: Observações
@@ -3492,16 +3506,17 @@ components:
         next_due_on:
           type: string
           format: date
-          description: Última vez + intervalo (RF15).
+          description: Última vez + intervalo; no lembrete único, a própria data (RF15).
           readOnly: true
         status:
           allOf:
           - $ref: '#/components/schemas/ReminderStatusEnum'
-          description: overdue (vencido), upcoming (próximo) ou on_time (em dia).
+          description: overdue (vencido), upcoming (próximo), on_time (em dia) ou
+            done (feito).
           readOnly: true
         status_label:
           type: string
-          description: Vencido, Próximo ou Em dia.
+          description: Vencido, Próximo, Em dia ou Feito.
           readOnly: true
         created_at:
           type: string
@@ -3705,26 +3720,40 @@ components:
         category_label:
           type: string
           readOnly: true
+        repeat:
+          type: boolean
+          title: Repete
         interval_value:
           type: integer
           maximum: 1000
           minimum: 1
+          nullable: true
           title: Intervalo
         interval_unit:
-          allOf:
-          - $ref: '#/components/schemas/IntervalUnitEnum'
+          nullable: true
           title: Unidade do intervalo
+          oneOf:
+          - $ref: '#/components/schemas/IntervalUnitEnum'
+          - $ref: '#/components/schemas/NullEnum'
         interval_unit_label:
           type: string
           readOnly: true
+          nullable: true
         interval_label:
           type: string
-          description: 'Ex.: "a cada 2 meses".'
+          description: 'Ex.: "a cada 2 meses"; "única vez" no lembrete único.'
           readOnly: true
         last_done_on:
           type: string
           format: date
-          title: Última vez
+          title: Data
+          description: Última vez nos que repetem; o dia de fazer no lembrete único.
+        done_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Feito em
         notes:
           type: string
           title: Observações
@@ -3732,16 +3761,17 @@ components:
         next_due_on:
           type: string
           format: date
-          description: Última vez + intervalo (RF15).
+          description: Última vez + intervalo; no lembrete único, a própria data (RF15).
           readOnly: true
         status:
           allOf:
           - $ref: '#/components/schemas/ReminderStatusEnum'
-          description: overdue (vencido), upcoming (próximo) ou on_time (em dia).
+          description: overdue (vencido), upcoming (próximo), on_time (em dia) ou
+            done (feito).
           readOnly: true
         status_label:
           type: string
-          description: Vencido, Próximo ou Em dia.
+          description: Vencido, Próximo, Em dia ou Feito.
           readOnly: true
         created_at:
           type: string
@@ -3756,11 +3786,10 @@ components:
       required:
       - category_label
       - created_at
+      - done_on
       - id
       - interval_label
-      - interval_unit
       - interval_unit_label
-      - interval_value
       - last_done_on
       - next_due_on
       - status
@@ -3812,6 +3841,7 @@ components:
       - overdue
       - upcoming
       - on_time
+      - done
     Salary:
       type: object
       description: O salário gravado; ``amount`` nulo enquanto não houver (RF09).

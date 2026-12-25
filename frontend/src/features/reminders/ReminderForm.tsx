@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 
+import { Checkbox } from "../../components/Checkbox";
 import { Input } from "../../components/Input";
 import { Select } from "../../components/Select";
 import { Textarea } from "../../components/Textarea";
@@ -17,6 +18,8 @@ interface FormValues {
   unit: string;
   lastDone: string;
   notes: string;
+  /** Marcado: lembrete único, sem intervalo (RF15). */
+  oneTime: boolean;
 }
 
 const EMPTY: FormValues = {
@@ -26,6 +29,7 @@ const EMPTY: FormValues = {
   unit: "months",
   lastDone: "",
   notes: "",
+  oneTime: false,
 };
 
 const INVALID_INTERVAL = "Informe um número inteiro de 1 a 1.000.";
@@ -35,10 +39,11 @@ const valuesOf = (reminder: Reminder | undefined): FormValues =>
     ? {
         title: reminder.title,
         category: reminder.category ?? "other",
-        interval: String(reminder.interval_value),
-        unit: reminder.interval_unit,
+        interval: String(reminder.interval_value ?? 1),
+        unit: reminder.interval_unit ?? "months",
         lastDone: reminder.last_done_on,
         notes: reminder.notes ?? "",
+        oneTime: reminder.repeat === false,
       }
     : { ...EMPTY, lastDone: today() };
 
@@ -48,14 +53,19 @@ const toApi = ({
   lastDone,
   category,
   unit,
+  oneTime,
   ...values
 }: Partial<FormValues>): Partial<ReminderValues> => ({
   ...values,
+  ...(oneTime !== undefined && { repeat: !oneTime }),
   ...(category !== undefined && { category: category as ReminderValues["category"] }),
-  ...(unit !== undefined && { interval_unit: unit as ReminderValues["interval_unit"] }),
-  ...(interval !== undefined && { interval_value: Number(interval) }),
+  ...(!oneTime && unit !== undefined && { interval_unit: unit as ReminderValues["interval_unit"] }),
+  ...(!oneTime && interval !== undefined && { interval_value: Number(interval) }),
   ...(lastDone !== undefined && { last_done_on: lastDone }),
 });
+
+const isInterval = (interval: string) =>
+  /^\d+$/.test(interval) && Number(interval) >= 1 && Number(interval) <= 1000;
 
 /** Propriedades do {@link ReminderForm}. */
 export interface ReminderFormProps {
@@ -86,13 +96,19 @@ export function ReminderForm({ reminder, options, onSaved, onCancel }: ReminderF
       return;
     }
     const interval = values.interval.trim();
-    if (!/^\d+$/.test(interval) || Number(interval) < 1 || Number(interval) > 1000) {
+    if (!values.oneTime && !isInterval(interval)) {
       setIntervalError(INVALID_INTERVAL);
       intervalField.current?.focus();
       return;
     }
+    const payload = reminder ? toApi(changed) : toApi({ ...values, interval });
+    if (reminder && !values.oneTime && initial.oneTime) {
+      // Voltar a repetir precisa do intervalo: os campos escondidos vêm preenchidos.
+      payload.interval_value = Number(interval);
+      payload.interval_unit = values.unit as ReminderValues["interval_unit"];
+    }
     save.mutate(
-      { id: reminder?.id, values: toApi(reminder ? changed : { ...values, interval }) },
+      { id: reminder?.id, values: payload },
       {
         onSuccess: () => {
           onSaved(!reminder);
@@ -120,6 +136,14 @@ export function ReminderForm({ reminder, options, onSaved, onCancel }: ReminderF
         }}
         error={fieldError(save.error, "title")}
       />
+      <Checkbox
+        label="Lembrete único"
+        checked={values.oneTime}
+        onChange={(event) => {
+          setIntervalError(undefined);
+          set("oneTime", event.target.checked);
+        }}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Select
           label="Categoria"
@@ -130,34 +154,37 @@ export function ReminderForm({ reminder, options, onSaved, onCancel }: ReminderF
           }}
           error={fieldError(save.error, "category")}
         />
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            ref={intervalField}
-            label="Intervalo"
-            hint="A cada"
-            required
-            inputMode="numeric"
-            autoComplete="off"
-            value={values.interval}
-            onChange={(event) => {
-              setIntervalError(undefined);
-              set("interval", event.target.value);
-            }}
-            error={intervalError ?? fieldError(save.error, "interval_value")}
-          />
-          <Select
-            label="Unidade"
-            options={options?.units ?? []}
-            value={values.unit}
-            onChange={(event) => {
-              set("unit", event.target.value);
-            }}
-            error={fieldError(save.error, "interval_unit")}
-          />
-        </div>
+        {!values.oneTime && (
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              ref={intervalField}
+              label="Intervalo"
+              hint="A cada"
+              required
+              inputMode="numeric"
+              autoComplete="off"
+              value={values.interval}
+              onChange={(event) => {
+                setIntervalError(undefined);
+                set("interval", event.target.value);
+              }}
+              error={intervalError ?? fieldError(save.error, "interval_value")}
+            />
+            <Select
+              label="Unidade"
+              options={options?.units ?? []}
+              value={values.unit}
+              onChange={(event) => {
+                set("unit", event.target.value);
+              }}
+              error={fieldError(save.error, "interval_unit")}
+            />
+          </div>
+        )}
       </div>
       <Input
-        label="Última vez"
+        label={values.oneTime ? "Data" : "Última vez"}
+        hint={values.oneTime ? "Não se repete" : undefined}
         required
         type="date"
         value={values.lastDone}

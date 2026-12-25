@@ -29,6 +29,7 @@ const STATUS_TONE: Record<ReminderStatus, BadgeTone> = {
   overdue: "danger",
   upcoming: "warning",
   on_time: "success",
+  done: "neutral",
 };
 
 const columns: ListColumn<Reminder>[] = [
@@ -42,6 +43,7 @@ const columns: ListColumn<Reminder>[] = [
         <p className="font-semibold">{reminder.title}</p>
         <p className="text-sm text-fg-soft">
           {reminder.category_label} · {reminder.interval_label}
+          {reminder.done_on && ` · feito em ${day(reminder.done_on)}`}
         </p>
         {reminder.notes && (
           <p className="text-sm whitespace-pre-line text-fg-soft">{reminder.notes}</p>
@@ -53,13 +55,13 @@ const columns: ListColumn<Reminder>[] = [
     key: "last",
     header: "Última vez",
     className: "whitespace-nowrap",
-    render: (reminder) => day(reminder.last_done_on),
+    render: (reminder) => (reminder.repeat === false ? "—" : day(reminder.last_done_on)),
   },
   {
     key: "next",
     header: "Próximo",
     className: "whitespace-nowrap",
-    render: (reminder) => day(reminder.next_due_on),
+    render: (reminder) => (reminder.done_on ? "—" : day(reminder.next_due_on)),
   },
   {
     key: "status",
@@ -142,7 +144,7 @@ export function RemindersPage({ label }: { label: string }) {
         <EmptyState
           illustration="reminders"
           title="Nenhum lembrete ainda"
-          description="Use “Novo lembrete” para acompanhar o que se repete."
+          description="Use “Novo lembrete” para acompanhar o que se repete ou marcar algo uma vez só."
         />
       ) : list.isError && !list.data ? (
         <LoadError
@@ -161,27 +163,35 @@ export function RemindersPage({ label }: { label: string }) {
             loading={!list.data}
             actions={(reminder) => (
               <div className="flex flex-wrap justify-end gap-1">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  aria-label={`Feito hoje: ${reminder.title}`}
-                  onClick={(event) => {
-                    focus.watch(event.currentTarget);
-                    done.mutate(reminder.id, {
-                      onSuccess: () => {
-                        toast({ tone: "success", message: "Lembrete marcado como feito hoje." });
-                      },
-                      onError: (error) => {
-                        toast({
-                          tone: "error",
-                          message: formError(error) ?? error.message,
-                        });
-                      },
-                    });
-                  }}
-                >
-                  Feito hoje
-                </Button>
+                {reminder.status !== "done" && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={`Feito hoje: ${reminder.title}`}
+                    onClick={(event) => {
+                      focus.watch(event.currentTarget);
+                      done.mutate(reminder.id, {
+                        onSuccess: () => {
+                          toast({
+                            tone: "success",
+                            message:
+                              reminder.repeat === false
+                                ? "Lembrete concluído."
+                                : "Lembrete marcado como feito hoje.",
+                          });
+                        },
+                        onError: (error) => {
+                          toast({
+                            tone: "error",
+                            message: formError(error) ?? error.message,
+                          });
+                        },
+                      });
+                    }}
+                  >
+                    Feito hoje
+                  </Button>
+                )}
                 <IconButton
                   icon="pencil"
                   label={`Editar ${reminder.title}`}

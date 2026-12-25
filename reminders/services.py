@@ -19,6 +19,9 @@ SECTION_KEY = "reminders"
 #: Vence em até 7 dias: "próximo" (RF15, CA-15.3).
 UPCOMING_DAYS = 7
 
+#: Rótulo do lembrete único, no lugar do intervalo.
+ONE_TIME_LABEL = "única vez"
+
 _UNIT_NOUNS: dict[str, tuple[str, str]] = {
     Reminder.IntervalUnit.DAYS: ("dia", "dias"),
     Reminder.IntervalUnit.WEEKS: ("semana", "semanas"),
@@ -33,6 +36,7 @@ class ReminderStatus(models.TextChoices):
     OVERDUE = "overdue", "Vencido"
     UPCOMING = "upcoming", "Próximo"
     ON_TIME = "on_time", "Em dia"
+    DONE = "done", "Feito"
 
 
 @dataclass(frozen=True)
@@ -90,18 +94,31 @@ def compute_status(next_due_on: date, reference: date | None = None) -> str:
 
 
 def summarize(reminder: Reminder, reference: date | None = None) -> ReminderSummary:
-    """Calcula o vencimento e a situação de um lembrete."""
-    next_due_on = compute_next_due(
-        reminder.last_done_on, reminder.interval_value, reminder.interval_unit
-    )
-    status = compute_status(next_due_on, reference)
+    """Calcula o vencimento e a situação de um lembrete.
+
+    O lembrete único vence no próprio dia e, depois de feito, fica com a situação
+    ``done`` (RF15, CA-15.4).
+    """
+    if not reminder.repeat:
+        next_due_on = reminder.last_done_on
+    else:
+        interval_value, interval_unit = reminder.interval_value, reminder.interval_unit
+        if interval_value is None or interval_unit is None:
+            raise ValueError("Lembrete que repete precisa de intervalo e unidade.")
+        next_due_on = compute_next_due(reminder.last_done_on, interval_value, interval_unit)
+    if reminder.done_on is not None:
+        status: str = ReminderStatus.DONE
+    else:
+        status = compute_status(next_due_on, reference)
     return ReminderSummary(
         next_due_on=next_due_on, status=status, status_label=str(ReminderStatus(status).label)
     )
 
 
-def interval_label(interval_value: int, interval_unit: str) -> str:
-    """``2, months`` → ``a cada 2 meses``; ``1, months`` → ``a cada 1 mês``."""
+def interval_label(interval_value: int | None, interval_unit: str | None) -> str:
+    """``2, months`` → ``a cada 2 meses``; sem intervalo, ``única vez``."""
+    if interval_value is None or interval_unit is None:
+        return ONE_TIME_LABEL
     singular, plural = _UNIT_NOUNS[interval_unit]
     return f"a cada {interval_value} {singular if interval_value == 1 else plural}"
 
@@ -111,14 +128,9 @@ def counts(user: User, reference: date | None = None) -> ReminderCounts:
     current = reference or today()
     overdue = upcoming = 0
     for reminder in Reminder.objects.for_user(user).only(
-        "last_done_on", "interval_value", "interval_unit"
+        "repeat", "last_done_on", "interval_value", "interval_unit", "done_on"
     ):
-        status = compute_status(
-            compute_next_due(
-                reminder.last_done_on, reminder.interval_value, reminder.interval_unit
-            ),
-            current,
-        )
+        status = summarize(reminder, current).status
         if status == ReminderStatus.OVERDUE:
             overdue += 1
         elif status == ReminderStatus.UPCOMING:
@@ -133,11 +145,18 @@ def create_reminder(user: User, data: Mapping[str, Any]) -> Reminder:
 
 
 def update_reminder(user: User, pk: int, data: Mapping[str, Any]) -> Reminder:
-    """Grava os campos informados, sobre o lembrete relido dentro da trava."""
+    """Grava os campos informados, sobre o lembrete relido dentro da trava.
+
+    Voltar a repetir apaga a marca de feito; mudar a data de um único já feito o reabre
+    (RF15).
+    """
     with section_write(user, SECTION_KEY):
         reminder = _own(user, pk)
+        previous_due = reminder.last_done_on
         for field, value in data.items():
             setattr(reminder, field, value)
+        if reminder.repeat or reminder.last_done_on != previous_due:
+            reminder.done_on = None
         reminder.save()
         return reminder
 
@@ -149,11 +168,19 @@ def delete_reminder(user: User, pk: int) -> None:
 
 
 def mark_done(user: User, pk: int) -> Reminder:
-    """Feito hoje: a última vez vira hoje em São Paulo e o status é recalculado (CA-15.2)."""
+    """Feito hoje (CA-15.2 e CA-15.4).
+
+    Nos que repetem, a última vez vira hoje em São Paulo; no lembrete único, ele fica
+    feito na data em que foi concluído (repetir não muda nada).
+    """
     with section_write(user, SECTION_KEY):
         reminder = _own(user, pk)
-        reminder.last_done_on = today()
-        reminder.save(update_fields=["last_done_on", "updated_at"])
+        if reminder.repeat:
+            reminder.last_done_on = today()
+            reminder.save(update_fields=["last_done_on", "updated_at"])
+        elif reminder.done_on is None:
+            reminder.done_on = today()
+            reminder.save(update_fields=["done_on", "updated_at"])
         return reminder
 
 

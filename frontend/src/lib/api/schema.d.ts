@@ -1656,28 +1656,36 @@ export interface components {
             /** Categoria */
             category?: components["schemas"]["ReminderCategoryEnum"];
             readonly category_label?: string;
+            /** Repete */
+            repeat?: boolean;
             /** Intervalo */
-            interval_value?: number;
+            interval_value?: number | null;
             /** Unidade do intervalo */
-            interval_unit?: components["schemas"]["IntervalUnitEnum"];
-            readonly interval_unit_label?: string;
-            /** @description Ex.: "a cada 2 meses". */
+            interval_unit?: (components["schemas"]["IntervalUnitEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly interval_unit_label?: string | null;
+            /** @description Ex.: "a cada 2 meses"; "única vez" no lembrete único. */
             readonly interval_label?: string;
             /**
-             * Última vez
+             * Data
              * Format: date
+             * @description Última vez nos que repetem; o dia de fazer no lembrete único.
              */
             last_done_on?: string;
+            /**
+             * Feito em
+             * Format: date
+             */
+            readonly done_on?: string | null;
             /** Observações */
             notes?: string;
             /**
              * Format: date
-             * @description Última vez + intervalo (RF15).
+             * @description Última vez + intervalo; no lembrete único, a própria data (RF15).
              */
             readonly next_due_on?: string;
-            /** @description overdue (vencido), upcoming (próximo) ou on_time (em dia). */
+            /** @description overdue (vencido), upcoming (próximo), on_time (em dia) ou done (feito). */
             readonly status?: components["schemas"]["ReminderStatusEnum"];
-            /** @description Vencido, Próximo ou Em dia. */
+            /** @description Vencido, Próximo, Em dia ou Feito. */
             readonly status_label?: string;
             /**
              * Criado em
@@ -1795,28 +1803,36 @@ export interface components {
             /** Categoria */
             category?: components["schemas"]["ReminderCategoryEnum"];
             readonly category_label: string;
+            /** Repete */
+            repeat?: boolean;
             /** Intervalo */
-            interval_value: number;
+            interval_value?: number | null;
             /** Unidade do intervalo */
-            interval_unit: components["schemas"]["IntervalUnitEnum"];
-            readonly interval_unit_label: string;
-            /** @description Ex.: "a cada 2 meses". */
+            interval_unit?: (components["schemas"]["IntervalUnitEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly interval_unit_label: string | null;
+            /** @description Ex.: "a cada 2 meses"; "única vez" no lembrete único. */
             readonly interval_label: string;
             /**
-             * Última vez
+             * Data
              * Format: date
+             * @description Última vez nos que repetem; o dia de fazer no lembrete único.
              */
             last_done_on: string;
+            /**
+             * Feito em
+             * Format: date
+             */
+            readonly done_on: string | null;
             /** Observações */
             notes?: string;
             /**
              * Format: date
-             * @description Última vez + intervalo (RF15).
+             * @description Última vez + intervalo; no lembrete único, a própria data (RF15).
              */
             readonly next_due_on: string;
-            /** @description overdue (vencido), upcoming (próximo) ou on_time (em dia). */
+            /** @description overdue (vencido), upcoming (próximo), on_time (em dia) ou done (feito). */
             readonly status: components["schemas"]["ReminderStatusEnum"];
-            /** @description Vencido, Próximo ou Em dia. */
+            /** @description Vencido, Próximo, Em dia ou Feito. */
             readonly status_label: string;
             /**
              * Criado em
@@ -1846,7 +1862,7 @@ export interface components {
             readonly statuses: components["schemas"]["Choice"][];
         };
         /** @enum {string} */
-        ReminderStatusEnum: "overdue" | "upcoming" | "on_time";
+        ReminderStatusEnum: "overdue" | "upcoming" | "on_time" | "done";
         /** @description O salário gravado; ``amount`` nulo enquanto não houver (RF09). */
         Salary: {
             /** Format: decimal */

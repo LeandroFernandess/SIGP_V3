@@ -341,18 +341,26 @@ se a API recusar, a marca volta e aparece o erro. A lista mostra 20 registros po
 ### Lembretes
 
 - **Campos:** título (obrigatório, até 200), categoria (Casa, Documentos, Pessoal, Saúde, Veículo
-  ou Outros, que é a inicial), intervalo (inteiro de 1 a 1.000) e unidade (Dias, Semanas, Meses ou
-  Anos), data da última vez (obrigatória) e observações (opcional, até 2.000).
-- **Vencimento (calculado no servidor):** próxima vez = última vez + intervalo. Meses e anos
-  respeitam o fim do mês: 31/01/2027 + 1 mês = 28/02/2027 (29/02 em ano bissexto). A situação é
-  **Vencido** antes de hoje, **Próximo** até 7 dias e **Em dia** depois, com "hoje" em
-  `America/Sao_Paulo`.
-- **Feito hoje:** grava a data de hoje em São Paulo como última vez e a situação é recalculada.
-- **Lista:** da última vez mais antiga para a mais recente, 20 por página; mostra categoria,
-  intervalo ("a cada 2 meses"), última vez, próximo vencimento e situação com selo, e permite
-  editar e excluir. A edição envia só o que mudou.
-- **No Início:** "N vencidos" e, havendo, ", M próximos" (singular "1 vencido", "1 próximo").
-- **Novo lembrete:** começa com 1 mês, categoria Outros e a data de hoje em São Paulo.
+  ou Outros, que é a inicial), tipo — **repete** (o padrão) ou **único** —, intervalo (inteiro de
+  1 a 1.000) e unidade (Dias, Semanas, Meses ou Anos) quando repete, data (obrigatória) e
+  observações (opcional, até 2.000).
+- **Lembrete único:** marque "Lembrete único" no formulário: o intervalo some e a data vira o dia
+  de fazer (ex.: "Teste ergométrico"). Ele não se repete; depois de "Feito hoje" fica com a
+  situação **Feito**, sai da contagem do Início e o botão some. Mudar a data de um único já feito
+  o reabre; voltar a marcar como repetição pede o intervalo (1 mês ao desmarcar).
+- **Vencimento (calculado no servidor):** próxima vez = última vez + intervalo; no único, é a
+  própria data. Meses e anos respeitam o fim do mês: 31/01/2027 + 1 mês = 28/02/2027 (29/02 em ano
+  bissexto). A situação é **Vencido** antes de hoje, **Próximo** até 7 dias e **Em dia** depois,
+  com "hoje" em `America/Sao_Paulo`.
+- **Feito hoje:** nos que repetem, grava a data de hoje em São Paulo como última vez e a situação
+  é recalculada; no único, grava a data em que foi feito sem mudar o dia marcado.
+- **Lista:** da última vez mais antiga para a mais recente, 20 por página, com os únicos já feitos
+  no fim; mostra categoria, intervalo ("a cada 2 meses" ou "única vez"), última vez (— no único),
+  próximo vencimento (— quando já feito), a data em que o único foi feito e a situação com selo,
+  e permite editar e excluir. A edição envia só o que mudou.
+- **No Início:** "N vencidos" e, havendo, ", M próximos" (singular "1 vencido", "1 próximo");
+  lembretes únicos já feitos não contam.
+- **Novo lembrete:** começa com 1 mês, categoria Outros, repetindo, e a data de hoje em São Paulo.
 
 ### API
 
@@ -381,9 +389,9 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `GET /api/v1/wishlist/summary/` | `{total, count, priced}`: soma em texto decimal (`"0.00"` sem preços), quantos desejos há e quantos têm preço |
 | `GET /api/v1/wishlist/options/` | `{priorities: [{value, label}], orderings: [{value, label}]}` |
 | `GET`, `PUT /api/v1/income/salary/` | `{amount, updated_at}`, com os dois nulos enquanto não houver salário; o `PUT` com `{"amount": "4250.50"}` grava ou substitui |
-| `GET`, `POST /api/v1/reminders/` | Lista paginada (`?page`) e criação; cada lembrete traz `interval_label`, `next_due_on`, `status` (`overdue`, `upcoming`, `on_time`) e `status_label` calculados |
-| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/reminders/<id>/` | Um lembrete |
-| `POST /api/v1/reminders/<id>/done/` | Feito hoje: grava a data de hoje em São Paulo e devolve o lembrete recalculado |
+| `GET`, `POST /api/v1/reminders/` | Lista paginada (`?page`) e criação; cada lembrete traz `repeat`, `interval_label` (ou "única vez"), `next_due_on`, `done_on` e `status` (`overdue`, `upcoming`, `on_time`, `done`) com `status_label` calculados |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/reminders/<id>/` | Um lembrete; com `repeat: false` os campos de intervalo ficam nulos |
+| `POST /api/v1/reminders/<id>/done/` | Feito hoje: nos que repetem grava a data de hoje em São Paulo; no único grava `done_on`, e devolve o lembrete recalculado |
 | `GET /api/v1/reminders/options/` | `{categories, units, statuses}`, cada uma `[{value, label}]` |
 
 Cada cartão do Início tem a forma `{key, label, icon, path, count, summary}`; em Links e Desejos,

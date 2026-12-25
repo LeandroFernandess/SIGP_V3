@@ -17,13 +17,19 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
     """Um lembrete, com o vencimento e a situação calculados no backend (RF15)."""
 
     category_label = serializers.CharField(source="get_category_display", read_only=True)
-    interval_unit_label = serializers.CharField(source="get_interval_unit_display", read_only=True)
-    interval_label = serializers.SerializerMethodField(help_text='Ex.: "a cada 2 meses".')
-    next_due_on = serializers.SerializerMethodField(help_text="Última vez + intervalo (RF15).")
-    status = serializers.SerializerMethodField(
-        help_text="overdue (vencido), upcoming (próximo) ou on_time (em dia)."
+    interval_unit_label = serializers.CharField(
+        source="get_interval_unit_display", read_only=True, allow_null=True
     )
-    status_label = serializers.SerializerMethodField(help_text="Vencido, Próximo ou Em dia.")
+    interval_label = serializers.SerializerMethodField(
+        help_text='Ex.: "a cada 2 meses"; "única vez" no lembrete único.'
+    )
+    next_due_on = serializers.SerializerMethodField(
+        help_text="Última vez + intervalo; no lembrete único, a própria data (RF15)."
+    )
+    status = serializers.SerializerMethodField(
+        help_text="overdue (vencido), upcoming (próximo), on_time (em dia) ou done (feito)."
+    )
+    status_label = serializers.SerializerMethodField(help_text="Vencido, Próximo, Em dia ou Feito.")
 
     #: O resumo calculado uma vez por item em ``to_representation``.
     _summary: services.ReminderSummary | None = None
@@ -35,11 +41,13 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
             "title",
             "category",
             "category_label",
+            "repeat",
             "interval_value",
             "interval_unit",
             "interval_unit_label",
             "interval_label",
             "last_done_on",
+            "done_on",
             "notes",
             "next_due_on",
             "status",
@@ -47,15 +55,21 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("created_at", "updated_at")
+        read_only_fields = ("done_on", "created_at", "updated_at")
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        """Recusa a combinação cujo vencimento passa do calendário (ano 9999).
+        """Confere o intervalo e recusa a data cujo vencimento passa do calendário.
 
-        Num ``PATCH`` os campos faltantes vêm do registro atual, para que mudar
-        só o intervalo (ou só a data) não escape da conferência.
+        O lembrete único não tem intervalo: os dois campos são gravados nulos. Num
+        ``PATCH`` os campos faltantes vêm do registro atual, para que mudar só o
+        intervalo (ou só a data) não escape da conferência.
         """
         instance = self.instance
+        repeat = attrs.get("repeat", instance.repeat if instance else True)
+        if not repeat:
+            attrs["interval_value"] = None
+            attrs["interval_unit"] = None
+            return attrs
         last_done_on: date | None = attrs.get(
             "last_done_on", instance.last_done_on if instance else None
         )
@@ -65,6 +79,13 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
         interval_unit: str | None = attrs.get(
             "interval_unit", instance.interval_unit if instance else None
         )
+        missing: dict[str, list[str]] = {}
+        if interval_value is None:
+            missing["interval_value"] = ["Informe o intervalo ou marque o lembrete como único."]
+        if interval_unit is None:
+            missing["interval_unit"] = ["Escolha a unidade do intervalo."]
+        if missing:
+            raise serializers.ValidationError(missing)
         if last_done_on is not None and interval_value is not None and interval_unit is not None:
             try:
                 services.compute_next_due(last_done_on, interval_value, interval_unit)
@@ -83,7 +104,7 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
             self._summary = None
 
     def get_interval_label(self, reminder: Reminder) -> str:
-        """Devolve o intervalo por extenso, com singular e plural."""
+        """Devolve o intervalo por extenso; no lembrete único, "única vez"."""
         return services.interval_label(reminder.interval_value, reminder.interval_unit)
 
     @extend_schema_field(OpenApiTypes.DATE)
@@ -96,7 +117,7 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
         {
             "type": "string",
             "enum": [value for value, _ in ReminderStatus.choices],
-            "description": "Situação: vencido, próximo ou em dia (RF15).",
+            "description": "Situação: vencido, próximo, em dia ou feito (RF15).",
         }
     )
     def get_status(self, reminder: Reminder) -> str:
@@ -105,7 +126,7 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
         return summary.status
 
     def get_status_label(self, reminder: Reminder) -> str:
-        """Devolve o rótulo da situação: Vencido, Próximo ou Em dia."""
+        """Devolve o rótulo da situação: Vencido, Próximo, Em dia ou Feito."""
         summary = cast(services.ReminderSummary, self._summary)
         return summary.status_label
 

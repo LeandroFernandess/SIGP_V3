@@ -233,6 +233,7 @@ export const REMINDER_OPTIONS = {
     { value: "overdue", label: "Vencido" },
     { value: "upcoming", label: "Próximo" },
     { value: "on_time", label: "Em dia" },
+    { value: "done", label: "Feito" },
   ],
 };
 
@@ -243,11 +244,13 @@ export function reminder(id: number, title: string, extra: Record<string, unknow
     title,
     category: "other",
     category_label: "Outros",
+    repeat: true,
     interval_value: 1,
     interval_unit: "months",
     interval_unit_label: "Meses",
     interval_label: "a cada 1 mês",
     last_done_on: "2026-01-31",
+    done_on: null,
     notes: "",
     next_due_on: "2026-02-28",
     status: "overdue",

@@ -178,6 +178,52 @@ test("Lembretes: criar com CA-15.1, Feito hoje, editar e excluir (CA-SEC.6, CA-1
   await checkState(page);
 });
 
+test("Lembrete único: sem intervalo, Feito hoje conclui uma vez só e sai da contagem do Início", async ({
+  page,
+}) => {
+  await createAccount(page, { sections: ["reminders"] });
+  await page.goto("/lembretes");
+  await checkScreen(page, REMINDERS);
+
+  await button(page, "Novo lembrete").click();
+  await field(page, REMINDER_FORM, /^Título/).fill("Teste ergométrico");
+  await field(page, REMINDER_FORM, "Categoria").selectOption("health");
+  // Marcar "Lembrete único" esconde o intervalo e o rótulo vira "Data".
+  await panel(page).getByRole("checkbox", { name: "Lembrete único" }).check();
+  await expect(field(page, REMINDER_FORM, /^Intervalo/)).toHaveCount(0);
+  await expect(field(page, REMINDER_FORM, /^Unidade/)).toHaveCount(0);
+  await field(page, REMINDER_FORM, /^Data/).fill(dayInSaoPaulo(-2));
+  await button(page, "Salvar").click();
+  await expect(page.getByText("Lembrete criado.")).toBeVisible();
+
+  // Sem intervalo, vence no próprio dia: dois dias atrás é um lembrete vencido.
+  await expect(visibleText(page, "Saúde · única vez")).toBeVisible();
+  await expect(statusBadge(page, "Vencido")).toBeVisible();
+  await expect(visibleText(page, "—")).toHaveCount(1);
+  await expect(button(page, "Feito hoje: Teste ergométrico")).toBeVisible();
+  await checkState(page);
+
+  // O Início conta o único vencido.
+  await selectTab(page, "Início");
+  const card = panel(page).getByRole("link", { name: /^Lembretes/ });
+  await expect(card).toContainText("1 vencido");
+  await card.click();
+  await checkScreen(page, REMINDERS);
+
+  // Feito hoje conclui: o botão some, o selo vira Feito e a contagem volta a zero.
+  await button(page, "Feito hoje: Teste ergométrico").click();
+  await expect(page.getByText("Lembrete concluído.")).toBeVisible();
+  await expect(statusBadge(page, "Feito")).toBeVisible();
+  await expect(visibleText(page, /feito em \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+  await expect(button(page, "Feito hoje: Teste ergométrico")).toHaveCount(0);
+  await checkState(page);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(panel(page).getByRole("link", { name: /^Lembretes/ })).toContainText("0 vencidos");
+  await checkState(page);
+});
+
 test("J4 e CA-15.3: o cartão dos Lembretes (vencido e próximo), Feito hoje e Tarefas", async ({
   page,
 }) => {

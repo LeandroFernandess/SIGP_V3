@@ -9,12 +9,13 @@ export type Reminder = components["schemas"]["Reminder"];
 export type ReminderOptions = components["schemas"]["ReminderOptions"];
 export type ReminderStatus = Reminder["status"];
 export type ReminderCategory = NonNullable<Reminder["category"]>;
-export type ReminderUnit = Reminder["interval_unit"];
+export type ReminderUnit = NonNullable<Reminder["interval_unit"]>;
 
 /** Os campos que o formulário grava. */
 export interface ReminderValues {
   title: string;
   category: ReminderCategory;
+  repeat: boolean;
   interval_value: number;
   interval_unit: ReminderUnit;
   last_done_on: string;

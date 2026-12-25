@@ -219,6 +219,7 @@ describe("criar e editar um lembrete", () => {
     expect(api.last("POST", "/api/v1/reminders/")?.body).toEqual({
       title: "Trocar óleo",
       category: "vehicle",
+      repeat: true,
       interval_value: 6,
       interval_unit: "months",
       last_done_on: "2026-01-31",
@@ -360,6 +361,186 @@ describe("Feito hoje e excluir", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Excluir" }));
 
     expect(await within(dialog).findByText("Erro interno.")).toBeDefined();
+  });
+});
+
+describe("lembrete único", () => {
+  const exam = reminder(4, "Teste ergométrico", {
+    category: "health",
+    category_label: "Saúde",
+    repeat: false,
+    interval_value: null,
+    interval_unit: null,
+    interval_unit_label: null,
+    interval_label: "única vez",
+    last_done_on: "2027-01-15",
+    next_due_on: "2027-01-15",
+    status: "upcoming",
+    status_label: "Próximo",
+  });
+  const doneExam = reminder(5, "Consulta feita", {
+    category: "health",
+    category_label: "Saúde",
+    repeat: false,
+    interval_value: null,
+    interval_unit: null,
+    interval_unit_label: null,
+    interval_label: "única vez",
+    last_done_on: "2027-01-10",
+    next_due_on: "2027-01-10",
+    done_on: "2026-12-25",
+    status: "done",
+    status_label: "Feito",
+  });
+
+  it("mostra única vez; o feito não tem botão Feito hoje e mostra a data em que foi feito", async () => {
+    start({}, [exam, doneExam]);
+    await table();
+
+    const pending = await row("Teste ergométrico");
+    expect(within(pending).getByText("Saúde · única vez")).toBeDefined();
+    expect(within(pending).getAllByText("—")).toHaveLength(1);
+    expect(within(pending).getByText("15/01/2027")).toBeDefined();
+    expect(
+      within(pending).getByRole("button", { name: "Feito hoje: Teste ergométrico" }),
+    ).toBeDefined();
+
+    const doneRow = await row("Consulta feita");
+    expect(within(doneRow).getByText("Saúde · única vez · feito em 25/12/2026")).toBeDefined();
+    expect(within(doneRow).getAllByText("—")).toHaveLength(2);
+    expect(within(doneRow).getByText("Feito")).toBeDefined();
+    expect(
+      within(doneRow).queryByRole("button", { name: "Feito hoje: Consulta feita" }),
+    ).toBeNull();
+  });
+
+  it("marcar Lembrete único esconde o intervalo, troca para Data e cria sem intervalo", async () => {
+    const created = reminder(6, "Teste ergométrico", {
+      category: "health",
+      category_label: "Saúde",
+      repeat: false,
+      interval_value: null,
+      interval_unit: null,
+      interval_unit_label: null,
+      interval_label: "única vez",
+      last_done_on: "2027-01-15",
+      next_due_on: "2027-01-15",
+      status: "upcoming",
+      status_label: "Próximo",
+    });
+    const { api } = start({ [CREATE]: json(201, created) });
+    await table();
+    await userEvent.click(await newButton());
+    await userEvent.type(await field(/^Título/), "Teste ergométrico");
+    await userEvent.selectOptions(await field("Categoria"), "health");
+    expect(await field(/^Intervalo/)).toBeDefined();
+
+    await userEvent.click(within(await form()).getByRole("checkbox", { name: "Lembrete único" }));
+
+    expect(within(await form()).queryByLabelText(/^Intervalo/)).toBeNull();
+    expect(within(await form()).queryByLabelText("Unidade")).toBeNull();
+    fireEvent.change(await field(/^Data/), { target: { value: "2027-01-15" } });
+    api.on(LIST, json(200, page([created, filterChange, vaccine, annual])));
+
+    await save();
+
+    expect(await screen.findByText("Lembrete criado.")).toBeDefined();
+    expect(api.last("POST", "/api/v1/reminders/")?.body).toEqual({
+      title: "Teste ergométrico",
+      category: "health",
+      repeat: false,
+      last_done_on: "2027-01-15",
+      notes: "",
+    });
+    expect(await titles()).toContain("Teste ergométrico");
+  });
+
+  it("marcar Lembrete único num que repete envia só repeat falso", async () => {
+    const { api } = start({
+      "PATCH /api/v1/reminders/1/": json(200, {
+        ...filterChange,
+        repeat: false,
+        interval_value: null,
+        interval_unit: null,
+        interval_unit_label: null,
+        interval_label: "única vez",
+      }),
+    });
+    await table();
+    await userEvent.click(
+      within(await row("Trocar filtro")).getByRole("button", { name: "Editar Trocar filtro" }),
+    );
+    await form();
+
+    await userEvent.click(within(await form()).getByRole("checkbox", { name: "Lembrete único" }));
+    await save();
+
+    expect(await screen.findByText("Lembrete salvo.")).toBeDefined();
+    expect(api.last("PATCH", "/api/v1/reminders/1/")?.body).toEqual({ repeat: false });
+  });
+
+  it("desmarcar num único volta com o intervalo preenchido e o envia ao salvar", async () => {
+    const { api } = start(
+      {
+        "PATCH /api/v1/reminders/4/": json(200, {
+          ...exam,
+          repeat: true,
+          interval_value: 1,
+          interval_unit: "months",
+          interval_unit_label: "Meses",
+          interval_label: "a cada 1 mês",
+          next_due_on: "2027-02-15",
+          status: "on_time",
+          status_label: "Em dia",
+        }),
+      },
+      [exam],
+    );
+    await table();
+    await userEvent.click(
+      within(await row("Teste ergométrico")).getByRole("button", {
+        name: "Editar Teste ergométrico",
+      }),
+    );
+
+    expect(within(await form()).queryByLabelText(/^Intervalo/)).toBeNull();
+    expect(((await field(/^Data/)) as HTMLInputElement).value).toBe("2027-01-15");
+
+    await userEvent.click(within(await form()).getByRole("checkbox", { name: "Lembrete único" }));
+
+    expect(((await field(/^Intervalo/)) as HTMLInputElement).value).toBe("1");
+    expect(((await field("Unidade")) as HTMLSelectElement).value).toBe("months");
+    await save();
+
+    expect(await screen.findByText("Lembrete salvo.")).toBeDefined();
+    expect(api.last("PATCH", "/api/v1/reminders/4/")?.body).toEqual({
+      repeat: true,
+      interval_value: 1,
+      interval_unit: "months",
+    });
+  });
+
+  it("Feito hoje num único avisa que concluiu e a linha passa a Feito sem o botão", async () => {
+    const done = { ...exam, done_on: "2026-12-25", status: "done", status_label: "Feito" };
+    const { api } = start({ "POST /api/v1/reminders/4/done/": json(200, done) }, [exam]);
+    await table();
+    api.on(LIST, json(200, page([done])));
+
+    await userEvent.click(
+      within(await row("Teste ergométrico")).getByRole("button", {
+        name: "Feito hoje: Teste ergométrico",
+      }),
+    );
+
+    expect(await screen.findByText("Lembrete concluído.")).toBeDefined();
+    expect(api.last("POST", "/api/v1/reminders/4/done/")).toBeDefined();
+    await waitFor(async () => {
+      const doneRow = await row("Teste ergométrico");
+      expect(within(doneRow).getByText("Feito")).toBeDefined();
+      expect(
+        within(doneRow).queryByRole("button", { name: "Feito hoje: Teste ergométrico" }),
+      ).toBeNull();
+    });
   });
 });
 

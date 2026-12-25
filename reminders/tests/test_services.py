@@ -99,3 +99,28 @@ class SummarizeTests(SimpleTestCase):
         self.assertEqual(summary.next_due_on, date(2027, 2, 28))
         self.assertEqual(summary.status, ReminderStatus.UPCOMING)
         self.assertEqual(summary.status_label, "Próximo")
+
+    def test_a_one_time_reminder_is_due_on_its_own_date(self) -> None:
+        reminder = Reminder(repeat=False, last_done_on=date(2026, 12, 28))
+
+        summary = services.summarize(reminder, reference=date(2026, 12, 20))
+
+        self.assertEqual(summary.next_due_on, date(2026, 12, 28))
+        self.assertEqual(summary.status, ReminderStatus.ON_TIME)
+
+    def test_a_done_one_time_reminder_is_done(self) -> None:
+        reminder = Reminder(repeat=False, last_done_on=date(2026, 1, 1), done_on=date(2026, 12, 25))
+
+        summary = services.summarize(reminder, reference=date(2026, 12, 25))
+
+        self.assertEqual((summary.status, summary.status_label), (ReminderStatus.DONE, "Feito"))
+
+    def test_the_one_time_label(self) -> None:
+        self.assertEqual(services.interval_label(None, None), "única vez")
+        self.assertEqual(str(ReminderStatus.DONE.label), "Feito")
+
+    def test_a_recurring_reminder_without_an_interval_is_an_error(self) -> None:
+        reminder = Reminder(last_done_on=date(2026, 1, 1))
+
+        with self.assertRaises(ValueError):
+            services.summarize(reminder, reference=date(2026, 1, 1))
