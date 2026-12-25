@@ -3215,7 +3215,7 @@ As verificações do backend foram repetidas depois das correções (números em
 - JS inicial: 154,60 kB com gzip (antes, 152,27; teto de 200); CSS 6,22 kB.
 - **CI:** run 51826818086 (2026-12-25, 7 jobs verdes: frontend, backend, Drift do contrato, Interface só em SVG, E2E contra a stack do Compose, gitleaks e build da imagem: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51826818086). Antes dele, o run 51823261262 já tinha passado nos 7 jobs com o commit de documentação `f23841b`.
 - **Migração:** `finances.0002` aplicada no banco do host e no do Compose (`docker compose restart app`; `showmigrations` confirma; `/health/` e o Vite responderam 200).
-- **Não verificado:** a Pluggy real, o confronto com o app do banco, a validação visual do autor, aparelho real, Firefox, Safari/iOS e leitor de tela.
+- **Não verificado pelo revisor:** a Pluggy real e o confronto com o app do banco; a validação visual e dos dados reais foi feita pelo autor em 2026-12-25. Aparelho real, Firefox, Safari/iOS e leitor de tela seguem não verificados.
 
 *Revisão independente (pós-implementação)*
 
@@ -3230,7 +3230,7 @@ Desvios de especificação: o `amount_profit` foi acrescentado à §10.2 junto c
 
 *Riscos e pendências*
 
-- **Para ver os dados reais:** a migração já está aplicada no host e no Compose; falta clicar em "Atualizar" (ou rodar `sync_finances`), que chama a Pluggy real — não feito nesta execução.
+- **Dados reais (2026-12-25):** o autor clicou em "Atualizar", a Pluggy real trouxe 4 posições e 1 contrato, e ele aprovou as telas na mesma data.
 - Posição sem `amount_original` fica fora do rendimento e do percentual (as duas contas usam o mesmo aplicado).
 - **Campos sem fonte confirmada:** `totalRemainingAmount` e `nextInstallmentAmount` não aparecem na documentação pública nem no SDK da Pluggy; são lidos se vierem e podem ficar sempre vazios.
 - **Taxa de empréstimo:** a leitura como fração precisa ser conferida pelo autor no app do banco. A documentação e o SDK também divergem nos códigos de tipo e periodicidade da taxa ("AA" e `YEARLY`; os dois são aceitos).
@@ -3239,6 +3239,8 @@ Desvios de especificação: o `amount_profit` foi acrescentado à §10.2 junto c
 - Posição em outra moeda seria somada como real.
 - Um 403 em `/investments` ou `/loans` (produto sem acesso) derruba o sync inteiro, por ser tudo ou nada.
 - O build passou a avisar de *chunk* acima de 500 kB (506,67 kB sem gzip). O app não usa `React.lazy`; dividir o código fica para depois.
+
+**Entrega:** Finanças com investimentos, empréstimos e patrimônio líquido estimado, além do extrato, cartões e parcelamentos. **Verificada localmente em 2026-12-25** (host, E2E com `testserver` e Vite em portas próprias) **e no CI** (run 51826818086, 7 jobs verdes), com revisão independente feita em 2026-12-25; a validação visual e dos dados reais foi aprovada pelo autor em 2026-12-25.
 
 ---
 
@@ -3427,12 +3429,12 @@ Depois das correções: 768 testes Django (98% de cobertura), 779 no Vitest (ins
 *Riscos e pendências*
 
 - **Migração no Compose (resolvida em 2026-12-25):** o container `app` foi reiniciado, `showmigrations bookmarks wishlist` mostra `[X] 0001_initial`, e `/health/` e o Vite responderam 200.
-- **Validação visual do autor:** pendente.
+- **Validação visual do autor:** aprovada em 2026-12-25.
 - Com o filtro de categoria ligado, um link criado em outra categoria não aparece na lista; só o aviso "Link criado.".
 - Trocar de registro em edição descarta o que foi digitado, sem confirmação; em duas guias vale a última gravação, campo a campo.
 - O RF17 (exportação da conta) ainda não existe; quando chegar, precisa incluir as duas tabelas novas.
 
-**Entrega:** Links e Desejos utilizáveis. **Verificada localmente em 2026-12-25** (host, E2E com `testserver` e Vite em portas próprias) **e no CI** (run 51728312213, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51728312213), com revisão independente feita em 2026-12-25. A validação visual fica pendente do autor.
+**Entrega:** Links e Desejos utilizáveis. **Verificada localmente em 2026-12-25** (host, E2E com `testserver` e Vite em portas próprias) **e no CI** (run 51728312213, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51728312213), com revisão independente feita em 2026-12-25. A validação visual foi aprovada pelo autor em 2026-12-25.
 
 ---
 
@@ -3442,13 +3444,90 @@ Depois das correções: 768 testes Django (98% de cobertura), 779 no Vitest (ins
 **Requisitos:** RF09, RF15, RF06 (cartões).
 **Bloqueios:** nenhum (D-10 decidida).
 
-- [ ] App `income`: `MonthlySalary` (um por usuário, `CheckConstraint(amount > 0)`), endpoint `GET/PUT /api/v1/income/salary/`, rotina de exclusão; tela `/renda` com campo de moeda pt-BR
-- [ ] App `reminders`: `services.compute_next_due()` com soma de meses e anos respeitando o fim do mês (sem dependência nova), `compute_status()`, ação "Feito hoje", rotina de exclusão; tela `/lembretes`
-- [ ] Cartões no Início: salário mensal, lembretes vencidos e próximos
-- [ ] **Testes:** CA-SEC.1 a CA-SEC.6 nas duas apps; CA-09.1, CA-09.2, CA-09.3, CA-15.1, CA-15.2, CA-15.3 (data congelada); E2E da jornada J4 (parte de Lembretes)
-- [ ] README atualizado
+- [x] App `income`: `MonthlySalary` (um por usuário, `CheckConstraint(amount > 0)`), endpoint `GET/PUT /api/v1/income/salary/`, rotina de exclusão; tela `/renda` com campo de moeda pt-BR — `income/` (migração `income.0001_initial`, `UniqueConstraint(owner)` e `CheckConstraint(amount > 0)`), `views.py` (`GET` devolve `{amount: null, updated_at: null}` sem salário; `PUT` cria ou substitui e responde 200), `cards.py` e `section_data.py`; `income/tests/` (`test_api.py`, `test_access.py`, `test_section_data.py`) e `dashboard/tests/test_api.py`. A tela ficou em `pages/IncomePage.tsx`, `features/income/` e `tests/income.test.tsx`.
+- [x] App `reminders`: `services.compute_next_due()` com soma de meses e anos respeitando o fim do mês (sem dependência nova), `compute_status()`, ação "Feito hoje", rotina de exclusão; tela `/lembretes` — `reminders/` (migração `reminders.0001_initial`, índice `(owner, last_done_on)`, intervalo de 1 a 1.000), `POST /api/v1/reminders/<id>/done/`, `GET options/`, `cards.py` e `section_data.py`; `reminders/tests/` (`test_services.py` cobre fim de mês, bissexto e o dia em São Paulo) e `pages/RemindersPage.tsx`, `features/reminders/` e `tests/reminders.test.tsx`.
+- [x] Cartões no Início: salário mensal, lembretes vencidos e próximos — `GET /api/v1/dashboard/` (Renda: `count` nulo e "salário mensal R$ 4.250,50" ou "Sem salário cadastrado"; Lembretes: `count` = vencidos e "N vencidos[, M próximos]"); `IncomeAndReminderCardTests` em `dashboard/tests/test_api.py`, `tests/dashboard.test.tsx` e `e2e/income-reminders.spec.ts`.
+- [x] **Testes:** CA-SEC.1 a CA-SEC.6 nas duas apps; CA-09.1, CA-09.2, CA-09.3, CA-15.1, CA-15.2, CA-15.3 (data congelada); E2E da jornada J4 (parte de Lembretes) — CA-SEC.1 em `test_access.py` e o isolamento de Renda em `test_api.py`; CA-SEC.2, 3, 4, 5, CA-02.6, CA-09.1 a 09.3 e CA-15.1 e 15.2 em `test_api.py` e no Vitest; CA-15.3 em `dashboard/tests/test_api.py` (com `reminders.services.today` trocado por `mock`) e no E2E; CA-SEC.6 e J4 em `e2e/income-reminders.spec.ts` (375, 768 e 1280 px). Números em *Verificações*.
+- [x] README atualizado — estado, "Seções disponíveis", Renda mensal, Lembretes, API e estrutura.
 
-**Entrega:** Renda e Lembretes com cálculos corretos.
+**Decisões da execução (Sprint 8):** executada em 2026-12-25 na mesma VPS Linux das sprints anteriores. Ponto de partida `d62f26b`, com 843 testes Django e 799 do Vitest verdes. Dois commits: `a14a79b` (implementação) e `935727b` (correções da revisão independente).
+
+*Ambiente*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `requirements*.txt` não mudaram. |
+| Node.js / npm | 26.15.1 / 12.2.2 | Mantidos; `package.json` e `package-lock.json` não mudaram. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Migrações `income.0001_initial` e `reminders.0001_initial` aplicadas no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
+| Docker + Compose | stack `sigp_homolog` no ar | Migrações aplicadas também no banco do Compose; `showmigrations` confirma; `/health/` e o Vite responderam 200; as rotas novas responderam 401 sem sessão. |
+| Chromium (Playwright) | instalado | E2E local com `testserver` (18012) e Vite (15175) em portas próprias, com a stack do Compose intacta. |
+
+*API*
+
+- **Renda** (`/api/v1/income/salary/`): `GET` devolve `{amount, updated_at}` e, sem salário, 200 com os dois nulos; `PUT` com `{"amount": "4250.50"}` grava e devolve o mesmo formato (200), criando ou substituindo o único registro do usuário. `amount` é texto decimal (`DecimalField(12,2)` > 0); zero e negativo respondem 400 no campo com "Informe um valor maior que zero.". `owner` enviado é ignorado.
+- **Lembretes** (`/api/v1/reminders/`): CRUD, `GET options/` (`{categories, units, statuses}`) e `POST <id>/done/` ("Feito hoje": `last_done_on` vira hoje em São Paulo e a resposta já traz os campos recalculados). Corpo: `{id, title, category, category_label, interval_value, interval_unit, interval_unit_label, interval_label, last_done_on, notes, next_due_on, status, status_label, created_at, updated_at}`; os campos calculados são só de leitura e ignorados se enviados. Ordem: última vez mais antiga primeiro, empate por `id`; 20 por página.
+- **Cálculos** (`reminders/services.py`): `compute_next_due` soma dias/semanas com `timedelta` e meses/anos pelo índice do mês, ajustando ao fim do mês (31/01 + 1 mês = 28/02, ou 29/02 em bissexto; 29/02 + 1 ano = 28/02). `compute_status` devolve `overdue` antes de hoje, `upcoming` até 7 dias e `on_time` depois, com "hoje" em `America/Sao_Paulo` (`timezone.localdate()`). `last_done_on` cuja combinação com o intervalo passa do ano 9999 é recusada no campo (400), inclusive no `PATCH`, mesclando com os valores atuais. `interval_value` é inteiro de 1 a 1.000; `interval_unit` é obrigatória.
+- Todas as rotas exigem sessão, onboarding e seção ativa; registro de outra pessoa responde 404; a gravação passa por `section_write`; CSRF exigido em todas as escritas.
+- **Cartões**: `GET /api/v1/dashboard/` devolve o cartão de Renda com `count` nulo e `summary` "salário mensal R$ 4.250,50" (ou "Sem salário cadastrado"); o de Lembretes com `count` igual aos vencidos e `summary` "N vencidos" mais ", M próximos" quando houver ("1 vencido", "1 próximo").
+
+*Frontend*
+
+- Tela `/renda`: estado vazio em SVG e o campo "Salário mensal (R$)" direto na tela (sem "Cancelar", porque é o cadastro inicial), campo de moeda pt-BR com máscara ao sair (`4.250,50` → `4250.50`; `12.50` recusado com "Informe um valor como 4.250,50."), erros da API no campo, cartão com o valor em reais e "Atualizado em …", botão "Alterar salário"; salvar sem mudar nada só fecha. Formulário embutido com `useDirtyForm`.
+- Tela `/lembretes`: lista com título, "Categoria · a cada N unidade" e observações, última vez, próximo e Situação em selo (Vencido/danger, Próximo/warning, Em dia/success), botão "Feito hoje" com nome acessível "Feito hoje: título", editar (envia só o que mudou) e excluir com confirmação; paginação de 20; estados vazio ("Nenhum lembrete ainda"), erro e carregando. O formulário só abre com as opções carregadas; se `options/` falhar, mostra erro com "Tentar de novo" em vez de seletores vazios. "Feito hoje" com erro mostra toast e a linha continua como estava.
+- Novo lembrete parte de 1 mês, categoria Outros e a data de hoje em São Paulo (`today()` em `lib/format.ts`, fuso do projeto); intervalo validado no cliente (inteiro de 1 a 1.000, foco volta ao campo) antes de enviar; a data continua obrigatória e a API recusa.
+- `SectionForm` passou a aceitar `onCancel` opcional (sem ele, sem botão Cancelar); `DataSectionKey` ganhou `income` e `reminders`; `SectionRoute` mapeia as duas telas.
+- O selo de situação usa texto e ícone (nunca só cor); os cartões do Início exibem o resumo vindo da API.
+
+*Verificações*
+
+- Backend: **916 testes** (antes, 843), 99% de cobertura no total; `income` 100% e `reminders` 99% (um ramo defensivo no `validate` do serializer). `ruff check`, `ruff format --check`, `mypy` (259 arquivos), `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, `pip check`, `pip-audit` (só o CVE já ignorado), `pre-commit run --all-files` e `check_svg_only.py` limpos; `spectacular --validate --fail-on-warn` sem avisos e `schema.yml`/`schema.d.ts` sem drift.
+- Frontend: **828 testes no Vitest** em 34 arquivos (antes, 799); cobertura 98,43% instruções, 90,12% ramos, 98,84% funções e 99,47% linhas; ESLint, Prettier, `tsc`, `design:check`, `npm audit --omit=dev` (zero) e build com **156,14 kB** de JS inicial (gzip; antes, 152,27; teto de 200) e CSS 6,22 kB (gzip).
+- E2E: suíte completa local com **174 passaram e 2 pulados** (os de celular), com a stack do Compose intacta; depois das correções, `e2e/income-reminders.spec.ts` **18/18** (6 casos × 375, 768 e 1280 px, com axe, tema escuro, J4 e fechamento de guia suja).
+- **CI:** run 51837559241 (commit `a14a79b`, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51837559241) e run 51841018906 (correções da revisão, commit `935727b`, 7 jobs verdes: https://github.com/LeandroFernandess/SIGP_V3/actions/runs/51841018906).
+- **Migração:** `income.0001_initial` e `reminders.0001_initial` aplicadas no banco do host e no do Compose; `/health/`, Vite e as rotas novas (401) confirmados.
+- **Não verificado:** aparelho real, Firefox, Safari/iOS e leitor de tela.
+
+*Ambiguidades resolvidas*
+
+- Sem salário, `GET` responde 200 com `{amount: null, updated_at: null}` (não 404), e o cartão diz "Sem salário cadastrado".
+- O salário usa o mesmo campo de moeda pt-BR das outras telas: `12.50` é recusado (ponto só como milhar); zero ou negativo é recusado pela API com uma única mensagem no campo.
+- O intervalo vai de 1 a 1.000 (teto que cabe em qualquer data sem estourar o calendário); a unidade é obrigatória (a tela inicia em Meses).
+- Data cujo vencimento passa do ano 9999 é recusada no campo (400), no cadastro e no PATCH; o vencimento e a situação são calculados uma vez por item em `to_representation`, para `next_due_on`, `status` e `status_label` não divergirem na virada do dia.
+- Novo lembrete começa com 1 mês, categoria Outros e a última vez igual a hoje em São Paulo; a pessoa pode mudar os três antes de salvar.
+- `PUT` de lembrete mantém os campos omitidos com os valores atuais (defaults/`blank` do ModelSerializer, como nas outras apps); a tela usa `PATCH` e envia só o que mudou.
+- Cartão de Lembretes: `count` é o número de vencidos; o resumo sempre traz "N vencidos" e acrescenta ", M próximos" quando M > 0 (o exemplo do RF06 diz "N lembretes vencidos"; o título do cartão já diz "Lembretes").
+- O texto do intervalo é da API: `interval_label` ("a cada 1 mês", "a cada 2 meses"), no singular/plural correto.
+
+*Dependências*
+
+- Nenhuma nova.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente, no escopo do `lf-code-review`, do `lf-security-review` e do `lf-design`. A revisão independente achou 2 médios e 4 baixos, todos corrigidos no commit `935727b` (abaixo). Achado na execução: um identificador local chamado `filter` num teste Vitest virou candidato a classe do Tailwind e mudou o `design-system.html` gerado; renomeado no teste, o arquivo voltou a bater com o versionado.
+
+*Revisão independente (pós-implementação, 2026-12-25)*
+
+Revisão somente leitura sobre `git diff d62f26b..a14a79b` numa cópia temporária, no escopo de revisão de código e segurança. Rodou 913 testes Django (cobertura 100% de `income`/`reminders`), 826 Vitest, o E2E novo 18/18 em três larguras (Django em 8011, Vite em 5174, banco próprio), `ruff`, `mypy`, `tsc`, ESLint, Prettier, `makemigrations --check`, contrato sem drift, `build`, `design:check` e `check_svg_only`. Nenhum achado crítico ou alto; isolamento por dono, CSRF, mass assignment, validação, contrato e cobertura conferidos. Dois médios e quatro baixos, todos reproduzidos e corrigidos no commit `935727b`, com teste novo que falhava antes:
+
+- **Médio, data extrema estourava o vencimento** (`reminders/serializers.py`): `last_done_on` em `9999-12-31` (ou `9001-01-01` + 1.000 anos) era gravado, e aí a resposta, a lista e o detalhe rejeitavam o registro com 500; agora o `validate` do serializer calcula o vencimento com os campos mesclados (inclusive no PATCH) e recusa no campo `last_done_on` com 400, sem gravar. Testes cobrem POST (dias/semanas/meses/anos) e PATCH (data e intervalo).
+- **Médio, "Feito hoje" falhava em silêncio** (`RemindersPage.tsx`): erro na ação não gerava aviso; agora mostra toast de erro (`formError(error) ?? error.message`) e a linha permanece como estava; teste cobre o 500.
+- **Baixo, "Cancelar" morto no estado vazio de `/renda`** (`IncomePage.tsx`/`SectionForm.tsx`): o formulário inicial oferecia um Cancelar que nada fazia; `SectionForm` aceita `onCancel` opcional e o cadastro inicial não mostra o botão; teste cobre a ausência.
+- **Baixo, falha de `options/` abria o formulário com seletores vazios** (`RemindersPage.tsx`): agora o formulário só aparece com as opções carregadas; se falharem, mostra erro com "Tentar de novo"; teste cobre a falha e a recuperação.
+- **Baixo, resumo calculado três vezes por item** (`reminders/serializers.py`): `summarize()`/`today()` rodavam separados em cada campo derivado, podendo divergir na virada do dia; passou a ser calculado uma vez em `to_representation`.
+- **Baixo, lacunas de teste e convenção**: `income` não tinha `tests/test_access.py`; os testes de acesso foram movidos para lá, e ganharam teste de CSRF para PUT/PATCH/DELETE de lembretes.
+
+Notas do revisor sem mudança: `PUT` parcial mantém os campos com default (como nas outras apps); notação científica/`_` em Decimal é aceita como na Sprint 7; `counts()` percorre os lembretes em Python numa consulta (volume pessoal); `format_brl` usa espaço comum e o `Intl` do frontend usa NBSP.
+
+*Riscos e pendências*
+
+- **Validação visual do autor:** pendente (telas `/renda`, `/lembretes`, cartões do Início e tema escuro).
+- O status é calculado na leitura: o que muda de situação à meia-noite só aparece quando a lista ou o Início são recarregados; não há fila nem notificação (fora da V1).
+- `counts()` do cartão percorre os lembretes do usuário em Python (uma consulta); o custo cresce com o número de lembretes, aceitável no volume pessoal.
+- A recusa de data que estoura o calendário está na API; inserção direta no banco (shell/ORM) com data assim quebraria a serialização (não há admin para o model).
+- **Não verificado:** aparelho real, Firefox, Safari/iOS e leitor de tela.
+
+**Entrega:** Renda e Lembretes com cálculos corretos. **Verificada localmente em 2026-12-25** (host, E2E com `testserver` e Vite em portas próprias) **e no CI** (runs 51837559241 e 51841018906, 7 jobs verdes), com revisão independente feita em 2026-12-25. A validação visual fica pendente do autor.
 
 ---
 
@@ -3841,7 +3920,7 @@ Uma decisão pendente bloqueia as sprints indicadas em "Antes de". O responsáve
 
 Nenhuma. Todas as decisões foram tomadas pelo autor em 2026-12-16. Dúvidas que surgirem durante a implementação ficam no bloco "Decisões da execução" de cada sprint; uma dúvida que mude escopo, segurança ou custo volta ao autor antes de seguir.
 
-**Situação em 2026-12-25:** Sprints 0, 1, 2, 3, 4, 4B, 5, 5B, 6 e 7 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas e o fluxo com o Google real foi validado pelo autor em 2026-12-25. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). A Sprint 6 foi publicada (CI run 51658826899, 7 jobs verdes), revisada de forma independente em 2026-12-24 (nenhum defeito confirmado; um desvio de especificação baixo, corrigido no commit `073d2cf`) e as migrações `todos.0001_initial` e `shopping.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor foi aprovada em 2026-12-24. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto. A Sprint 5B foi publicada (commits `faf1d62` a `efa09de`, CI run 51691795859, 7 jobs verdes), revisada de forma independente (1 achado médio e 3 baixos, corrigidos) e as migrações `finances.0001_initial` e `sections.0002_alter_sectionpreference_section_key` foram aplicadas no host e no Compose; a validação visual foi aprovada pelo autor em 2026-12-25 e o primeiro sync com a Pluggy real foi validado pelo autor na mesma data, que apontou a falta de investimentos e empréstimos e motivou a Sprint 5C; a fatura aberta estimada continua somando as `PENDING` sem fatura, sem ajuste pedido na validação. A stack do Compose passou a usar `restart: unless-stopped` (commit `2317dd1`, CI run 51712497221) depois de um reinício da VPS deixar os containers parados. A Sprint 7 (Links úteis e Lista de desejos) foi publicada (commits `c110597` a `3c74ad4`, CI run 51725579976, 7 jobs verdes), revisada de forma independente em 2026-12-25 (nenhum achado crítico, alto ou médio; três baixos corrigidos nos commits `c9f6a97` e `fbef7a7`, CI run 51728312213, 7 jobs verdes) e as migrações `bookmarks.0001_initial` e `wishlist.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor fica pendente. A Sprint 5C (investimentos, empréstimos e patrimônio, RF24 regras 14 a 16, D-41) foi publicada (commits `fad9572` a `2270510`, CI run 51826818086, 7 jobs verdes), revisada de forma independente em 2026-12-25 (1 achado médio e 3 baixos, corrigidos no commit `2270510`, CI run 51826818086, 7 jobs verdes) e a migração `finances.0002` foi aplicada no host e no Compose; a validação visual do autor fica pendente.
+**Situação em 2026-12-25:** Sprints 0, 1, 2, 3, 4, 4B, 5, 5B, 5C, 6, 7 e 8 implementadas e publicadas no repositório `SIGP_V3` do GitHub, com revisão independente em todas. A Sprint 4B passou no CI (run 51516338822, 7 jobs verdes) e foi validada visualmente pelo autor em 2026-12-24. A Sprint 5 foi publicada (CI run 51628354977, 7 jobs verdes), revisada de forma independente (1 achado médio e 5 baixos, corrigidos) e validada visualmente pelo autor em 2026-12-24; no ajuste pós-entrega decidido na mesma data, a troca de senha passou a recusar a senha nova igual à atual (RF05.4, CA-05.3; commit c78a6c8, CI run 51636585870). As migrações `accounts.0003_user_avatar` e `accounts.0004_alter_user_avatar` foram aplicadas no host e no Compose. As Sprints 1 e 2 foram validadas visualmente pelo autor (a Sprint 2 em 2026-12-23) e as Sprints 3 e 4 em 2026-12-23. As credenciais do Google estão configuradas e o fluxo com o Google real foi validado pelo autor em 2026-12-25. A corrida de dois vínculos Google simultâneos foi fechada em 2026-12-23 (commit cd5e896, CI run 51491401326) e a migração `accounts.0002_one_google_per_user` foi aplicada no host e no Compose. No ajuste pós-entrega da Sprint 3, decidido pelo autor em 2026-12-23, vincular e desvincular o Google passaram a exigir a senha atual confirmada há pouco (RF01.5b, RF01.10, CA-01.18 e CA-01.19), e a confirmação de identidade em conta sem senha passou a seguir a opção C (D-39). A Sprint 6 foi publicada (CI run 51658826899, 7 jobs verdes), revisada de forma independente em 2026-12-24 (nenhum defeito confirmado; um desvio de especificação baixo, corrigido no commit `073d2cf`) e as migrações `todos.0001_initial` e `shopping.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor foi aprovada em 2026-12-24. Nenhuma decisão bloqueia. O deploy (Sprint 13) só começa com as Sprints 0 a 12 concluídas e validadas. Em 2026-12-24 o autor definiu a seção Finanças (RF24, D-40, Sprint 5B), com a integração Pluggy Passport validada por teste com o Santander fora do projeto. A Sprint 5B foi publicada (commits `faf1d62` a `efa09de`, CI run 51691795859, 7 jobs verdes), revisada de forma independente (1 achado médio e 3 baixos, corrigidos) e as migrações `finances.0001_initial` e `sections.0002_alter_sectionpreference_section_key` foram aplicadas no host e no Compose; a validação visual foi aprovada pelo autor em 2026-12-25 e o primeiro sync com a Pluggy real foi validado pelo autor na mesma data, que apontou a falta de investimentos e empréstimos e motivou a Sprint 5C; a fatura aberta estimada continua somando as `PENDING` sem fatura, sem ajuste pedido na validação. A stack do Compose passou a usar `restart: unless-stopped` (commit `2317dd1`, CI run 51712497221) depois de um reinício da VPS deixar os containers parados. A Sprint 7 (Links úteis e Lista de desejos) foi publicada (commits `c110597` a `3c74ad4`, CI run 51725579976, 7 jobs verdes), revisada de forma independente em 2026-12-25 (nenhum achado crítico, alto ou médio; três baixos corrigidos nos commits `c9f6a97` e `fbef7a7`, CI run 51728312213, 7 jobs verdes) e as migrações `bookmarks.0001_initial` e `wishlist.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor foi aprovada em 2026-12-25. A Sprint 5C (investimentos, empréstimos e patrimônio, RF24 regras 14 a 16, D-41) foi publicada (commits `fad9572` a `2270510`, CI run 51826818086, 7 jobs verdes), revisada de forma independente em 2026-12-25 (1 achado médio e 3 baixos, corrigidos no commit `2270510`, CI run 51826818086, 7 jobs verdes) e a migração `finances.0002` foi aplicada no host e no Compose; a validação visual e dos dados reais foi aprovada pelo autor em 2026-12-25. A Sprint 8 (Renda mensal e Lembretes) foi publicada (commits `a14a79b` e `935727b`, CI runs 51837559241 e 51841018906, 7 jobs verdes), revisada de forma independente em 2026-12-25 (nenhum achado crítico ou alto; 2 médios e 4 baixos, corrigidos no commit `935727b`) e as migrações `income.0001_initial` e `reminders.0001_initial` foram aplicadas no host e no Compose; a validação visual do autor fica pendente.
 
 ## 22. Checklist final de qualidade
 
