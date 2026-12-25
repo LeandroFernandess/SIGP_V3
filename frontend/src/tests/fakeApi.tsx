@@ -161,6 +161,59 @@ export function item(id: number, name: string, extra: Record<string, unknown> = 
   };
 }
 
+export const BOOKMARK_OPTIONS = {
+  categories: [
+    { value: "shopping", label: "Compras" },
+    { value: "studies", label: "Estudos" },
+    { value: "work", label: "Trabalho" },
+    { value: "other", label: "Outros" },
+  ],
+};
+
+/** Um link como `GET /api/v1/bookmarks/` o devolve. */
+export function bookmark(id: number, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    title,
+    url: `https://example.com/${id}`,
+    category: "other",
+    category_label: "Outros",
+    description: "",
+    created_at: CREATED,
+    updated_at: CREATED,
+    ...extra,
+  };
+}
+
+export const WISHLIST_OPTIONS = {
+  priorities: [
+    { value: 1, label: "Alta" },
+    { value: 2, label: "Média" },
+    { value: 3, label: "Baixa" },
+  ],
+  orderings: [
+    { value: "priority", label: "Prioridade" },
+    { value: "price", label: "Menor preço" },
+    { value: "-price", label: "Maior preço" },
+  ],
+};
+
+/** Um desejo como `GET /api/v1/wishlist/` o devolve. */
+export function wish(id: number, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    title,
+    description: "",
+    link: "",
+    estimated_price: null as string | null,
+    priority: 2,
+    priority_label: "Média",
+    created_at: CREATED,
+    updated_at: CREATED,
+    ...extra,
+  };
+}
+
 const card = { id: 3, name: "Cartão Principal", account_type: "CREDIT", number_last4: "1111" };
 
 /** Uma conta como a API de Finanças a devolve. */
@@ -393,6 +446,11 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     "GET /api/v1/shopping/": json(200, page([])),
     "GET /api/v1/shopping/counters/": json(200, { total: 0, pending: 0, purchased: 0 }),
     "GET /api/v1/shopping/options/": json(200, SHOPPING_OPTIONS),
+    "GET /api/v1/bookmarks/": json(200, page([])),
+    "GET /api/v1/bookmarks/options/": json(200, BOOKMARK_OPTIONS),
+    "GET /api/v1/wishlist/": json(200, page([])),
+    "GET /api/v1/wishlist/summary/": json(200, { total: "0.00", count: 0, priced: 0 }),
+    "GET /api/v1/wishlist/options/": json(200, WISHLIST_OPTIONS),
     "GET /api/v1/finances/summary/": json(200, EMPTY_SUMMARY),
     "GET /api/v1/finances/transactions/": json(200, page([])),
     "GET /api/v1/finances/installments/": json(200, page([])),
