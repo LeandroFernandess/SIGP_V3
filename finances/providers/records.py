@@ -46,6 +46,17 @@ _CONNECTORS = frozenset({"da", "das", "de", "do", "dos", "e"})
 #: O que sobra de um conector quando o banco corta no meio dele ("JOAO D").
 _CUT_CONNECTOR = "d"
 _CODE = re.compile(r"[A-Z][A-Z0-9_]*")
+#: Casas e tetos de quantidades e taxas (``Decimal(24, 8)`` e ``Decimal(16, 8)``).
+FINE = Decimal("0.00000001")
+QUANTITY_LIMIT = Decimal(10) ** 16
+UNIT_LIMIT = Decimal(10) ** 12
+RATE_LIMIT = Decimal(10) ** 8
+#: Um identificador mais curto que isto seria confundido com o texto comum.
+MIN_IDENTIFIER = 4
+#: Situações em que a posição não entra nos totais (RF24.14).
+INACTIVE_STATUSES = frozenset({"TOTAL_WITHDRAWAL", "PENDING"})
+PRE_FIXED = "PRE_FIXED"
+POST_FIXED = "POST_FIXED"
 
 
 def _plain(text: str) -> str:
@@ -82,11 +93,16 @@ class Redactor:
 
     def __init__(self, holders: Iterable[str] = ()) -> None:
         """Separa cada nome em primeiro nome e restante."""
+        self._names = tuple(holders)
         self._holders = []
-        for holder in holders:
+        for holder in self._names:
             words = [_plain(word) for word in _WORD.findall(holder)]
             if words:
                 self._holders.append((words[0], frozenset(words[1:]) - _CONNECTORS))
+
+    def also(self, holders: Iterable[str]) -> Redactor:
+        """Um filtro com mais nomes a esconder."""
+        return Redactor((*self._names, *holders))
 
     def __call__(self, text: str) -> str:
         """O texto sem os nomes e números."""
@@ -178,6 +194,67 @@ class BillData:
     allows_installments: bool | None
     payments: list[dict[str, str]]
     finance_charges: list[dict[str, str]]
+
+
+@dataclass(frozen=True)
+class InvestmentData:
+    """Uma posição higienizada: ``balance`` é o líquido e ``amount_gross`` o bruto."""
+
+    provider_id: str
+    name: str
+    investment_type: str
+    subtype: str
+    status: str
+    currency: str
+    amount_original: Decimal | None
+    amount_gross: Decimal | None
+    income_tax: Decimal | None
+    financial_tax: Decimal | None
+    balance: Decimal
+    amount_withdrawal: Decimal | None
+    amount_profit: Decimal | None
+    quantity: Decimal | None
+    unit_value: Decimal | None
+    issuer: str
+    rate: Decimal | None
+    rate_type: str
+    rate_periodicity: str
+    fixed_annual_rate: Decimal | None
+    reference_date: date | None
+    issue_date: date | None
+    purchase_date: date | None
+    due_date: date | None
+    grace_period_date: date | None
+    is_active: bool
+
+
+@dataclass(frozen=True)
+class LoanData:
+    """Um contrato de crédito higienizado. Taxas como vêm: fração (0,25 = 25%)."""
+
+    provider_id: str
+    product_name: str
+    loan_type: str
+    kind: str
+    currency: str
+    contract_amount: Decimal | None
+    outstanding_balance: Decimal | None
+    total_remaining_amount: Decimal | None
+    next_installment_amount: Decimal | None
+    cet: Decimal | None
+    interest_rate: Decimal | None
+    interest_rate_type: str
+    interest_rate_periodicity: str
+    installment_periodicity: str
+    contract_date: date | None
+    due_date: date | None
+    first_installment_due_date: date | None
+    settlement_date: date | None
+    total_installments: int | None
+    paid_installments: int | None
+    due_installments: int | None
+    past_due_installments: int | None
+    remaining_installments: int | None
 
 
 def items(payload: Any) -> list[Mapping[str, Any]]:
@@ -284,6 +361,107 @@ def bill(item: Mapping[str, Any]) -> BillData:
     )
 
 
+def investment(item: Mapping[str, Any], redact: Redactor) -> InvestmentData:
+    """Uma posição de ``GET /investments``."""
+    identifiers = [item.get(key) for key in ("code", "isin", "number", "issuerCNPJ")]
+    status = _code(item.get("status"), models.SHORT_LENGTH)
+    return InvestmentData(
+        provider_id=_identifier(item.get("id")),
+        name=_free_text(item.get("name"), redact, identifiers),
+        investment_type=_code(item.get("type"), models.SHORT_LENGTH) or "OTHER",
+        subtype=_code(item.get("subtype"), models.SHORT_LENGTH),
+        status=status,
+        currency=_code(item.get("currencyCode"), 3) or "BRL",
+        amount_original=_money(item.get("amountOriginal")),
+        amount_gross=_money(item.get("amount")),
+        income_tax=_money(item.get("taxes")),
+        financial_tax=_money(item.get("taxes2")),
+        balance=_required_money(item.get("balance")),
+        amount_withdrawal=_money(item.get("amountWithdrawal")),
+        amount_profit=_money(item.get("amountProfit")),
+        quantity=_decimal(item.get("quantity"), FINE, QUANTITY_LIMIT),
+        unit_value=_decimal(item.get("value"), FINE, UNIT_LIMIT),
+        issuer=_free_text(item.get("issuer"), redact, identifiers),
+        rate=_rate(item.get("rate")),
+        rate_type=_code(item.get("rateType"), models.SHORT_LENGTH),
+        rate_periodicity=_code(item.get("ratePeriodicity"), models.SHORT_LENGTH),
+        fixed_annual_rate=_rate(item.get("fixedAnnualRate")),
+        reference_date=_calendar_date(item.get("date")),
+        issue_date=_calendar_date(item.get("issueDate")),
+        purchase_date=_calendar_date(item.get("purchaseDate")),
+        due_date=_calendar_date(item.get("dueDate")),
+        grace_period_date=_calendar_date(item.get("gracePeriodDate")),
+        is_active=status not in INACTIVE_STATUSES,
+    )
+
+
+def loan(item: Mapping[str, Any], redact: Redactor) -> LoanData:
+    """Um contrato de ``GET /loans``."""
+    identifiers = [item.get(key) for key in ("contractNumber", "ipocCode", "cnpjConsignee")]
+    payments = _mapping(item.get("payments"))
+    installments = _mapping(item.get("installments"))
+    rate, rate_type, periodicity = _interest(item.get("interestRates"))
+    due = _count(installments.get("dueInstallments"))
+    past_due = _count(installments.get("pastDueInstallments"))
+    # ``contractRemainingNumber`` é prazo, na unidade dele: restantes são as não pagas.
+    unpaid = None if due is None and past_due is None else (due or 0) + (past_due or 0)
+    return LoanData(
+        provider_id=_identifier(item.get("id")),
+        product_name=_free_text(item.get("productName"), redact, identifiers),
+        loan_type=_code(item.get("type"), models.CODE_LENGTH),
+        kind=_code(item.get("kind"), models.SHORT_LENGTH),
+        currency=_code(item.get("currencyCode"), 3) or "BRL",
+        contract_amount=_money(item.get("contractAmount")),
+        outstanding_balance=_money(payments.get("contractOutstandingBalance")),
+        # A API pública não documenta onde vêm estes dois; aceitos onde fariam sentido.
+        total_remaining_amount=_money(_first("totalRemainingAmount", item, payments, installments)),
+        next_installment_amount=_money(
+            _first("nextInstallmentAmount", item, payments, installments)
+        ),
+        cet=_rate(item.get("CET")),
+        interest_rate=rate,
+        interest_rate_type=rate_type,
+        interest_rate_periodicity=periodicity,
+        installment_periodicity=_code(item.get("installmentPeriodicity"), models.SHORT_LENGTH),
+        contract_date=_calendar_date(item.get("contractDate")),
+        due_date=_calendar_date(item.get("dueDate")),
+        first_installment_due_date=_calendar_date(item.get("firstInstallmentDueDate")),
+        settlement_date=_calendar_date(item.get("settlementDate")),
+        total_installments=_count(installments.get("totalNumberOfInstallments")),
+        paid_installments=_count(installments.get("paidInstallments")),
+        due_installments=due,
+        past_due_installments=past_due,
+        remaining_installments=unpaid,
+    )
+
+
+def _interest(value: Any) -> tuple[Decimal | None, str, str]:
+    """Escolhe a primeira taxa informada: pré-fixada ou, sem ela, pós-fixada."""
+    for entry in _list(value if isinstance(value, list) else None):
+        for key, kind in (("preFixedRate", PRE_FIXED), ("postFixedRate", POST_FIXED)):
+            if rate := _rate(entry.get(key)):
+                periodicity = _code(entry.get("taxPeriodicity"), models.SHORT_LENGTH)
+                return rate, kind, periodicity
+    return None, "", ""
+
+
+def _mapping(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _first(key: str, *sources: Mapping[str, Any]) -> Any:
+    return next((source[key] for source in sources if source.get(key) is not None), None)
+
+
+def _free_text(value: Any, redact: Redactor, identifiers: Iterable[Any]) -> str:
+    """Nome de posição ou produto: sem titular, números e identificadores do registro."""
+    text = _string(value)
+    for identifier in identifiers:
+        if isinstance(identifier, str) and len(identifier) >= MIN_IDENTIFIER:
+            text = text.replace(identifier, HIDDEN_NUMBER)
+    return _text(redact(text), models.NAME_LENGTH)
+
+
 def _list(value: Any) -> list[Mapping[str, Any]]:
     return [entry for entry in value if isinstance(entry, Mapping)] if value else []
 
@@ -324,15 +502,24 @@ def _code(value: Any, length: int) -> str:
 
 
 def _money(value: Any) -> Decimal | None:
+    return _decimal(value, CENT, MONEY_LIMIT)
+
+
+def _rate(value: Any) -> Decimal | None:
+    return _decimal(value, FINE, RATE_LIMIT)
+
+
+def _decimal(value: Any, quantum: Decimal, limit: Decimal) -> Decimal | None:
+    """Um número do provedor como ``Decimal``, nas casas e no teto da coluna."""
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, (int, float, str, Decimal)):
         raise ProviderBadResponse
     try:
         number = Decimal(str(value))
-        if not number.is_finite() or abs(number) >= MONEY_LIMIT:
+        if not number.is_finite() or abs(number) >= limit:
             raise ProviderBadResponse
-        return number.quantize(CENT, rounding=ROUND_HALF_UP)
+        return number.quantize(quantum, rounding=ROUND_HALF_UP)
     except InvalidOperation:
         raise ProviderBadResponse from None
 
@@ -367,11 +554,26 @@ def _local_date(value: Any) -> date | None:
     return moment.astimezone(SAO_PAULO).date()
 
 
+def _calendar_date(value: Any) -> date | None:
+    """Meia-noite em UTC é um dia escrito; outro instante vira o dia em São Paulo."""
+    if isinstance(value, str) and value[10:].startswith("T00:00:00"):
+        if value.endswith(("Z", "+00:00")):
+            return _civil_date(value)
+    return _local_date(value)
+
+
 def _month(value: Any) -> date | None:
     """``"YYYY-MM"`` vira o primeiro dia do mês."""
     if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}", value):
         return None
     return _civil_date(f"{value}-01")
+
+
+def _count(value: Any) -> int | None:
+    """Uma contagem de parcelas; zero é uma informação."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100_000:
+        return None
+    return value
 
 
 def _positive(value: Any) -> int | None:

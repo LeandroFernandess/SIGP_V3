@@ -8,7 +8,7 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.core.cache import cache
@@ -16,11 +16,22 @@ from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Sum
 from django.utils import timezone
 
 from accounts.models import User
-from finances.models import FinanceAccount, FinanceBill, FinanceSyncState, FinanceTransaction
+from finances import labels
+from finances.models import (
+    FinanceAccount,
+    FinanceBill,
+    FinanceInvestment,
+    FinanceLoan,
+    FinanceSyncState,
+    FinanceTransaction,
+)
 from finances.providers.errors import MESSAGES
 
 SECTION_KEY = "finances"
 ZERO = Decimal("0.00")
+CENT = Decimal("0.01")
+WITHDRAWN = "TOTAL_WITHDRAWAL"
+PENDING = "PENDING"
 
 #: Carência do botão Atualizar, por usuário.
 SYNC_COOLDOWN_SECONDS = 5 * 60
@@ -38,6 +49,12 @@ OPEN_BILL_NOTE = (
 )
 IDLE_CARD_NOTE = "Cartão sem transações e com limite mínimo — pode estar inativo."
 BLOCKED_CARD_NOTE = "Cartão bloqueado ou cancelado no banco."
+NET_WORTH_NOTE = (
+    "Estimativa do SIGP com o que foi sincronizado: saldo das contas, mais o valor líquido "
+    "dos investimentos, menos o saldo devedor dos cartões e dos empréstimos. Contrato sem "
+    "saldo devedor informado não entra. O app do banco é a fonte oficial."
+)
+NO_INDEXER_LABEL = "Sem indexador"
 SUBTYPE_LABELS = {
     "CHECKING_ACCOUNT": "Conta corrente",
     "SAVINGS_ACCOUNT": "Poupança",
@@ -107,6 +124,75 @@ class SyncView:
     accounts_count: int
     transactions_count: int
     bills_count: int
+    investments_count: int
+    loans_count: int
+
+
+@dataclass(frozen=True)
+class AllocationSlice:
+    """Quanto do valor líquido está num tipo ou indexador."""
+
+    value: str
+    label: str
+    balance: Decimal
+    #: Nulo quando não há valor a repartir.
+    share_pct: Decimal | None
+
+
+@dataclass(frozen=True)
+class Maturity:
+    """O vencimento à frente de uma posição ativa."""
+
+    id: int
+    name: str
+    due_date: date
+    balance: Decimal
+    days_left: int
+
+
+@dataclass(frozen=True)
+class InvestmentTotals:
+    """Os números das posições ativas; resgatadas e pendentes só são contadas."""
+
+    amount_original: Decimal
+    amount_gross: Decimal
+    income_tax: Decimal
+    financial_tax: Decimal
+    estimated_tax: Decimal
+    balance: Decimal
+    gross_profit: Decimal
+    gross_profit_pct: Decimal | None
+    net_profit: Decimal
+    net_profit_pct: Decimal | None
+    active_count: int
+    withdrawn_count: int
+    pending_count: int
+    by_type: list[AllocationSlice]
+    by_indexer: list[AllocationSlice]
+    upcoming_maturities: list[Maturity]
+
+
+@dataclass(frozen=True)
+class LoanTotals:
+    """Os números dos contratos."""
+
+    contract_amount: Decimal
+    #: Nulo quando há contratos e nenhum informa o saldo.
+    outstanding_balance: Decimal | None
+    count: int
+    without_balance_count: int
+
+
+@dataclass(frozen=True)
+class NetWorth:
+    """Patrimônio líquido estimado e as parcelas dele (RF24.16)."""
+
+    total: Decimal
+    bank_balance: Decimal
+    investments_balance: Decimal
+    card_debt: Decimal
+    loan_debt: Decimal
+    note: str
 
 
 @dataclass(frozen=True)
@@ -118,6 +204,9 @@ class Summary:
     bank_accounts: list[AccountOverview]
     cards: list[AccountOverview]
     upcoming_due: list[DueDate]
+    net_worth: NetWorth
+    investments: InvestmentTotals
+    loans: LoanTotals
 
 
 @dataclass(frozen=True)
@@ -271,19 +360,193 @@ def sync_view(user: User) -> SyncView:
         accounts_count=state.accounts_count,
         transactions_count=state.transactions_count,
         bills_count=state.bills_count,
+        investments_count=state.investments_count,
+        loans_count=state.loans_count,
     )
 
 
 def summary(user: User) -> Summary:
     """O que a Visão geral mostra."""
+    today = timezone.localdate()
     accounts = accounts_for(user)
     banks = [a for a in accounts if a.account_type == FinanceAccount.AccountType.BANK]
+    cards = [a for a in accounts if a.account_type == FinanceAccount.AccountType.CREDIT]
+    bank_total = sum((a.balance for a in banks), ZERO)
+    investments = investment_totals(user, today)
+    loans = loan_totals(user)
     return Summary(
         sync=sync_view(user),
-        bank_balance_total=sum((a.balance for a in banks), ZERO),
+        bank_balance_total=bank_total,
         bank_accounts=banks,
-        cards=[a for a in accounts if a.account_type == FinanceAccount.AccountType.CREDIT],
-        upcoming_due=upcoming_due(user, timezone.localdate()),
+        cards=cards,
+        upcoming_due=upcoming_due(user, today),
+        net_worth=_net_worth(bank_total, cards, investments, loans),
+        investments=investments,
+        loans=loans,
+    )
+
+
+def _net_worth(
+    bank_total: Decimal,
+    cards: list[AccountOverview],
+    investments: InvestmentTotals,
+    loans: LoanTotals,
+) -> NetWorth:
+    """Contas + investimentos - cartões - empréstimos. Crédito no cartão não é dívida."""
+    card_debt = sum((max(card.balance, ZERO) for card in cards), ZERO)
+    loan_debt = loans.outstanding_balance or ZERO
+    return NetWorth(
+        total=bank_total + investments.balance - card_debt - loan_debt,
+        bank_balance=bank_total,
+        investments_balance=investments.balance,
+        card_debt=card_debt,
+        loan_debt=loan_debt,
+        note=NET_WORTH_NOTE,
+    )
+
+
+def percent(part: Decimal | None, whole: Decimal | None) -> Decimal | None:
+    """``part`` em % de ``whole``, com duas casas; nulo sem base para dividir."""
+    if part is None or not whole:
+        return None
+    return (part * 100 / whole).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def gross_profit(position: FinanceInvestment) -> Decimal | None:
+    """Bruto menos aplicado (RF24.14)."""
+    if position.amount_gross is None or position.amount_original is None:
+        return None
+    return position.amount_gross - position.amount_original
+
+
+def net_profit(position: FinanceInvestment) -> Decimal | None:
+    """O ``amountProfit`` do provedor, quando vem; senão, líquido menos aplicado."""
+    if position.amount_profit is not None:
+        return position.amount_profit
+    if position.amount_original is None:
+        return None
+    return position.balance - position.amount_original
+
+
+def investment_name(position: FinanceInvestment) -> str:
+    """O nome do banco ou, sem ele, o do tipo."""
+    return (
+        position.name
+        or labels.label(labels.INVESTMENT_SUBTYPES, position.subtype)
+        or labels.label(labels.INVESTMENT_TYPES, position.investment_type)
+    )
+
+
+def loan_name(loan: FinanceLoan) -> str:
+    """O produto ou, sem ele, a modalidade."""
+    return loan.product_name or labels.label(labels.LOAN_TYPES, loan.loan_type) or "Contrato"
+
+
+def _number(value: Decimal) -> str:
+    """``103.00000000`` → ``"103"``; ``5.5`` → ``"5,5"``."""
+    return format(value.normalize(), "f").replace(".", ",")
+
+
+def investment_rate_text(position: FinanceInvestment) -> str:
+    """``"103% do CDI"``, ``"100% do IPCA + 5,5% ao ano"``; vazio se o banco não informa."""
+    rate, code, fixed = position.rate, position.rate_type, position.fixed_annual_rate
+    indexer = labels.label(labels.RATE_TYPES, code)
+    if rate and code:
+        text = f"{_number(rate)}% {labels.RATE_ARTICLES.get(code, 'do')} {indexer}"
+    elif rate:
+        text = f"{_number(rate)}%"
+    else:
+        text = indexer
+    if fixed:
+        spread = f"{_number(fixed)}% ao ano"
+        text = f"{text} + {spread}" if text else spread
+    return text
+
+
+def loan_percent(rate: Decimal | None) -> Decimal | None:
+    """Taxa de contrato vem como fração; zero é "não informada"."""
+    if not rate:
+        return None
+    return (rate * 100).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def loan_rate_text(loan: FinanceLoan) -> str:
+    """``"151,82% ao ano · pré-fixada"``."""
+    rate = loan_percent(loan.interest_rate)
+    if rate is None:
+        return ""
+    period = labels.LOAN_RATE_PERIODS.get(loan.interest_rate_periodicity, "")
+    text = " ".join(filter(None, (f"{_number(rate)}%", period)))
+    kind = labels.label(labels.LOAN_RATE_TYPES, loan.interest_rate_type)
+    return " · ".join(filter(None, (text, kind)))
+
+
+def _allocation(
+    positions: Iterable[FinanceInvestment],
+    code_of: str,
+    names: dict[str, str],
+    unnamed: str,
+    total: Decimal,
+) -> list[AllocationSlice]:
+    """O líquido somado por código, do maior para o menor."""
+    sums: dict[str, Decimal] = {}
+    for position in positions:
+        code = getattr(position, code_of)
+        sums[code] = sums.get(code, ZERO) + position.balance
+    slices = [
+        AllocationSlice(code, labels.label(names, code) or unnamed, value, percent(value, total))
+        for code, value in sums.items()
+    ]
+    return sorted(slices, key=lambda item: (-item.balance, item.label))
+
+
+def investment_totals(user: User, today: date) -> InvestmentTotals:
+    """Somas, rendimento, alocação e vencimentos das posições ativas."""
+    positions = list(FinanceInvestment.objects.for_user(user).order_by("due_date", "id"))
+    active = [p for p in positions if p.is_active]
+    balance = sum((p.balance for p in active), ZERO)
+    income_tax = sum((p.income_tax or ZERO for p in active), ZERO)
+    financial_tax = sum((p.financial_tax or ZERO for p in active), ZERO)
+    # Cada percentual divide só pelo aplicado das posições que entraram no rendimento.
+    gross = [(value, p.amount_original) for p in active if (value := gross_profit(p)) is not None]
+    net = [(value, p.amount_original) for p in active if (value := net_profit(p)) is not None]
+    gross_total = sum((value for value, _ in gross), ZERO)
+    net_total = sum((value for value, _ in net), ZERO)
+    return InvestmentTotals(
+        amount_original=sum((p.amount_original or ZERO for p in active), ZERO),
+        amount_gross=sum(
+            (p.balance if p.amount_gross is None else p.amount_gross for p in active), ZERO
+        ),
+        income_tax=income_tax,
+        financial_tax=financial_tax,
+        estimated_tax=income_tax + financial_tax,
+        balance=balance,
+        gross_profit=gross_total,
+        gross_profit_pct=percent(gross_total, sum((base or ZERO for _, base in gross), ZERO)),
+        net_profit=net_total,
+        net_profit_pct=percent(net_total, sum((base or ZERO for _, base in net), ZERO)),
+        active_count=len(active),
+        withdrawn_count=sum(p.status == WITHDRAWN for p in positions),
+        pending_count=sum(p.status == PENDING for p in positions),
+        by_type=_allocation(active, "investment_type", labels.INVESTMENT_TYPES, "Outro", balance),
+        by_indexer=_allocation(active, "rate_type", labels.RATE_TYPES, NO_INDEXER_LABEL, balance),
+        upcoming_maturities=[
+            Maturity(p.pk, investment_name(p), p.due_date, p.balance, (p.due_date - today).days)
+            for p in active
+            if p.due_date and p.due_date >= today
+        ],
+    )
+
+
+def loan_totals(user: User) -> LoanTotals:
+    """Contratado e saldo devedor de todos os contratos do espelho."""
+    loans = list(FinanceLoan.objects.for_user(user))
+    informed = [n.outstanding_balance for n in loans if n.outstanding_balance is not None]
+    return LoanTotals(
+        contract_amount=sum((n.contract_amount or ZERO for n in loans), ZERO),
+        outstanding_balance=None if loans and not informed else sum(informed, ZERO),
+        count=len(loans),
+        without_balance_count=len(loans) - len(informed),
     )
 
 

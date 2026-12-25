@@ -1,14 +1,23 @@
 """O que a desativação de Finanças apaga (D-09): o espelho inteiro do dono."""
 
 from accounts.models import User
-from finances.models import FinanceAccount, FinanceBill, FinanceSyncState, FinanceTransaction
+from finances.models import (
+    FinanceAccount,
+    FinanceBill,
+    FinanceInvestment,
+    FinanceLoan,
+    FinanceSyncState,
+    FinanceTransaction,
+)
 from sections.purge import Impact, PurgeResult
 
-#: Na ordem em que se apaga e, para as três primeiras, em que o modal mostra.
+#: Na ordem em que o modal mostra.
 NOUNS = (
     (FinanceAccount, "conta", "contas"),
     (FinanceBill, "fatura", "faturas"),
     (FinanceTransaction, "lançamento", "lançamentos"),
+    (FinanceInvestment, "investimento", "investimentos"),
+    (FinanceLoan, "empréstimo", "empréstimos"),
 )
 
 
@@ -33,9 +42,16 @@ class FinancesData:
         return Impact(records=records, details=details)
 
     def purge(self, user: User) -> PurgeResult:
-        """Apaga lançamentos, faturas, contas e o estado do sync do usuário."""
+        """Apaga o espelho inteiro do usuário e o estado do sync."""
         rows = 0
-        for model in (FinanceTransaction, FinanceBill, FinanceAccount, FinanceSyncState):
+        for model in (
+            FinanceTransaction,
+            FinanceBill,
+            FinanceAccount,
+            FinanceInvestment,
+            FinanceLoan,
+            FinanceSyncState,
+        ):
             _, deleted = model.objects.for_user(user).delete()
             rows += deleted.get(model._meta.label, 0)
         return PurgeResult(rows=rows)

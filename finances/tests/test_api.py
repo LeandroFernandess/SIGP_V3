@@ -94,7 +94,17 @@ class ReadTests(MirrorTestCase):
         body = self.get(SUMMARY)
 
         self.assertEqual(
-            set(body), {"sync", "bank_balance_total", "bank_accounts", "cards", "upcoming_due"}
+            set(body),
+            {
+                "sync",
+                "bank_balance_total",
+                "bank_accounts",
+                "cards",
+                "upcoming_due",
+                "net_worth",
+                "investments",
+                "loans",
+            },
         )
         self.assertEqual(body["bank_balance_total"], "2000.50")
         self.assertEqual([a["name"] for a in body["bank_accounts"]], ["Conta corrente", "Poupança"])

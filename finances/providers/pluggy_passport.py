@@ -28,11 +28,20 @@ from finances.providers.errors import (
     ProviderTimeout,
     ProviderUnavailable,
 )
-from finances.providers.records import AccountData, BillData, Redactor, TransactionData
+from finances.providers.records import (
+    AccountData,
+    BillData,
+    InvestmentData,
+    LoanData,
+    Redactor,
+    TransactionData,
+)
 
 __all__ = [
     "AccountData",
     "BillData",
+    "InvestmentData",
+    "LoanData",
     "PluggyClient",
     "ProviderAuthError",
     "ProviderBadResponse",
@@ -58,6 +67,8 @@ RENEW_MARGIN = 5 * 60
 #: Teto de páginas de um extrato; passar dele é resposta inesperada, não corte silencioso.
 MAX_PAGES = 200
 TRANSACTIONS_PATH = "/v2/transactions"
+#: Registros por página em ``/investments`` e ``/loans``.
+POSITIONS_PAGE_SIZE = 100
 
 Transport = Callable[..., requests.Response]
 
@@ -86,6 +97,8 @@ class Snapshot:
     accounts: tuple[AccountData, ...]
     transactions: Mapping[str, tuple[TransactionData, ...]]
     bills: Mapping[str, tuple[BillData, ...]]
+    investments: tuple[InvestmentData, ...]
+    loans: tuple[LoanData, ...]
 
 
 class PluggyClient:
@@ -144,8 +157,41 @@ class PluggyClient:
         rows = records.items(self._get("/bills", {"accountId": account_id}))
         return tuple(records.bill(row) for row in rows)
 
+    def fetch_investments(
+        self, item_id: str, redact: Redactor | None = None
+    ) -> tuple[InvestmentData, ...]:
+        """Todas as posições do item, de todas as páginas."""
+        rows = self._pages("/investments", item_id)
+        redact = (redact or Redactor()).also(records.holder_names(rows))
+        found = {item.provider_id: item for item in (records.investment(r, redact) for r in rows)}
+        return tuple(found.values())
+
+    def fetch_loans(self, item_id: str, redact: Redactor | None = None) -> tuple[LoanData, ...]:
+        """Todos os contratos de crédito do item, de todas as páginas."""
+        rows = self._pages("/loans", item_id)
+        redact = redact or Redactor()
+        found = {item.provider_id: item for item in (records.loan(r, redact) for r in rows)}
+        return tuple(found.values())
+
+    def _pages(self, path: str, item_id: str) -> list[Mapping[str, Any]]:
+        """Os registros de uma lista paginada por ``page`` e ``totalPages``."""
+        rows: list[Mapping[str, Any]] = []
+        for page in range(1, MAX_PAGES + 1):
+            params = {"itemId": item_id, "pageSize": str(POSITIONS_PAGE_SIZE), "page": str(page)}
+            payload = self._get(path, params)
+            if not isinstance(payload, Mapping):
+                raise ProviderBadResponse
+            total = payload.get("totalPages")
+            # ``bool`` é ``int``: daí ``type``.
+            if payload.get("page") != page or type(total) is not int or not 0 <= total <= MAX_PAGES:
+                raise ProviderBadResponse
+            rows += records.items(payload)
+            if page >= total:
+                return rows
+        raise AssertionError  # pragma: no cover - ``total`` não passa de ``MAX_PAGES``
+
     def fetch_snapshot(self, item_id: str) -> Snapshot:
-        """Contas, extratos e faturas. Qualquer falha interrompe tudo."""
+        """Contas, extratos, faturas, posições e contratos. Falha interrompe tudo."""
         accounts, redact = self.fetch_accounts(item_id)
         transactions = {}
         bills = {}
@@ -153,7 +199,9 @@ class PluggyClient:
             transactions[item.provider_id] = self.fetch_transactions(item.provider_id, redact)
             if item.account_type == "CREDIT":
                 bills[item.provider_id] = self.fetch_bills(item.provider_id)
-        return Snapshot(accounts, transactions, bills)
+        investments = self.fetch_investments(item_id, redact)
+        loans = self.fetch_loans(item_id, redact)
+        return Snapshot(accounts, transactions, bills, investments, loans)
 
     def _key(self, *, stale: str = "") -> str:
         """Devolve a ``apiKey`` em memória; ``stale`` é a que acabou de ser recusada."""

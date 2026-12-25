@@ -23,8 +23,26 @@ CARD_NUMBER = "5555444433331111"
 PAYER = "Pagador Inventado"
 RECEIVER = "Recebedor Inventado"
 DOCUMENT = "11.222.333/0001-81"
+ASSET_CODE = "SIM-CODIGO-SECRETO"
+ISIN = "BRSIMSECRETO"
+ASSET_NUMBER = "SIM-NUMERO-SECRETO"
+CONTRACT_NUMBER = "SIM-CONTRATO-SECRETO"
+IPOC_CODE = "SIM-IPOC-SECRETO"
 #: O que não pode aparecer em nada do SIGP.
-SENSITIVE = (CPF, HOLDER, "12345678901", CARD_NUMBER, PAYER, RECEIVER, DOCUMENT)
+SENSITIVE = (
+    CPF,
+    HOLDER,
+    "12345678901",
+    CARD_NUMBER,
+    PAYER,
+    RECEIVER,
+    DOCUMENT,
+    ASSET_CODE,
+    ISIN,
+    ASSET_NUMBER,
+    CONTRACT_NUMBER,
+    IPOC_CODE,
+)
 
 CHECKING = "sim-conta-corrente"
 SAVINGS = "sim-poupanca"
@@ -33,6 +51,8 @@ SPARE_CARD = "sim-cartao-reserva"
 FINALS = ("1111", "2222", "3333", "4444")
 #: Pequena, para o cursor passar por várias páginas.
 PAGE_SIZE = 10
+#: O padrão da Pluggy em ``/investments`` e ``/loans``.
+POSITIONS_PAGE_SIZE = 500
 #: Faturas fechadas do cartão principal, da mais antiga para a mais nova.
 CLOSED_BILLS = 3
 
@@ -64,6 +84,10 @@ class SimulatedPluggy:
             return _answer(200, {"results": rows[start:end], "next": following})
         if parts.path == "/bills":
             return _answer(200, {"results": self._bills(params.get("accountId", ""))})
+        if parts.path == "/investments":
+            return _answer(200, _numbered_page(self._investments(), params))
+        if parts.path == "/loans":
+            return _answer(200, _numbered_page(self._loans(), params))
         return _answer(404, {"message": "rota desconhecida"})
 
     def _month(self, offset: int, day: int) -> date:
@@ -138,6 +162,140 @@ class SimulatedPluggy:
                 availableCreditLimit=0.01,
                 minimumPayment=0,
                 balanceDueDate=None,
+            ),
+        ]
+
+    def _investments(self) -> list[dict[str, Any]]:
+        yesterday = self._today() - timedelta(days=1)
+
+        def position(identifier: str, **extra: Any) -> dict[str, Any]:
+            return {
+                "id": identifier,
+                "currencyCode": "BRL",
+                "date": f"{yesterday.isoformat()}T12:00:00.000Z",
+                "owner": HOLDER,
+                "issuerCNPJ": DOCUMENT,
+                "code": ASSET_CODE,
+                "isin": ISIN,
+                "number": ASSET_NUMBER,
+                "issuer": "Banco Simulado",
+                "status": "ACTIVE",
+                "amountProfit": None,
+                "taxes2": 0,
+                **extra,
+            }
+
+        def cdb(identifier: str, name: str, **extra: Any) -> dict[str, Any]:
+            return position(
+                identifier,
+                name=name,
+                type="FIXED_INCOME",
+                subtype="CDB",
+                rate=103,
+                rateType="CDI",
+                ratePeriodicity="DAILY",
+                purchaseDate=f"{self._month(-18, 10).isoformat()}T00:00:00.000Z",
+                dueDate=f"{self._month(42, 10).isoformat()}T00:00:00.000Z",
+                **extra,
+            )
+
+        return [
+            cdb(
+                "sim-cdb",
+                "CDB DI",
+                amountOriginal=2000,
+                amount=2102.80,
+                taxes=23.13,
+                balance=2079.67,
+                amountWithdrawal=2079.67,
+                quantity=200000,
+                value=0.010514,
+            ),
+            position(
+                "sim-fundo",
+                name="Fundo Inflação",
+                type="MUTUAL_FUND",
+                subtype="MULTIMARKET_FUND",
+                rate=100,
+                rateType="IPCA",
+                amountOriginal=500,
+                amount=520,
+                taxes=2,
+                balance=518,
+                amountWithdrawal=518,
+                quantity=40.5,
+                value=12.839506,
+            ),
+            cdb(
+                "sim-cdb-resgatado",
+                "CDB resgatado",
+                status="TOTAL_WITHDRAWAL",
+                amountOriginal=0,
+                amount=0,
+                taxes=0,
+                balance=0,
+                amountWithdrawal=0,
+                quantity=0,
+                value=0,
+            ),
+        ]
+
+    def _loans(self) -> list[dict[str, Any]]:
+        def moment(when: date) -> str:
+            return f"{when.isoformat()}T00:00:00.000Z"
+
+        def contract(identifier: str, **extra: Any) -> dict[str, Any]:
+            return {
+                "id": identifier,
+                "kind": "LOAN",
+                "currencyCode": "BRL",
+                "contractNumber": CONTRACT_NUMBER,
+                "ipocCode": IPOC_CODE,
+                "cnpjConsignee": DOCUMENT,
+                "contractedFees": [],
+                "contractedFinanceCharges": [],
+                "warranties": [],
+                **extra,
+            }
+
+        def rate(value: float) -> list[dict[str, Any]]:
+            # Fração, como no Open Finance: 1,51817 ao ano é 8% ao mês.
+            return [{"preFixedRate": value, "postFixedRate": 0, "taxPeriodicity": "YEARLY"}]
+
+        def installments(total: int, paid: int) -> dict[str, Any]:
+            return {
+                "totalNumberOfInstallments": total,
+                "paidInstallments": paid,
+                "dueInstallments": total - paid,
+                "pastDueInstallments": 0,
+            }
+
+        return [
+            contract(
+                "sim-cheque-especial",
+                type="CHEQUE_ESPECIAL",
+                productName="Cheque especial",
+                contractAmount=4000,
+                CET=0,
+                interestRates=rate(1.51817),
+                installments=installments(0, 0),
+                payments={"contractOutstandingBalance": 0, "releases": []},
+                contractDate=moment(self._today() - timedelta(days=8)),
+                dueDate=moment(self._month(1, 17)),
+            ),
+            contract(
+                "sim-credito-pessoal",
+                type="CREDITO_PESSOAL_SEM_CONSIGNACAO",
+                productName="Crédito pessoal",
+                contractAmount=6000,
+                CET=0.284,
+                interestRates=rate(0.2517),
+                installmentPeriodicity="MONTHLY",
+                installments=installments(24, 8),
+                payments={"contractOutstandingBalance": 4250.4, "releases": []},
+                contractDate=moment(self._month(-8, 5)),
+                firstInstallmentDueDate=moment(self._month(-7, 5)),
+                dueDate=moment(self._month(16, 5)),
             ),
         ]
 
@@ -277,6 +435,18 @@ class SimulatedPluggy:
             }
             for index, offset in enumerate(range(-CLOSED_BILLS, 0))
         ]
+
+
+def _numbered_page(rows: list[dict[str, Any]], params: dict[str, Any]) -> dict[str, Any]:
+    """Recorta a página ``page`` de ``pageSize`` registros, como em ``/investments``."""
+    size = int(params.get("pageSize", POSITIONS_PAGE_SIZE))
+    number = int(params.get("page", 1))
+    return {
+        "page": number,
+        "total": len(rows),
+        "totalPages": -(-len(rows) // size),
+        "results": rows[(number - 1) * size : number * size],
+    }
 
 
 def _row(

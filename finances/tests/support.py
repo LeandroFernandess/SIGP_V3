@@ -55,7 +55,8 @@ def response(status: int = 200, body: Any = None, *, raw: str | None = None) -> 
 class FakePluggy:
     """Responde como a API da Pluggy e anota o que foi pedido.
 
-    ``accounts``, ``transactions`` e ``bills`` são os payloads crus; ``fail`` enfileira
+    ``accounts``, ``transactions``, ``bills``, ``investments`` e ``loans`` são os payloads
+    crus; ``fail`` enfileira
     falhas por caminho (um status, um corpo ou uma exceção).
     """
 
@@ -63,6 +64,10 @@ class FakePluggy:
         self.accounts: list[dict[str, Any]] = []
         self.transactions: dict[str, list[dict[str, Any]]] = {}
         self.bills: dict[str, list[dict[str, Any]]] = {}
+        self.investments: list[dict[str, Any]] = []
+        self.loans: list[dict[str, Any]] = []
+        #: Menor que o pedido, para forçar várias páginas em /investments e /loans.
+        self.positions_page_size = 500
         self.page_size = 500
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
         self.keys_issued = 0
@@ -98,7 +103,21 @@ class FakePluggy:
             return self._page(params)
         if path == "/bills":
             return response(200, {"results": self.bills.get(params["accountId"], [])})
+        if path in ("/investments", "/loans"):
+            rows = self.investments if path == "/investments" else self.loans
+            return self._numbered_page(rows, params)
         return response(404)
+
+    def _numbered_page(
+        self, rows: list[dict[str, Any]], params: dict[str, Any]
+    ) -> requests.Response:
+        size = self.positions_page_size
+        number = int(params.get("page", 1))
+        pages = -(-len(rows) // size)
+        results = rows[(number - 1) * size : number * size]
+        return response(
+            200, {"page": number, "total": len(rows), "totalPages": pages, "results": results}
+        )
 
     def _page(self, params: dict[str, Any]) -> requests.Response:
         rows = self.transactions.get(params["accountId"], [])

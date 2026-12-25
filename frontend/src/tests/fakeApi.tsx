@@ -277,6 +277,8 @@ export const SYNCED = {
   accounts_count: 3,
   transactions_count: 42,
   bills_count: 3,
+  investments_count: 3,
+  loans_count: 2,
 };
 
 export const NEVER_SYNCED = {
@@ -288,7 +290,150 @@ export const NEVER_SYNCED = {
   accounts_count: 0,
   transactions_count: 0,
   bills_count: 0,
+  investments_count: 0,
+  loans_count: 0,
 };
+
+const slice = (value: string, label: string, balance: string, share_pct: string | null) => ({
+  value,
+  label,
+  balance,
+  share_pct,
+});
+
+/** As duas posições ativas do CA-24.18: um CDB e um fundo. */
+export const INVESTMENT_TOTALS = {
+  amount_original: "2500.00",
+  amount_gross: "2622.80",
+  income_tax: "25.13",
+  financial_tax: "0.00",
+  estimated_tax: "25.13",
+  balance: "2597.67",
+  gross_profit: "122.80",
+  gross_profit_pct: "4.91" as string | null,
+  net_profit: "97.67",
+  net_profit_pct: "3.91" as string | null,
+  active_count: 2,
+  withdrawn_count: 1,
+  pending_count: 0,
+  by_type: [
+    slice("FIXED_INCOME", "Renda fixa", "2079.67", "80.06"),
+    slice("MUTUAL_FUND", "Fundo de investimento", "518.00", "19.94"),
+  ],
+  by_indexer: [slice("CDI", "CDI", "2079.67", "80.06"), slice("IPCA", "IPCA", "518.00", "19.94")],
+  upcoming_maturities: [
+    { id: 1, name: "CDB DI", due_date: "2030-06-10", balance: "2079.67", days_left: 1263 },
+  ],
+};
+
+export const NO_INVESTMENTS = {
+  ...INVESTMENT_TOTALS,
+  amount_original: "0.00",
+  amount_gross: "0.00",
+  income_tax: "0.00",
+  estimated_tax: "0.00",
+  balance: "0.00",
+  gross_profit: "0.00",
+  gross_profit_pct: null,
+  net_profit: "0.00",
+  net_profit_pct: null,
+  active_count: 0,
+  withdrawn_count: 0,
+  by_type: [],
+  by_indexer: [],
+  upcoming_maturities: [],
+};
+
+export const LOAN_TOTALS = {
+  contract_amount: "10000.00",
+  outstanding_balance: "4250.40" as string | null,
+  count: 2,
+  without_balance_count: 0,
+};
+
+export const NO_LOANS = {
+  contract_amount: "0.00",
+  outstanding_balance: "0.00" as string | null,
+  count: 0,
+  without_balance_count: 0,
+};
+
+export const NET_WORTH = {
+  total: "-2947.78",
+  bank_balance: "1520.35",
+  investments_balance: "2597.67",
+  card_debt: "2815.40",
+  loan_debt: "4250.40",
+  note: "Estimativa do SIGP. O app do banco é a fonte oficial.",
+};
+
+/** Uma posição de `GET /api/v1/finances/investments/`; o padrão é o CDB do CA-24.18. */
+export function investment(id: number, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    name: "CDB DI",
+    investment_type: "FIXED_INCOME",
+    type_label: "Renda fixa",
+    subtype: "CDB",
+    subtype_label: "CDB",
+    status: "ACTIVE",
+    status_label: "Ativa",
+    is_active: true,
+    currency: "BRL",
+    issuer: "Banco Exemplo",
+    amount_original: "2000.00" as string | null,
+    amount_gross: "2102.80" as string | null,
+    income_tax: "23.13" as string | null,
+    financial_tax: "0.00" as string | null,
+    balance: "2079.67",
+    amount_withdrawal: "2079.67" as string | null,
+    gross_profit: "102.80" as string | null,
+    gross_profit_pct: "5.14" as string | null,
+    net_profit: "79.67" as string | null,
+    net_profit_pct: "3.98" as string | null,
+    quantity: "200000.00000000" as string | null,
+    unit_value: "0.01051400" as string | null,
+    rate_type: "CDI",
+    rate_type_label: "CDI",
+    rate_text: "103% do CDI",
+    rate_periodicity_label: "Diária",
+    reference_date: "2026-12-23" as string | null,
+    issue_date: null as string | null,
+    purchase_date: "2025-06-10" as string | null,
+    due_date: "2030-06-10" as string | null,
+    grace_period_date: null as string | null,
+    ...extra,
+  };
+}
+
+/** Um contrato de `GET /api/v1/finances/loans/`. */
+export function loan(id: number, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    product_name: "Crédito pessoal",
+    loan_type: "CREDITO_PESSOAL_SEM_CONSIGNACAO",
+    loan_type_label: "Crédito pessoal sem consignação",
+    kind: "LOAN",
+    kind_label: "Empréstimo",
+    currency: "BRL",
+    contract_amount: "6000.00" as string | null,
+    outstanding_balance: "4250.40" as string | null,
+    total_remaining_amount: null as string | null,
+    next_installment_amount: null as string | null,
+    cet_percent: "28.40" as string | null,
+    rate_text: "25,17% ao ano · pré-fixada",
+    installment_periodicity_label: "Mensal",
+    contract_date: "2026-04-05" as string | null,
+    due_date: "2028-04-05" as string | null,
+    first_installment_due_date: "2026-05-05" as string | null,
+    settlement_date: null as string | null,
+    total_installments: 24 as number | null,
+    paid_installments: 8 as number | null,
+    past_due_installments: 0 as number | null,
+    remaining_installments: 16 as number | null,
+    ...extra,
+  };
+}
 
 /** `GET /api/v1/finances/summary/` com uma conta, um cartão ativo e um inativo. */
 export const FINANCES_SUMMARY = {
@@ -322,6 +467,9 @@ export const FINANCES_SUMMARY = {
       bill_id: 7,
     },
   ],
+  net_worth: NET_WORTH,
+  investments: INVESTMENT_TOTALS,
+  loans: LOAN_TOTALS,
 };
 
 export const EMPTY_SUMMARY = {
@@ -330,6 +478,16 @@ export const EMPTY_SUMMARY = {
   bank_accounts: [],
   cards: [],
   upcoming_due: [],
+  net_worth: {
+    ...NET_WORTH,
+    total: "0.00",
+    bank_balance: "0.00",
+    investments_balance: "0.00",
+    card_debt: "0.00",
+    loan_debt: "0.00",
+  },
+  investments: NO_INVESTMENTS,
+  loans: NO_LOANS,
 };
 
 /** Um lançamento do extrato; o padrão é uma compra no cartão. */

@@ -152,3 +152,118 @@ def bill(identifier: str = "fatura-1", **extra: Any) -> dict[str, Any]:
         "createdAt": "2026-12-02T00:00:00.000Z",
         **extra,
     }
+
+
+#: Identificadores de posição e de contrato que o SIGP não guarda (CA-24.23).
+ASSET_CODE = "CODIGO-SECRETO-A1"
+ISIN = "BRSEGREDOXX9"
+ASSET_NUMBER = "NUM-SECRETO-77"
+CONTRACT_NUMBER = "CTR-SECRETO-001"
+IPOC_CODE = "IPOC-SECRETO-002"
+CONSIGNEE_CNPJ = "44.555.666/0001-72"
+WARRANTY = "GARANTIA_SECRETA"
+FEE_NAME = "Tarifa secreta"
+
+IDENTIFIERS = (
+    HOLDER,
+    "Titular Fictício",
+    COUNTERPARTY_DOCUMENT,
+    ASSET_CODE,
+    ISIN,
+    ASSET_NUMBER,
+    CONTRACT_NUMBER,
+    IPOC_CODE,
+    CONSIGNEE_CNPJ,
+    WARRANTY,
+    FEE_NAME,
+)
+
+
+def investment(identifier: str = "inv-1", **extra: Any) -> dict[str, Any]:
+    """Os números do CA-24.18, com tudo o que o SIGP precisa descartar."""
+    return {
+        "id": identifier,
+        "itemId": "item-de-teste-0000",
+        "name": "CDB DI",
+        "type": "FIXED_INCOME",
+        "subtype": "CDB",
+        "status": "ACTIVE",
+        "currencyCode": "BRL",
+        "amountOriginal": 2000,
+        "amount": 2102.80,
+        "taxes": 23.13,
+        "taxes2": 0,
+        "balance": 2079.67,
+        "amountWithdrawal": 2079.67,
+        "amountProfit": None,
+        "quantity": 200000,
+        "value": 0.010514,
+        "issuer": "Banco Exemplo",
+        "rate": 103,
+        "rateType": "CDI",
+        "ratePeriodicity": "DAILY",
+        "fixedAnnualRate": None,
+        "annualRate": None,
+        "date": "2026-12-23T15:00:00.000Z",
+        "issueDate": "2025-06-10T00:00:00.000Z",
+        "purchaseDate": "2025-06-10T00:00:00.000Z",
+        "dueDate": "2030-06-10T00:00:00.000Z",
+        "gracePeriodDate": None,
+        "owner": HOLDER,
+        "issuerCNPJ": COUNTERPARTY_DOCUMENT,
+        "code": ASSET_CODE,
+        "isin": ISIN,
+        "number": ASSET_NUMBER,
+        "metadata": {"proposalNumber": CONTRACT_NUMBER},
+        "institution": {"name": HOLDER, "number": ACCOUNT_NUMBER},
+        **extra,
+    }
+
+
+def loan(identifier: str = "emp-1", **extra: Any) -> dict[str, Any]:
+    return {
+        "id": identifier,
+        "itemId": "item-de-teste-0000",
+        "kind": "LOAN",
+        "type": "CREDITO_PESSOAL_SEM_CONSIGNACAO",
+        "productName": "Crédito pessoal",
+        "contractNumber": CONTRACT_NUMBER,
+        "ipocCode": IPOC_CODE,
+        "cnpjConsignee": CONSIGNEE_CNPJ,
+        "currencyCode": "BRL",
+        "contractAmount": 5000,
+        "contractDate": "2026-03-02T00:00:00.000Z",
+        "dueDate": "2028-03-10T00:00:00.000Z",
+        "firstInstallmentDueDate": "2026-04-10T00:00:00.000Z",
+        "settlementDate": None,
+        "installmentPeriodicity": "MONTHLY",
+        "CET": 0.284,
+        "interestRates": [
+            {
+                "taxType": "EFFECTIVE",
+                "interestRateType": "COMPOUND",
+                "taxPeriodicity": "YEARLY",
+                "preFixedRate": 0.2517,
+                "postFixedRate": 0,
+                "additionalInfo": FEE_NAME,
+            }
+        ],
+        "installments": {
+            "typeNumberOfInstallments": "MONTH",
+            "totalNumberOfInstallments": 24,
+            "typeContractRemaining": "MONTH",
+            "contractRemainingNumber": 15,
+            "paidInstallments": 9,
+            "dueInstallments": 14,
+            "pastDueInstallments": 1,
+            "balloonPayments": [],
+        },
+        "payments": {
+            "contractOutstandingBalance": 3200.5,
+            "releases": [{"installmentId": FEE_NAME, "paidAmount": 250}],
+        },
+        "contractedFees": [{"name": FEE_NAME, "amount": 10}],
+        "contractedFinanceCharges": [{"type": WARRANTY, "additionalInfo": FEE_NAME}],
+        "warranties": [{"type": WARRANTY, "amount": 1}],
+        **extra,
+    }

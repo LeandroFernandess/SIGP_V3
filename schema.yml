@@ -542,6 +542,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedInstallmentGroupList'
           description: ''
+  /api/v1/finances/investments/:
+    get:
+      operationId: finances_investments_list
+      description: 'Posições: ativas primeiro, do maior valor líquido para o menor.'
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvestmentList'
+          description: ''
+  /api/v1/finances/loans/:
+    get:
+      operationId: finances_loans_list
+      description: Contratos de crédito, do mais recente para o mais antigo.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - finances
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLoanList'
+          description: ''
   /api/v1/finances/summary/:
     get:
       operationId: finances_summary_retrieve
@@ -1695,6 +1739,33 @@ components:
       description: |-
         * `BANK` - Conta bancária
         * `CREDIT` - Cartão de crédito
+    AllocationSlice:
+      type: object
+      description: A fatia de um tipo ou indexador.
+      properties:
+        value:
+          type: string
+          readOnly: true
+          description: Código do provedor.
+        label:
+          type: string
+          readOnly: true
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        share_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,28}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+      required:
+      - balance
+      - label
+      - share_pct
+      - value
     ApiError:
       type: object
       description: Formato único de erro da API (PRD §11.2).
@@ -2225,6 +2296,312 @@ components:
       required:
       - label
       - value
+    Investment:
+      type: object
+      description: Uma posição, com os rótulos e o rendimento calculado.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          description: Nunca vazio.
+          readOnly: true
+        investment_type:
+          type: string
+          readOnly: true
+          title: Tipo
+        type_label:
+          type: string
+          description: Tipo em português.
+          readOnly: true
+        subtype:
+          type: string
+          readOnly: true
+          title: Subtipo
+        subtype_label:
+          type: string
+          description: Subtipo em português; vazio sem subtipo.
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+          title: Situação
+        status_label:
+          type: string
+          description: Situação em português.
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Ativa
+        currency:
+          type: string
+          readOnly: true
+          title: Moeda
+        issuer:
+          type: string
+          readOnly: true
+          title: Emissor
+        amount_original:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Valor aplicado
+        amount_gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Valor bruto
+        income_tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Imposto de renda
+        financial_tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: IOF
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          title: Valor líquido
+        amount_withdrawal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Disponível para saque
+        gross_profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        gross_profit_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,28}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        net_profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        net_profit_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,28}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,8})?$
+          readOnly: true
+          nullable: true
+          title: Quantidade
+        unit_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,8})?$
+          readOnly: true
+          nullable: true
+          title: Valor da cota
+        rate_type:
+          type: string
+          readOnly: true
+          title: Indexador
+        rate_type_label:
+          type: string
+          description: Indexador em português.
+          readOnly: true
+        rate_text:
+          type: string
+          description: Vazio se não informada.
+          readOnly: true
+        rate_periodicity_label:
+          type: string
+          description: Periodicidade em português.
+          readOnly: true
+        reference_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Data de referência
+        issue_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Emissão
+        purchase_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Aplicação
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Vencimento
+        grace_period_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Carência
+      required:
+      - amount_gross
+      - amount_original
+      - amount_withdrawal
+      - balance
+      - currency
+      - due_date
+      - financial_tax
+      - grace_period_date
+      - gross_profit
+      - gross_profit_pct
+      - id
+      - income_tax
+      - investment_type
+      - is_active
+      - issue_date
+      - issuer
+      - name
+      - net_profit
+      - net_profit_pct
+      - purchase_date
+      - quantity
+      - rate_periodicity_label
+      - rate_text
+      - rate_type
+      - rate_type_label
+      - reference_date
+      - status
+      - status_label
+      - subtype
+      - subtype_label
+      - type_label
+      - unit_value
+    InvestmentTotals:
+      type: object
+      description: Os números das posições ativas.
+      properties:
+        amount_original:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        income_tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        financial_tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          description: IOF.
+        estimated_tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          description: Imposto de renda mais IOF.
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          description: Valor líquido.
+        gross_profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        gross_profit_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,28}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        net_profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        net_profit_pct:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,28}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Rentabilidade líquida.
+        active_count:
+          type: integer
+          readOnly: true
+        withdrawn_count:
+          type: integer
+          readOnly: true
+        pending_count:
+          type: integer
+          readOnly: true
+        by_type:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllocationSlice'
+          readOnly: true
+        by_indexer:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllocationSlice'
+          readOnly: true
+        upcoming_maturities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Maturity'
+          readOnly: true
+      required:
+      - active_count
+      - amount_gross
+      - amount_original
+      - balance
+      - by_indexer
+      - by_type
+      - estimated_tax
+      - financial_tax
+      - gross_profit
+      - gross_profit_pct
+      - income_tax
+      - net_profit
+      - net_profit_pct
+      - pending_count
+      - upcoming_maturities
+      - withdrawn_count
     KindEnum:
       enum:
       - bill
@@ -2233,6 +2610,174 @@ components:
       description: |-
         * `bill` - bill
         * `card` - card
+    Loan:
+      type: object
+      description: Um contrato de crédito. Saldo devedor nulo é "não informado", não
+        zero.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        product_name:
+          type: string
+          description: Nunca vazio.
+          readOnly: true
+        loan_type:
+          type: string
+          readOnly: true
+          title: Modalidade
+        loan_type_label:
+          type: string
+          description: Modalidade em português.
+          readOnly: true
+        kind:
+          type: string
+          readOnly: true
+          title: Espécie
+        kind_label:
+          type: string
+          description: Espécie em português.
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+          title: Moeda
+        contract_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Valor contratado
+        outstanding_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Saldo devedor
+        total_remaining_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Total restante
+        next_installment_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          title: Próxima parcela
+        cet_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,28}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        rate_text:
+          type: string
+          description: Vazio se não informada.
+          readOnly: true
+        installment_periodicity_label:
+          type: string
+          description: Periodicidade das parcelas em português.
+          readOnly: true
+        contract_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Contratação
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Vencimento
+        first_installment_due_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Primeira parcela
+        settlement_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+          title: Liquidação
+        total_installments:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Parcelas
+        paid_installments:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Pagas
+        past_due_installments:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Em atraso
+        remaining_installments:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Restantes
+      required:
+      - cet_percent
+      - contract_amount
+      - contract_date
+      - currency
+      - due_date
+      - first_installment_due_date
+      - id
+      - installment_periodicity_label
+      - kind
+      - kind_label
+      - loan_type
+      - loan_type_label
+      - next_installment_amount
+      - outstanding_balance
+      - paid_installments
+      - past_due_installments
+      - product_name
+      - rate_text
+      - remaining_installments
+      - settlement_date
+      - total_installments
+      - total_remaining_amount
+    LoanTotals:
+      type: object
+      description: Os números dos contratos.
+      properties:
+        contract_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        outstanding_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Nulo se nenhum contrato informa.
+        count:
+          type: integer
+          readOnly: true
+        without_balance_count:
+          type: integer
+          readOnly: true
+      required:
+      - contract_amount
+      - count
+      - outstanding_balance
+      - without_balance_count
     Login:
       type: object
       description: Código SIGP e senha (D-03).
@@ -2247,6 +2792,73 @@ components:
       required:
       - password
       - username
+    Maturity:
+      type: object
+      description: Vencimento de uma posição ativa.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        days_left:
+          type: integer
+          readOnly: true
+      required:
+      - balance
+      - days_left
+      - due_date
+      - id
+      - name
+    NetWorth:
+      type: object
+      description: Patrimônio líquido estimado.
+      properties:
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        bank_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        investments_balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        card_debt:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        loan_debt:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+      required:
+      - bank_balance
+      - card_debt
+      - investments_balance
+      - loan_debt
+      - note
+      - total
     NullEnum:
       enum:
       - null
@@ -2319,6 +2931,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InstallmentGroup'
+    PaginatedInvestmentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Investment'
+    PaginatedLoanList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Loan'
     PaginatedShoppingItemList:
       type: object
       required:
@@ -3019,10 +3677,25 @@ components:
           items:
             $ref: '#/components/schemas/DueDate'
           readOnly: true
+        net_worth:
+          allOf:
+          - $ref: '#/components/schemas/NetWorth'
+          readOnly: true
+        investments:
+          allOf:
+          - $ref: '#/components/schemas/InvestmentTotals'
+          readOnly: true
+        loans:
+          allOf:
+          - $ref: '#/components/schemas/LoanTotals'
+          readOnly: true
       required:
       - bank_accounts
       - bank_balance_total
       - cards
+      - investments
+      - loans
+      - net_worth
       - sync
       - upcoming_due
     SyncState:
@@ -3064,13 +3737,21 @@ components:
         bills_count:
           type: integer
           readOnly: true
+        investments_count:
+          type: integer
+          readOnly: true
+        loans_count:
+          type: integer
+          readOnly: true
       required:
       - accounts_count
       - bills_count
       - error_code
       - error_message
+      - investments_count
       - last_attempt_at
       - last_success_at
+      - loans_count
       - status
       - status_label
       - transactions_count

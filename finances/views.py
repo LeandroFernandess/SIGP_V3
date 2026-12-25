@@ -2,7 +2,7 @@
 
 from typing import Any, cast
 
-from django.db.models import Prefetch, QuerySet
+from django.db.models import F, Prefetch, QuerySet
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework.exceptions import APIException
@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from accounts.models import User
 from finances import services, sync
 from finances.exceptions import SyncInProgress
-from finances.models import FinanceBill, FinanceTransaction
+from finances.models import FinanceBill, FinanceInvestment, FinanceLoan, FinanceTransaction
 from finances.permissions import PERMISSIONS
 from finances.providers.errors import ProviderError, ProviderRateLimited, ProviderTimeout
 from finances.serializers import (
@@ -23,6 +23,8 @@ from finances.serializers import (
     BillFilterSerializer,
     BillSerializer,
     InstallmentGroupSerializer,
+    InvestmentSerializer,
+    LoanSerializer,
     SummarySerializer,
     SyncStateSerializer,
     TransactionFilterSerializer,
@@ -185,6 +187,36 @@ class InstallmentsView(FinancesListView):
         if getattr(self, "swagger_fake_view", False):
             return []
         return services.installment_groups(_user(self.request), timezone.localdate())
+
+
+@extend_schema_view(get=extend_schema(operation_id="finances_investments_list"))
+class InvestmentsView(FinancesListView):
+    """Posições: ativas primeiro, do maior valor líquido para o menor."""
+
+    serializer_class = InvestmentSerializer
+
+    def get_queryset(self) -> QuerySet[FinanceInvestment]:
+        """Só as posições do dono."""
+        if getattr(self, "swagger_fake_view", False):
+            return FinanceInvestment.objects.none()
+        return FinanceInvestment.objects.for_user(self.request.user).order_by(
+            "-is_active", "-balance", "name", "id"
+        )
+
+
+@extend_schema_view(get=extend_schema(operation_id="finances_loans_list"))
+class LoansView(FinancesListView):
+    """Contratos de crédito, do mais recente para o mais antigo."""
+
+    serializer_class = LoanSerializer
+
+    def get_queryset(self) -> QuerySet[FinanceLoan]:
+        """Só os contratos do dono."""
+        if getattr(self, "swagger_fake_view", False):
+            return FinanceLoan.objects.none()
+        return FinanceLoan.objects.for_user(self.request.user).order_by(
+            F("contract_date").desc(nulls_last=True), "-id"
+        )
 
 
 class SyncView(FinancesView):

@@ -7,7 +7,16 @@ from unittest import mock
 from django.test import SimpleTestCase, override_settings
 
 from finances.providers import pluggy_passport as pluggy
-from finances.providers.pluggy_simulator import HOLDER, SENSITIVE, SimulatedPluggy
+from finances.providers.pluggy_simulator import (
+    ASSET_CODE,
+    CONTRACT_NUMBER,
+    DOCUMENT,
+    HOLDER,
+    IPOC_CODE,
+    ISIN,
+    SENSITIVE,
+    SimulatedPluggy,
+)
 from finances.tests.support import NoNetworkMixin
 
 TODAY = date(2026, 12, 24)
@@ -74,6 +83,66 @@ class SimulatorTests(NoNetworkMixin, SimpleTestCase):
 
         self.assertGreater(total, 40)
         self.assertGreater(len([u for u in self.calls if "/v2/transactions" in u]), 3)
+
+    def raw(self, path: str, **params: str) -> dict:
+        return self.simulator.request(
+            "GET",
+            f"https://api.pluggy.ai{path}",
+            headers={"X-API-KEY": self.simulator.api_key},
+            params=params,
+        ).json()
+
+    def test_positions_and_contracts_are_paginated_by_number(self) -> None:
+        for path, total in (("/investments", 3), ("/loans", 2)):
+            with self.subTest(path=path):
+                first = self.raw(path, itemId="i", pageSize="1", page="1")
+                last = self.raw(path, itemId="i", pageSize="1", page=str(total))
+
+                self.assertEqual(
+                    (first["page"], first["totalPages"], first["total"], len(first["results"])),
+                    (1, total, total, 1),
+                )
+                self.assertNotEqual(first["results"], last["results"])
+
+    def test_there_is_an_active_cdb_a_fund_and_a_redeemed_position(self) -> None:
+        cdb, fund, redeemed = self.snapshot.investments
+
+        self.assertEqual(
+            (cdb.status, cdb.subtype, cdb.rate, cdb.rate_type),
+            ("ACTIVE", "CDB", Decimal("103"), "CDI"),
+        )
+        self.assertEqual(
+            (cdb.amount_original, cdb.amount_gross, cdb.income_tax, cdb.balance),
+            tuple(map(Decimal, ("2000.00", "2102.80", "23.13", "2079.67"))),
+        )
+        assert cdb.due_date  # noqa: S101 - estreita o tipo
+        self.assertGreater(cdb.due_date, TODAY)
+        self.assertTrue(fund.is_active)
+        self.assertNotEqual(
+            (fund.investment_type, fund.rate_type), (cdb.investment_type, cdb.rate_type)
+        )
+        self.assertEqual((redeemed.status, redeemed.balance), ("TOTAL_WITHDRAWAL", Decimal(0)))
+
+    def test_there_is_an_unused_overdraft_and_a_contract_being_paid(self) -> None:
+        overdraft, personal = self.snapshot.loans
+
+        self.assertEqual(
+            (overdraft.loan_type, overdraft.contract_amount, overdraft.outstanding_balance),
+            ("CHEQUE_ESPECIAL", Decimal("4000.00"), Decimal("0.00")),
+        )
+        self.assertGreater(personal.outstanding_balance or 0, 0)
+        self.assertGreater(personal.total_installments or 0, personal.paid_installments or 0)
+        self.assertGreater(personal.interest_rate or 0, 0)
+
+    def test_the_raw_positions_have_identifiers_that_never_come_out(self) -> None:
+        raw = repr((self.raw("/investments"), self.raw("/loans")))
+        found = repr((self.snapshot.investments, self.snapshot.loans))
+
+        for secret in (HOLDER, DOCUMENT, CONTRACT_NUMBER, IPOC_CODE, ASSET_CODE, ISIN):
+            with self.subTest(secret=secret):
+                self.assertIn(secret, raw)
+                self.assertNotIn(secret, found)
+                self.assertIn(secret, SENSITIVE)
 
     def test_the_raw_payload_has_sensitive_data_that_never_comes_out(self) -> None:
         raw = self.simulator.request(

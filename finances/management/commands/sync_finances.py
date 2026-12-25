@@ -37,5 +37,6 @@ class Command(BaseCommand):
             raise CommandError(f"internal_error: {error}") from None
         self.stdout.write(
             f"Finanças sincronizadas: status={state.status} accounts={state.accounts_count} "
-            f"bills={state.bills_count} transactions={state.transactions_count}"
+            f"bills={state.bills_count} transactions={state.transactions_count} "
+            f"investments={state.investments_count} loans={state.loans_count}"
         )

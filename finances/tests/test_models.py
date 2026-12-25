@@ -7,7 +7,14 @@ from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 
 from base.models import OwnedModel
-from finances.models import FinanceAccount, FinanceBill, FinanceTransaction
+from finances.models import (
+    FinanceAccount,
+    FinanceBill,
+    FinanceInvestment,
+    FinanceLoan,
+    FinanceSyncState,
+    FinanceTransaction,
+)
 from finances.tests import factories
 from finances.tests.support import make_owner, onboarded
 
@@ -35,6 +42,50 @@ class ModelTests(TestCase):
         )
         # Outra pessoa pode ter o mesmo id do provedor.
         factories.account(self.other, provider_id=self.card.provider_id)
+
+    def test_investments_and_loans_are_unique_per_owner(self) -> None:
+        investment = factories.investment(self.owner)
+        loan = factories.loan(self.owner)
+
+        self.assert_integrity(
+            lambda: factories.investment(self.owner, provider_id=investment.provider_id)
+        )
+        self.assert_integrity(lambda: factories.loan(self.owner, provider_id=loan.provider_id))
+        factories.investment(self.other, provider_id=investment.provider_id)
+        factories.loan(self.other, provider_id=loan.provider_id)
+
+    def test_investments_and_loans_keep_only_identifiers_in_their_names(self) -> None:
+        for record in (
+            factories.investment(self.owner, name="CDB Segredo"),
+            factories.loan(self.owner, product_name="Contrato Segredo"),
+        ):
+            with self.subTest(model=type(record).__name__):
+                self.assertEqual(str(record), f"{self.owner.pk}:{record.pk}")
+
+    def test_investments_and_loans_have_no_column_for_identifiers_of_people(self) -> None:
+        """CA-24.23: nem coluna há para o que não pode ser guardado."""
+        forbidden = {
+            "holder",
+            "owner_name",
+            "issuer_cnpj",
+            "code",
+            "isin",
+            "number",
+            "contract_number",
+            "ipoc_code",
+            "cnpj_consignee",
+            "metadata",
+        }
+        for model in (FinanceInvestment, FinanceLoan):
+            with self.subTest(model=model.__name__):
+                names = {field.name for field in model._meta.get_fields()}
+                self.assertEqual(names & forbidden, set())
+
+    def test_the_sync_state_counts_investments_and_loans(self) -> None:
+        state = factories.sync_state(self.owner)
+
+        self.assertEqual((state.investments_count, state.loans_count), (0, 0))
+        self.assertIsInstance(state, FinanceSyncState)
 
     def test_there_is_one_sync_state_per_owner(self) -> None:
         factories.sync_state(self.owner)
@@ -95,6 +146,8 @@ class ModelTests(TestCase):
                 ("owner", "bill"),
                 ("owner", "status"),
             },
+            FinanceInvestment: {("owner", "status")},
+            FinanceLoan: {("owner", "kind")},
         }
         for model, fields in expected.items():
             with self.subTest(model=model.__name__):
@@ -108,7 +161,7 @@ class AdminTests(SimpleTestCase):
     def test_no_finances_model_is_registered(self) -> None:
         models = list(apps.get_app_config("finances").get_models())
 
-        self.assertEqual(len(models), 4)
+        self.assertEqual(len(models), 6)
         for model in models:
             with self.subTest(model=model.__name__):
                 self.assertTrue(issubclass(model, OwnedModel))

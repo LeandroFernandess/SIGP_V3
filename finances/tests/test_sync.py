@@ -17,13 +17,20 @@ from finances.exceptions import (
     SyncFailed,
     SyncInProgress,
 )
-from finances.models import FinanceAccount, FinanceBill, FinanceSyncState, FinanceTransaction
+from finances.models import (
+    FinanceAccount,
+    FinanceBill,
+    FinanceInvestment,
+    FinanceLoan,
+    FinanceSyncState,
+    FinanceTransaction,
+)
 from finances.providers import pluggy_passport as pluggy
 from finances.tests import factories, payloads
 from finances.tests.support import CLIENT_SECRET, ITEM_ID, FakePluggy, FinancesTestCase
 from sections import services as sections
 
-MIRROR = (FinanceAccount, FinanceBill, FinanceTransaction)
+MIRROR = (FinanceAccount, FinanceBill, FinanceTransaction, FinanceInvestment, FinanceLoan)
 
 
 def standard_provider() -> FakePluggy:
@@ -47,6 +54,11 @@ def standard_provider() -> FakePluggy:
         ],
     }
     fake.bills = {"cartao-1": [payloads.bill("fatura-1")]}
+    fake.investments = [
+        payloads.investment("inv-1"),
+        payloads.investment("inv-2", status="TOTAL_WITHDRAWAL", balance=0),
+    ]
+    fake.loans = [payloads.loan("emp-1")]
     return fake
 
 
@@ -204,6 +216,72 @@ class SuccessTests(SyncTestCase):
         )
 
 
+class PositionTests(SyncTestCase):
+    """CA-24.17 e CA-24.20."""
+
+    def counts(self, state: FinanceSyncState) -> tuple[int, int]:
+        return state.investments_count, state.loans_count
+
+    def test_it_mirrors_every_page_of_investments_and_loans_for_the_owner(self) -> None:
+        self.fake.positions_page_size = 1
+        self.fake.loans.append(payloads.loan("emp-2", payments={}))
+
+        state = self.run_sync()
+
+        self.assertEqual(self.counts(state), (2, 2))
+        self.assertEqual(self.fake.paths().count("/investments"), 2)
+        self.assertEqual(self.fake.paths().count("/loans"), 2)
+        cdb = FinanceInvestment.objects.get(provider_id="inv-1")
+        self.assertEqual(
+            (cdb.owner, cdb.balance, cdb.amount_gross, cdb.is_active),
+            (self.owner, Decimal("2079.67"), Decimal("2102.80"), True),
+        )
+        self.assertFalse(FinanceInvestment.objects.get(provider_id="inv-2").is_active)
+        first, second = FinanceLoan.objects.order_by("provider_id")
+        self.assertEqual(
+            (first.owner, first.outstanding_balance, first.total_installments),
+            (self.owner, Decimal("3200.50"), 24),
+        )
+        self.assertIsNone(second.outstanding_balance)
+
+    def test_running_it_again_updates_without_duplicating(self) -> None:
+        self.run_sync()
+        ids = dict(FinanceInvestment.objects.values_list("provider_id", "pk"))
+        loan = FinanceLoan.objects.get().pk
+        self.fake.investments[0] = payloads.investment("inv-1", balance=2100)
+        self.fake.loans[0] = payloads.loan("emp-1", payments={})
+
+        state = self.run_sync()
+
+        self.assertEqual(self.counts(state), (2, 1))
+        self.assertEqual(dict(FinanceInvestment.objects.values_list("provider_id", "pk")), ids)
+        self.assertEqual(
+            FinanceInvestment.objects.get(provider_id="inv-1").balance, Decimal("2100.00")
+        )
+        updated = FinanceLoan.objects.get()
+        self.assertEqual((updated.pk, updated.outstanding_balance), (loan, None))
+
+    def test_what_left_the_provider_stays(self) -> None:
+        self.run_sync()
+        self.fake.investments = []
+        self.fake.loans = []
+
+        state = self.run_sync()
+
+        self.assertEqual(self.counts(state), (2, 1))
+        self.assertEqual(FinanceInvestment.objects.count(), 2)
+
+    def test_the_counts_are_only_the_owners(self) -> None:
+        foreign = factories.investment(self.other, provider_id="inv-1", balance=Decimal(1))
+        factories.loan(self.other)
+
+        state = self.run_sync()
+
+        foreign.refresh_from_db()
+        self.assertEqual(foreign.balance, Decimal(1))
+        self.assertEqual(self.counts(state), (2, 1))
+
+
 class FailureTests(SyncTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -217,6 +295,7 @@ class FailureTests(SyncTestCase):
 
     def assert_untouched(self, code: str) -> None:
         state = self.state()
+        self.assertEqual((state.investments_count, state.loans_count), (2, 1))
         self.assertEqual(snapshot_of_the_mirror(), self.mirror)
         self.assertEqual(state.status, "ERROR")
         self.assertEqual(state.error_code, code)
@@ -246,6 +325,28 @@ class FailureTests(SyncTestCase):
             self.run_sync()
 
         self.assert_untouched("provider_error")
+
+    def test_a_failure_in_the_loans_writes_nothing_of_the_rest(self) -> None:
+        self.fake.investments.append(payloads.investment("inv-novo"))
+        self.fake.fail("/loans", 423)
+
+        with self.assertRaises(pluggy.ProviderRateLimited):
+            self.run_sync()
+
+        self.assert_untouched("provider_rate_limited")
+
+    def test_a_database_failure_in_the_positions_rolls_back_the_statement(self) -> None:
+        for model in (FinanceInvestment, FinanceLoan):
+            with self.subTest(model=model.__name__):
+                with (
+                    mock.patch.object(
+                        model.objects, "update_or_create", side_effect=DatabaseError("linha")
+                    ),
+                    self.assertRaises(SyncFailed),
+                ):
+                    self.run_sync()
+
+                self.assert_untouched("internal_error")
 
     def test_the_operational_limit_is_not_retried_and_keeps_the_data(self) -> None:
         """CA-24.6."""
@@ -382,7 +483,8 @@ class PrivacyTests(SyncTestCase):
         self.run_sync()
 
         stored = self.all_columns()
-        for secret in (*payloads.SENSITIVE, CLIENT_SECRET, ITEM_ID, "chave-de-api"):
+        secrets = (*payloads.SENSITIVE, *payloads.IDENTIFIERS)
+        for secret in (*secrets, CLIENT_SECRET, ITEM_ID, "chave-de-api"):
             self.assertNotIn(secret, stored)
 
     def test_the_log_has_only_the_event_and_the_counts(self) -> None:
@@ -394,11 +496,12 @@ class PrivacyTests(SyncTestCase):
             lines,
             [
                 f"INFO:finances:finances.sync user={self.owner.pk} status=OK "
-                "accounts=2 bills=1 transactions=3"
+                "accounts=2 bills=1 transactions=3 investments=2 loans=1"
             ],
         )
         everything = "\n".join(logs.output)
-        for secret in (*payloads.SENSITIVE, CLIENT_SECRET, ITEM_ID, "chave-de-api", "Mercado"):
+        secrets = (*payloads.SENSITIVE, *payloads.IDENTIFIERS, "CDB DI", "Crédito pessoal")
+        for secret in (*secrets, CLIENT_SECRET, ITEM_ID, "chave-de-api", "Mercado"):
             self.assertNotIn(secret, everything)
 
     def test_a_failure_logs_only_the_code(self) -> None:
@@ -414,7 +517,8 @@ class PrivacyTests(SyncTestCase):
             logs.output,
             [
                 f"WARNING:finances:finances.sync user={self.owner.pk} status=ERROR "
-                "code=provider_rate_limited accounts=0 bills=0 transactions=0"
+                "code=provider_rate_limited accounts=0 bills=0 transactions=0 "
+                "investments=0 loans=0"
             ],
         )
 
@@ -427,7 +531,7 @@ class RepeatedBillTests(SyncTestCase):
         with self.assertRaises(pluggy.ProviderBadResponse):
             self.run_sync()
 
-        self.assertEqual(snapshot_of_the_mirror(), [[], [], []])
+        self.assertEqual(snapshot_of_the_mirror(), [[] for _ in MIRROR])
         self.assertEqual(self.state().error_code, "provider_bad_response")
 
 

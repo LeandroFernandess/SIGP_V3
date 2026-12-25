@@ -42,7 +42,9 @@ class CommandTests(FinancesTestCase):
         output = self.run_command()
 
         self.assertEqual(
-            output, "Finanças sincronizadas: status=OK accounts=2 bills=1 transactions=3\n"
+            output,
+            "Finanças sincronizadas: status=OK accounts=2 bills=1 transactions=3 "
+            "investments=2 loans=1\n",
         )
         self.assertEqual(FinanceAccount.objects.for_user(self.owner).count(), 2)
 

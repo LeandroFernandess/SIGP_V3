@@ -11,5 +11,7 @@ urlpatterns = [
     path("bills/", views.BillsView.as_view(), name="finances-bills"),
     path("bills/<int:pk>/", views.BillDetailView.as_view(), name="finances-bill"),
     path("installments/", views.InstallmentsView.as_view(), name="finances-installments"),
+    path("investments/", views.InvestmentsView.as_view(), name="finances-investments"),
+    path("loans/", views.LoansView.as_view(), name="finances-loans"),
     path("sync/", views.SyncView.as_view(), name="finances-sync"),
 ]

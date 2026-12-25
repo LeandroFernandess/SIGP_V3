@@ -331,6 +331,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finances/investments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Posições: ativas primeiro, do maior valor líquido para o menor. */
+        get: operations["finances_investments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances/loans/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contratos de crédito, do mais recente para o mais antigo. */
+        get: operations["finances_loans_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finances/summary/": {
         parameters: {
             query?: never;
@@ -813,6 +847,16 @@ export interface components {
          * @enum {string}
          */
         AccountTypeEnum: "BANK" | "CREDIT";
+        /** @description A fatia de um tipo ou indexador. */
+        AllocationSlice: {
+            /** @description Código do provedor. */
+            readonly value: string;
+            readonly label: string;
+            /** Format: decimal */
+            readonly balance: string;
+            /** Format: decimal */
+            readonly share_pct: string | null;
+        };
         /** @description Formato único de erro da API (PRD §11.2). */
         ApiError: {
             code: string;
@@ -1036,17 +1080,269 @@ export interface components {
             readonly value: number;
             readonly label: string;
         };
+        /** @description Uma posição, com os rótulos e o rendimento calculado. */
+        Investment: {
+            readonly id: number;
+            /** @description Nunca vazio. */
+            readonly name: string;
+            /** Tipo */
+            readonly investment_type: string;
+            /** @description Tipo em português. */
+            readonly type_label: string;
+            /** Subtipo */
+            readonly subtype: string;
+            /** @description Subtipo em português; vazio sem subtipo. */
+            readonly subtype_label: string;
+            /** Situação */
+            readonly status: string;
+            /** @description Situação em português. */
+            readonly status_label: string;
+            /** Ativa */
+            readonly is_active: boolean;
+            /** Moeda */
+            readonly currency: string;
+            /** Emissor */
+            readonly issuer: string;
+            /**
+             * Valor aplicado
+             * Format: decimal
+             */
+            readonly amount_original: string | null;
+            /**
+             * Valor bruto
+             * Format: decimal
+             */
+            readonly amount_gross: string | null;
+            /**
+             * Imposto de renda
+             * Format: decimal
+             */
+            readonly income_tax: string | null;
+            /**
+             * IOF
+             * Format: decimal
+             */
+            readonly financial_tax: string | null;
+            /**
+             * Valor líquido
+             * Format: decimal
+             */
+            readonly balance: string;
+            /**
+             * Disponível para saque
+             * Format: decimal
+             */
+            readonly amount_withdrawal: string | null;
+            /** Format: decimal */
+            readonly gross_profit: string | null;
+            /** Format: decimal */
+            readonly gross_profit_pct: string | null;
+            /** Format: decimal */
+            readonly net_profit: string | null;
+            /** Format: decimal */
+            readonly net_profit_pct: string | null;
+            /**
+             * Quantidade
+             * Format: decimal
+             */
+            readonly quantity: string | null;
+            /**
+             * Valor da cota
+             * Format: decimal
+             */
+            readonly unit_value: string | null;
+            /** Indexador */
+            readonly rate_type: string;
+            /** @description Indexador em português. */
+            readonly rate_type_label: string;
+            /** @description Vazio se não informada. */
+            readonly rate_text: string;
+            /** @description Periodicidade em português. */
+            readonly rate_periodicity_label: string;
+            /**
+             * Data de referência
+             * Format: date
+             */
+            readonly reference_date: string | null;
+            /**
+             * Emissão
+             * Format: date
+             */
+            readonly issue_date: string | null;
+            /**
+             * Aplicação
+             * Format: date
+             */
+            readonly purchase_date: string | null;
+            /**
+             * Vencimento
+             * Format: date
+             */
+            readonly due_date: string | null;
+            /**
+             * Carência
+             * Format: date
+             */
+            readonly grace_period_date: string | null;
+        };
+        /** @description Os números das posições ativas. */
+        InvestmentTotals: {
+            /** Format: decimal */
+            readonly amount_original: string;
+            /** Format: decimal */
+            readonly amount_gross: string;
+            /** Format: decimal */
+            readonly income_tax: string;
+            /**
+             * Format: decimal
+             * @description IOF.
+             */
+            readonly financial_tax: string;
+            /**
+             * Format: decimal
+             * @description Imposto de renda mais IOF.
+             */
+            readonly estimated_tax: string;
+            /**
+             * Format: decimal
+             * @description Valor líquido.
+             */
+            readonly balance: string;
+            /** Format: decimal */
+            readonly gross_profit: string;
+            /** Format: decimal */
+            readonly gross_profit_pct: string | null;
+            /** Format: decimal */
+            readonly net_profit: string;
+            /**
+             * Format: decimal
+             * @description Rentabilidade líquida.
+             */
+            readonly net_profit_pct: string | null;
+            readonly active_count: number;
+            readonly withdrawn_count: number;
+            readonly pending_count: number;
+            readonly by_type: components["schemas"]["AllocationSlice"][];
+            readonly by_indexer: components["schemas"]["AllocationSlice"][];
+            readonly upcoming_maturities: components["schemas"]["Maturity"][];
+        };
         /**
          * @description * `bill` - bill
          *     * `card` - card
          * @enum {string}
          */
         KindEnum: "bill" | "card";
+        /** @description Um contrato de crédito. Saldo devedor nulo é "não informado", não zero. */
+        Loan: {
+            readonly id: number;
+            /** @description Nunca vazio. */
+            readonly product_name: string;
+            /** Modalidade */
+            readonly loan_type: string;
+            /** @description Modalidade em português. */
+            readonly loan_type_label: string;
+            /** Espécie */
+            readonly kind: string;
+            /** @description Espécie em português. */
+            readonly kind_label: string;
+            /** Moeda */
+            readonly currency: string;
+            /**
+             * Valor contratado
+             * Format: decimal
+             */
+            readonly contract_amount: string | null;
+            /**
+             * Saldo devedor
+             * Format: decimal
+             */
+            readonly outstanding_balance: string | null;
+            /**
+             * Total restante
+             * Format: decimal
+             */
+            readonly total_remaining_amount: string | null;
+            /**
+             * Próxima parcela
+             * Format: decimal
+             */
+            readonly next_installment_amount: string | null;
+            /** Format: decimal */
+            readonly cet_percent: string | null;
+            /** @description Vazio se não informada. */
+            readonly rate_text: string;
+            /** @description Periodicidade das parcelas em português. */
+            readonly installment_periodicity_label: string;
+            /**
+             * Contratação
+             * Format: date
+             */
+            readonly contract_date: string | null;
+            /**
+             * Vencimento
+             * Format: date
+             */
+            readonly due_date: string | null;
+            /**
+             * Primeira parcela
+             * Format: date
+             */
+            readonly first_installment_due_date: string | null;
+            /**
+             * Liquidação
+             * Format: date
+             */
+            readonly settlement_date: string | null;
+            /** Parcelas */
+            readonly total_installments: number | null;
+            /** Pagas */
+            readonly paid_installments: number | null;
+            /** Em atraso */
+            readonly past_due_installments: number | null;
+            /** Restantes */
+            readonly remaining_installments: number | null;
+        };
+        /** @description Os números dos contratos. */
+        LoanTotals: {
+            /** Format: decimal */
+            readonly contract_amount: string;
+            /**
+             * Format: decimal
+             * @description Nulo se nenhum contrato informa.
+             */
+            readonly outstanding_balance: string | null;
+            readonly count: number;
+            readonly without_balance_count: number;
+        };
         /** @description Código SIGP e senha (D-03). */
         Login: {
             /** Usuário */
             username: string;
             password: string;
+        };
+        /** @description Vencimento de uma posição ativa. */
+        Maturity: {
+            readonly id: number;
+            readonly name: string;
+            /** Format: date */
+            readonly due_date: string;
+            /** Format: decimal */
+            readonly balance: string;
+            readonly days_left: number;
+        };
+        /** @description Patrimônio líquido estimado. */
+        NetWorth: {
+            /** Format: decimal */
+            readonly total: string;
+            /** Format: decimal */
+            readonly bank_balance: string;
+            /** Format: decimal */
+            readonly investments_balance: string;
+            /** Format: decimal */
+            readonly card_debt: string;
+            /** Format: decimal */
+            readonly loan_debt: string;
+            readonly note: string;
         };
         /** @enum {unknown} */
         NullEnum: null;
@@ -1094,6 +1390,36 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["InstallmentGroup"][];
+        };
+        PaginatedInvestmentList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Investment"][];
+        };
+        PaginatedLoanList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Loan"][];
         };
         PaginatedShoppingItemList: {
             /** @example 123 */
@@ -1430,6 +1756,9 @@ export interface components {
             readonly bank_accounts: components["schemas"]["Account"][];
             readonly cards: components["schemas"]["Account"][];
             readonly upcoming_due: components["schemas"]["DueDate"][];
+            readonly net_worth: components["schemas"]["NetWorth"];
+            readonly investments: components["schemas"]["InvestmentTotals"];
+            readonly loans: components["schemas"]["LoanTotals"];
         };
         /** @description Situação da sincronização; nula antes da primeira. */
         SyncState: {
@@ -1444,6 +1773,8 @@ export interface components {
             readonly accounts_count: number;
             readonly transactions_count: number;
             readonly bills_count: number;
+            readonly investments_count: number;
+            readonly loans_count: number;
         };
         /**
          * @description * `OK` - Concluída
@@ -2159,6 +2490,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedInstallmentGroupList"];
+                };
+            };
+        };
+    };
+    finances_investments_list: {
+        parameters: {
+            query?: {
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedInvestmentList"];
+                };
+            };
+        };
+    };
+    finances_loans_list: {
+        parameters: {
+            query?: {
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLoanList"];
                 };
             };
         };

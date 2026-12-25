@@ -6,7 +6,14 @@ from itertools import count
 from typing import Any
 
 from accounts.models import User
-from finances.models import FinanceAccount, FinanceBill, FinanceSyncState, FinanceTransaction
+from finances.models import (
+    FinanceAccount,
+    FinanceBill,
+    FinanceInvestment,
+    FinanceLoan,
+    FinanceSyncState,
+    FinanceTransaction,
+)
 
 _ids = count(1)
 
@@ -77,3 +84,39 @@ def transaction(account_: FinanceAccount, **extra: Any) -> FinanceTransaction:
 
 def sync_state(owner: User, **extra: Any) -> FinanceSyncState:
     return FinanceSyncState.objects.create(owner=owner, **extra)
+
+
+def investment(owner: User, **extra: Any) -> FinanceInvestment:
+    """Os números do CA-24.18: um CDB de 103% do CDI."""
+    values: dict[str, Any] = {
+        "provider_id": next_id("investimento"),
+        "name": "CDB DI",
+        "investment_type": "FIXED_INCOME",
+        "subtype": "CDB",
+        "status": "ACTIVE",
+        "amount_original": Decimal("2000.00"),
+        "amount_gross": Decimal("2102.80"),
+        "income_tax": Decimal("23.13"),
+        "financial_tax": Decimal("0.00"),
+        "balance": Decimal("2079.67"),
+        "issuer": "Banco Exemplo",
+        "rate": Decimal("103"),
+        "rate_type": "CDI",
+        "rate_periodicity": "DAILY",
+        "reference_date": date(2026, 12, 23),
+        "due_date": date(2030, 6, 10),
+        "is_active": True,
+    }
+    return FinanceInvestment.objects.create(owner=owner, **{**values, **extra})
+
+
+def loan(owner: User, **extra: Any) -> FinanceLoan:
+    values: dict[str, Any] = {
+        "provider_id": next_id("emprestimo"),
+        "product_name": "Crédito pessoal",
+        "loan_type": "CREDITO_PESSOAL_SEM_CONSIGNACAO",
+        "kind": "LOAN",
+        "contract_amount": Decimal("5000.00"),
+        "outstanding_balance": Decimal("3200.00"),
+    }
+    return FinanceLoan.objects.create(owner=owner, **{**values, **extra})

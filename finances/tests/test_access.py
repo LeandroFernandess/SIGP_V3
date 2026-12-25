@@ -175,6 +175,8 @@ ROUTES = (
     ("get", "bills/"),
     ("get", "bills/1/"),
     ("get", "installments/"),
+    ("get", "investments/"),
+    ("get", "loans/"),
     ("get", "sync/"),
     ("post", "sync/"),
 )
