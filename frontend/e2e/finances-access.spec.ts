@@ -16,7 +16,8 @@ test("conta comum não vê Finanças nem chega à API (CA-24.1)", async ({ page 
   await expectMenu(page, ["Início", "Configurações"]);
   await page.goto("/financas");
   await checkScreen(page, "Página não encontrada");
-  for (const path of ["summary/", "accounts/", "transactions/", "bills/", "installments/"]) {
+  const paths = ["summary/", "accounts/", "transactions/", "bills/", "installments/"];
+  for (const path of [...paths, "investments/", "loans/"]) {
     const response = await page.request.get(`/api/v1/finances/${path}`);
     expect(response.status(), path).toBe(404);
   }
