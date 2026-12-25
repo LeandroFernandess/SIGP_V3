@@ -1,7 +1,7 @@
 /* Moeda e datas em pt-BR (CA-RNF.4) e o preço digitado virando texto decimal. */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { date, day, money, moneyInput, moment, parseMoney, percent } from "../lib/format";
+import { date, day, money, moneyInput, moment, parseMoney, percent, today } from "../lib/format";
 
 /** O Intl separa "R$" do número com um espaço sem quebra. */
 const brl = (text: string) => text.replace("R$ ", "R$\u00a0");
@@ -165,6 +165,26 @@ describe("moneyInput", () => {
     for (const value of ["0.00", "7.10", "1234.56", "1234567.89"]) {
       expect(parseMoney(moneyInput(value))).toBe(value);
     }
+  });
+});
+
+describe("today", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("é o dia em São Paulo mesmo quando em UTC já é o dia seguinte", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-26T02:00:00Z"));
+
+    expect(today()).toBe("2026-12-25");
+  });
+
+  it("sai no formato do campo de data", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-25T12:00:00-03:00"));
+
+    expect(today()).toBe("2026-12-25");
   });
 });
 

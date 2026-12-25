@@ -99,6 +99,19 @@ export function moneyInput(value: string | null | undefined): string {
   return DECIMAL.format(number === 0 ? 0 : number);
 }
 
+/** Hoje em São Paulo, no formato de um campo de data: `"2026-12-25"`. */
+export function today(): string {
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 /** `"5.14"` → `5,14%`. */
 export function percent(value: string | null | undefined): string {
   const number = Number(value);

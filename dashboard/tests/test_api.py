@@ -1,5 +1,7 @@
 """``GET /api/v1/dashboard/``: os cartões das seções ativas (RF06, CA-06.1)."""
 
+from datetime import date
+from decimal import Decimal
 from typing import Any, cast
 from unittest import mock
 
@@ -12,6 +14,8 @@ from accounts.models import User
 from base.tests.utils import make_user
 from bookmarks.models import Bookmark
 from dashboard import cards
+from income.models import MonthlySalary
+from reminders.models import Reminder
 from sections import registry
 from sections import services as sections
 from shopping.models import ShoppingItem
@@ -96,7 +100,7 @@ class DashboardApiTests(DashboardTestCase):
         self.assertEqual(self.cards(), [])
 
     def test_an_enabled_section_without_a_card_is_left_out(self) -> None:
-        sections.set_enabled_sections(self.user, ["vault", "income"])
+        sections.set_enabled_sections(self.user, ["vault", "health"])
 
         self.assertEqual(self.cards(), [])
 
@@ -223,3 +227,105 @@ class CardRegistryTests(SimpleTestCase):
         # Repetir o mesmo é inofensivo (``ready`` chamado de novo).
         cards.register_card("todos", current)
         self.assertIsNone(cards.get_card("vault"))
+
+
+class IncomeAndReminderCardTests(DashboardTestCase):
+    """RF06: os cartões de Renda mensal e Lembretes (Sprint 8)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        sections.set_enabled_sections(self.user, ["income", "reminders"])
+
+    def card(self, key: str) -> dict[str, Any]:
+        return next(card for card in self.cards() if card["key"] == key)
+
+    def add_reminder(self, user: User, title: str, last_done_on: date, **fields: Any) -> None:
+        fields.setdefault("interval_value", 1)
+        fields.setdefault("interval_unit", "months")
+        Reminder.objects.create(owner=user, title=title, last_done_on=last_done_on, **fields)
+
+    def test_income_card_says_when_there_is_no_salary(self) -> None:
+        self.assertEqual(
+            self.card("income"),
+            {
+                "key": "income",
+                "label": "Renda mensal",
+                "icon": "wallet",
+                "path": "/renda",
+                "count": None,
+                "summary": "Sem salário cadastrado",
+            },
+        )
+
+    def test_income_card_shows_the_salary_of_the_user_only(self) -> None:
+        other = make_user("bruno@example.com", onboarding_completed_at=timezone.now())
+        MonthlySalary.objects.create(owner=self.user, amount=Decimal("4250.50"))
+        MonthlySalary.objects.create(owner=other, amount=Decimal("9999.99"))
+
+        card = self.card("income")
+
+        self.assertEqual(card["summary"], "salário mensal R$ 4.250,50")
+        self.assertIsNone(card["count"])
+
+    def test_reminders_card_counts_overdue_and_upcoming_only_of_the_user(self) -> None:
+        other = make_user("bruno@example.com", onboarding_completed_at=timezone.now())
+        # Com hoje = 25/12/2026:
+        self.add_reminder(self.user, "vencido 1", date(2026, 11, 1))  # vence 01/12
+        self.add_reminder(self.user, "vencido 2", date(2026, 1, 1), interval_value=3)  # 01/04
+        self.add_reminder(
+            self.user, "próximo", date(2026, 12, 20), interval_value=10, interval_unit="days"
+        )  # 30/12: 5 dias
+        self.add_reminder(self.user, "em dia", date(2026, 12, 25))  # 25/01/2027
+        self.add_reminder(other, "de outro", date(2026, 1, 1))
+
+        with mock.patch("reminders.services.today", return_value=date(2026, 12, 25)):
+            card = self.card("reminders")
+
+        self.assertEqual(
+            card,
+            {
+                "key": "reminders",
+                "label": "Lembretes",
+                "icon": "bell",
+                "path": "/lembretes",
+                "count": 2,
+                "summary": "2 vencidos, 1 próximo",
+            },
+        )
+
+    def test_ca_15_3_a_reminder_due_in_five_days_appears_as_upcoming(self) -> None:
+        self.add_reminder(
+            self.user,
+            "vence em 5 dias",
+            date(2026, 12, 20),
+            interval_value=10,
+            interval_unit="days",
+        )
+
+        with mock.patch("reminders.services.today", return_value=date(2026, 12, 25)):
+            card = self.card("reminders")
+
+        self.assertEqual(card["summary"], "0 vencidos, 1 próximo")
+
+    def test_singular_and_zero(self) -> None:
+        with mock.patch("reminders.services.today", return_value=date(2026, 12, 25)):
+            self.assertEqual(self.card("reminders")["summary"], "0 vencidos")
+            self.add_reminder(self.user, "um", date(2026, 1, 1))
+            self.assertEqual(self.card("reminders")["summary"], "1 vencido")
+
+    def test_the_order_is_the_catalog_one_and_a_disabled_section_has_no_card(self) -> None:
+        self.assertEqual([card["key"] for card in self.cards()], ["income", "reminders"])
+
+        sections.set_enabled_sections(self.user, ["reminders"])
+
+        self.assertEqual([card["key"] for card in self.cards()], ["reminders"])
+
+    def test_the_queries_do_not_grow_with_the_records(self) -> None:
+        with mock.patch("reminders.services.today", return_value=date(2026, 12, 25)):
+            with self.assertNumQueries(3):  # seções ativas e uma consulta por cartão
+                self.api.get(URL)
+            MonthlySalary.objects.create(owner=self.user, amount=Decimal("100.00"))
+            for index in range(30):
+                self.add_reminder(self.user, f"l{index}", date(2026, 1, 1))
+            with self.assertNumQueries(3):
+                self.api.get(URL)

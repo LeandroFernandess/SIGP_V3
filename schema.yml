@@ -723,6 +723,47 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedTransactionList'
           description: ''
+  /api/v1/income/salary/:
+    get:
+      operationId: income_salary_retrieve
+      description: O valor atual e quando foi alterado (RF09).
+      tags:
+      - income
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Salary'
+          description: ''
+    put:
+      operationId: income_salary_update
+      description: Grava o salário; salvar de novo substitui o valor anterior.
+      tags:
+      - income
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalaryUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SalaryUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SalaryUpdate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Salary'
+          description: ''
   /api/v1/me/:
     get:
       operationId: me_retrieve
@@ -812,6 +853,195 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Profile'
+          description: ''
+  /api/v1/reminders/:
+    get:
+      operationId: reminders_list
+      description: Lembretes do usuário.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - reminders
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReminderList'
+          description: ''
+    post:
+      operationId: reminders_create
+      description: Lembretes do usuário.
+      tags:
+      - reminders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reminder'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Reminder'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Reminder'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+          description: ''
+  /api/v1/reminders/{id}/:
+    get:
+      operationId: reminders_retrieve
+      description: Lembretes do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este lembrete.
+        required: true
+      tags:
+      - reminders
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+          description: ''
+    put:
+      operationId: reminders_update
+      description: Lembretes do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este lembrete.
+        required: true
+      tags:
+      - reminders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reminder'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Reminder'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Reminder'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+          description: ''
+    patch:
+      operationId: reminders_partial_update
+      description: Lembretes do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este lembrete.
+        required: true
+      tags:
+      - reminders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReminder'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReminder'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReminder'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+          description: ''
+    delete:
+      operationId: reminders_destroy
+      description: Lembretes do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este lembrete.
+        required: true
+      tags:
+      - reminders
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/reminders/{id}/done/:
+    post:
+      operationId: reminders_done_create
+      description: 'Feito hoje: a última vez vira hoje em São Paulo (CA-15.2).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este lembrete.
+        required: true
+      tags:
+      - reminders
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+          description: ''
+  /api/v1/reminders/options/:
+    get:
+      operationId: reminders_options_retrieve
+      description: Categorias, unidades e situações com os rótulos.
+      tags:
+      - reminders
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderOptions'
           description: ''
   /api/v1/sections/:
     get:
@@ -2296,6 +2526,18 @@ components:
       required:
       - label
       - value
+    IntervalUnitEnum:
+      enum:
+      - days
+      - weeks
+      - months
+      - years
+      type: string
+      description: |-
+        * `days` - Dias
+        * `weeks` - Semanas
+        * `months` - Meses
+        * `years` - Anos
     Investment:
       type: object
       description: Uma posição, com os rótulos e o rendimento calculado.
@@ -2977,6 +3219,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Loan'
+    PaginatedReminderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reminder'
     PaginatedShoppingItemList:
       type: object
       required:
@@ -3181,6 +3446,73 @@ components:
           type: string
           writeOnly: true
           description: Exigida para trocar o e-mail de uma conta com senha.
+    PatchedReminder:
+      type: object
+      description: Um lembrete, com o vencimento e a situação calculados no backend
+        (RF15).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ReminderCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        interval_value:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          title: Intervalo
+        interval_unit:
+          allOf:
+          - $ref: '#/components/schemas/IntervalUnitEnum'
+          title: Unidade do intervalo
+        interval_unit_label:
+          type: string
+          readOnly: true
+        interval_label:
+          type: string
+          description: 'Ex.: "a cada 2 meses".'
+          readOnly: true
+        last_done_on:
+          type: string
+          format: date
+          title: Última vez
+        notes:
+          type: string
+          title: Observações
+          maxLength: 2000
+        next_due_on:
+          type: string
+          format: date
+          description: Última vez + intervalo (RF15).
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReminderStatusEnum'
+          description: overdue (vencido), upcoming (próximo) ou on_time (em dia).
+          readOnly: true
+        status_label:
+          type: string
+          description: Vencido, Próximo ou Em dia.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
     PatchedShoppingItem:
       type: object
       description: Um item. A compra muda só pelas ações ``purchase`` e ``unpurchase``.
@@ -3354,6 +3686,161 @@ components:
           writeOnly: true
       required:
       - password
+    Reminder:
+      type: object
+      description: Um lembrete, com o vencimento e a situação calculados no backend
+        (RF15).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        category:
+          allOf:
+          - $ref: '#/components/schemas/ReminderCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        interval_value:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          title: Intervalo
+        interval_unit:
+          allOf:
+          - $ref: '#/components/schemas/IntervalUnitEnum'
+          title: Unidade do intervalo
+        interval_unit_label:
+          type: string
+          readOnly: true
+        interval_label:
+          type: string
+          description: 'Ex.: "a cada 2 meses".'
+          readOnly: true
+        last_done_on:
+          type: string
+          format: date
+          title: Última vez
+        notes:
+          type: string
+          title: Observações
+          maxLength: 2000
+        next_due_on:
+          type: string
+          format: date
+          description: Última vez + intervalo (RF15).
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReminderStatusEnum'
+          description: overdue (vencido), upcoming (próximo) ou on_time (em dia).
+          readOnly: true
+        status_label:
+          type: string
+          description: Vencido, Próximo ou Em dia.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - category_label
+      - created_at
+      - id
+      - interval_label
+      - interval_unit
+      - interval_unit_label
+      - interval_value
+      - last_done_on
+      - next_due_on
+      - status
+      - status_label
+      - title
+      - updated_at
+    ReminderCategoryEnum:
+      enum:
+      - home
+      - documents
+      - personal
+      - health
+      - vehicle
+      - other
+      type: string
+      description: |-
+        * `home` - Casa
+        * `documents` - Documentos
+        * `personal` - Pessoal
+        * `health` - Saúde
+        * `vehicle` - Veículo
+        * `other` - Outros
+    ReminderOptions:
+      type: object
+      description: Categorias, unidades e situações, na ordem de exibição.
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+        statuses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+      required:
+      - categories
+      - statuses
+      - units
+    ReminderStatusEnum:
+      type: string
+      enum:
+      - overdue
+      - upcoming
+      - on_time
+    Salary:
+      type: object
+      description: O salário gravado; ``amount`` nulo enquanto não houver (RF09).
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - amount
+      - updated_at
+    SalaryUpdate:
+      type: object
+      description: O salário enviado pelo cliente; o ``PUT`` grava o valor informado.
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: 'Salário mensal em reais, como texto decimal (ex.: "4250.50").'
+      required:
+      - amount
     Section:
       type: object
       description: Uma seção do catálogo, vista por quem está logado.

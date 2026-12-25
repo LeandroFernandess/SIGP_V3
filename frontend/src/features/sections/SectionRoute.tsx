@@ -6,7 +6,9 @@ import { LoadError } from "../../components/LoadError";
 import { Spinner } from "../../components/Spinner";
 import { BookmarksPage } from "../../pages/BookmarksPage";
 import { FinancesPage } from "../../pages/FinancesPage";
+import { IncomePage } from "../../pages/IncomePage";
 import { NotFoundContent } from "../../pages/NotFoundPage";
+import { RemindersPage } from "../../pages/RemindersPage";
 import { SectionPlaceholderPage } from "../../pages/SectionPlaceholderPage";
 import { ShoppingPage } from "../../pages/ShoppingPage";
 import { TodosPage } from "../../pages/TodosPage";
@@ -18,6 +20,8 @@ import { useSections } from "./catalog";
 const PAGES: Partial<Record<SectionKey, (props: { label: string }) => ReactNode>> = {
   bookmarks: BookmarksPage,
   finances: FinancesPage,
+  income: IncomePage,
+  reminders: RemindersPage,
   shopping: ShoppingPage,
   todos: TodosPage,
   wishlist: WishlistPage,

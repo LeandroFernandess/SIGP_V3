@@ -3,12 +3,13 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 7 (Links úteis e Lista de desejos). Há cadastro, login pelo código SIGP ou pelo
+**Estado:** Sprint 8 (Renda mensal e Lembretes). Há cadastro, login pelo código SIGP ou pelo
 Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
 privacidade, a escolha das seções, a sidebar que acompanha a escolha, o perfil com foto e tema, o
-Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e cinco
-seções ([Lista de tarefas, Compras, Links úteis, Lista de desejos e Finanças](#seções-disponíveis),
-esta só para o `SIGP01`). As telas das outras seções ainda são provisórias.
+Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e sete
+seções ([Lista de tarefas, Compras, Renda mensal, Links úteis, Lista de desejos, Lembretes e
+Finanças](#seções-disponíveis), esta só para o `SIGP01`). As telas das outras seções ainda são
+provisórias.
 
 ## Pré-requisitos
 
@@ -269,14 +270,16 @@ são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indis
 |---|---|---|
 | Lista de tarefas | `/tarefas` | "N pendentes" (singular: "1 pendente") |
 | Compras | `/compras` | "N itens a comprar" (singular: "1 item a comprar") |
+| Renda mensal | `/renda` | "salário mensal R$ 4.250,50" (ou "Sem salário cadastrado") |
 | Links úteis | `/links` | "N links" (singular: "1 link") |
 | Lista de desejos | `/desejos` | "N itens" (singular: "1 item") |
+| Lembretes | `/lembretes` | "N vencidos" e ", M próximos" quando houver |
 | Finanças (só `SIGP01`) | `/financas` | não tem |
 
-Em Tarefas, Compras, Links e Desejos, o formulário abre na própria tela (não em um modal), então dá
-para trocar de guia com o texto a salvo, e fechar a guia com ele alterado pede confirmação. Excluir
-sempre pede confirmação. Marcar e desmarcar (Tarefas e Compras) valem na hora; se a API recusar, a
-marca volta e aparece o erro. A lista mostra 20 registros por página.
+Em Tarefas, Compras, Renda, Links, Desejos e Lembretes, o formulário abre na própria tela (não em
+um modal), então dá para trocar de guia com o texto a salvo, e fechar a guia com ele alterado pede
+confirmação. Excluir sempre pede confirmação. Marcar e desmarcar (Tarefas e Compras) valem na hora;
+se a API recusar, a marca volta e aparece o erro. A lista mostra 20 registros por página.
 
 ### Lista de tarefas
 
@@ -324,6 +327,33 @@ marca volta e aparece o erro. A lista mostra 20 registros por página.
   diz quantos itens têm preço.
 - **Ações:** criar, editar, excluir e abrir o link (nova aba).
 
+### Renda mensal
+
+- **Campo:** salário mensal em reais, maior que zero, até 12 dígitos com duas casas. Um único valor
+  por pessoa: salvar de novo substitui o anterior.
+- **Tela:** o valor atual em pt-BR e a data da última alteração; sem valor cadastrado, o estado
+  vazio em SVG e o campo para digitar. Na entrada, `4.250,50` vira `4250.50` na API (também aceita
+  `4250,50`, `4250` e `R$ 4.250,50`; `12.50` é recusado, porque o ponto é só separador de milhar).
+- **Recusas:** zero ou negativo aparece no campo (`Informe um valor maior que zero.`), vindos da
+  API.
+- **Ordem:** não tem lista; é um valor só.
+
+### Lembretes
+
+- **Campos:** título (obrigatório, até 200), categoria (Casa, Documentos, Pessoal, Saúde, Veículo
+  ou Outros, que é a inicial), intervalo (inteiro de 1 a 1.000) e unidade (Dias, Semanas, Meses ou
+  Anos), data da última vez (obrigatória) e observações (opcional, até 2.000).
+- **Vencimento (calculado no servidor):** próxima vez = última vez + intervalo. Meses e anos
+  respeitam o fim do mês: 31/01/2027 + 1 mês = 28/02/2027 (29/02 em ano bissexto). A situação é
+  **Vencido** antes de hoje, **Próximo** até 7 dias e **Em dia** depois, com "hoje" em
+  `America/Sao_Paulo`.
+- **Feito hoje:** grava a data de hoje em São Paulo como última vez e a situação é recalculada.
+- **Lista:** da última vez mais antiga para a mais recente, 20 por página; mostra categoria,
+  intervalo ("a cada 2 meses"), última vez, próximo vencimento e situação com selo, e permite
+  editar e excluir. A edição envia só o que mudou.
+- **No Início:** "N vencidos" e, havendo, ", M próximos" (singular "1 vencido", "1 próximo").
+- **Novo lembrete:** começa com 1 mês, categoria Outros e a data de hoje em São Paulo.
+
 ### API
 
 Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seção ativa (403
@@ -350,9 +380,16 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/wishlist/<id>/` | Um desejo: `estimated_price` é texto decimal (`"1234.50"`) ou `null`; `priority` é `1` (alta), `2` ou `3`, com `priority_label` |
 | `GET /api/v1/wishlist/summary/` | `{total, count, priced}`: soma em texto decimal (`"0.00"` sem preços), quantos desejos há e quantos têm preço |
 | `GET /api/v1/wishlist/options/` | `{priorities: [{value, label}], orderings: [{value, label}]}` |
+| `GET`, `PUT /api/v1/income/salary/` | `{amount, updated_at}`, com os dois nulos enquanto não houver salário; o `PUT` com `{"amount": "4250.50"}` grava ou substitui |
+| `GET`, `POST /api/v1/reminders/` | Lista paginada (`?page`) e criação; cada lembrete traz `interval_label`, `next_due_on`, `status` (`overdue`, `upcoming`, `on_time`) e `status_label` calculados |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/reminders/<id>/` | Um lembrete |
+| `POST /api/v1/reminders/<id>/done/` | Feito hoje: grava a data de hoje em São Paulo e devolve o lembrete recalculado |
+| `GET /api/v1/reminders/options/` | `{categories, units, statuses}`, cada uma `[{value, label}]` |
 
 Cada cartão do Início tem a forma `{key, label, icon, path, count, summary}`; em Links e Desejos,
-`count` é o total de registros e `summary` é "N links" ou "N itens".
+`count` é o total de registros e `summary` é "N links" ou "N itens"; em Renda, `count` é nulo e o
+resumo é o salário; em Lembretes, `count` é o número de vencidos e o resumo cita os próximos quando
+há.
 
 O contrato completo está em [`schema.yml`](schema.yml).
 
@@ -857,8 +894,10 @@ sections/  catálogo, escolha das seções, trava de escrita, exclusão de dados
 dashboard/ cartões do Início e o contrato que cada seção registra, /api/v1/dashboard/
 todos/     lista de tarefas, /api/v1/todos/
 shopping/  lista de compras, /api/v1/shopping/
+income/    renda mensal (salário), /api/v1/income/
 bookmarks/ links úteis, /api/v1/bookmarks/
 wishlist/  lista de desejos, /api/v1/wishlist/
+reminders/ lembretes (vencimento e situação), /api/v1/reminders/
 finances/  Open Finance do dono: models, providers/ (Pluggy e simulador), sync, /api/v1/finances/
 frontend/  SPA (Vite)
   src/app/            rotas, endereço, layout interno e provedores
@@ -867,7 +906,7 @@ frontend/  SPA (Vite)
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
   src/features/       sessão, Google, catálogo e dados de seção, perfil, foto, tema,
-                      cartões do Início, tarefas, compras, links, desejos e finanças
+                      cartões do Início, tarefas, compras, renda, links, desejos, lembretes e finanças
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste e format.ts (moeda e datas em pt-BR)

@@ -214,6 +214,61 @@ export function wish(id: number, title: string, extra: Record<string, unknown> =
   };
 }
 
+export const REMINDER_OPTIONS = {
+  categories: [
+    { value: "home", label: "Casa" },
+    { value: "documents", label: "Documentos" },
+    { value: "personal", label: "Pessoal" },
+    { value: "health", label: "Saúde" },
+    { value: "vehicle", label: "Veículo" },
+    { value: "other", label: "Outros" },
+  ],
+  units: [
+    { value: "days", label: "Dias" },
+    { value: "weeks", label: "Semanas" },
+    { value: "months", label: "Meses" },
+    { value: "years", label: "Anos" },
+  ],
+  statuses: [
+    { value: "overdue", label: "Vencido" },
+    { value: "upcoming", label: "Próximo" },
+    { value: "on_time", label: "Em dia" },
+  ],
+};
+
+/** Um lembrete como `GET /api/v1/reminders/` o devolve. */
+export function reminder(id: number, title: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    title,
+    category: "other",
+    category_label: "Outros",
+    interval_value: 1,
+    interval_unit: "months",
+    interval_unit_label: "Meses",
+    interval_label: "a cada 1 mês",
+    last_done_on: "2026-01-31",
+    notes: "",
+    next_due_on: "2026-02-28",
+    status: "overdue",
+    status_label: "Vencido",
+    created_at: CREATED,
+    updated_at: CREATED,
+    ...extra,
+  };
+}
+
+/** Sem salário cadastrado: os dois campos nulos, como a API devolve (RF09). */
+export const EMPTY_SALARY = {
+  amount: null as string | null,
+  updated_at: null as string | null,
+};
+
+/** Um salário como `GET /api/v1/income/salary/` o devolve. */
+export function salary(amount: string, updatedAt = CREATED) {
+  return { amount, updated_at: updatedAt };
+}
+
 const card = { id: 3, name: "Cartão Principal", account_type: "CREDIT", number_last4: "1111" };
 
 /** Uma conta como a API de Finanças a devolve. */
@@ -609,6 +664,9 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     "GET /api/v1/wishlist/": json(200, page([])),
     "GET /api/v1/wishlist/summary/": json(200, { total: "0.00", count: 0, priced: 0 }),
     "GET /api/v1/wishlist/options/": json(200, WISHLIST_OPTIONS),
+    "GET /api/v1/income/salary/": json(200, EMPTY_SALARY),
+    "GET /api/v1/reminders/": json(200, page([])),
+    "GET /api/v1/reminders/options/": json(200, REMINDER_OPTIONS),
     "GET /api/v1/finances/summary/": json(200, EMPTY_SUMMARY),
     "GET /api/v1/finances/transactions/": json(200, page([])),
     "GET /api/v1/finances/installments/": json(200, page([])),

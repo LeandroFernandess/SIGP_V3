@@ -1,0 +1,389 @@
+"""CRUD, "Feito hoje", opções e paginação de ``/api/v1/reminders/`` (RF15)."""
+
+from datetime import date
+from typing import Any
+from unittest import mock
+
+from django.db import IntegrityError, models, transaction
+from rest_framework.test import APIClient
+
+from accounts.tests.api import csrf_client
+from base.tests.utils import make_user
+from reminders import services
+from reminders.models import MAX_INTERVAL, Reminder
+from reminders.tests.support import URL, ReminderApiTestCase, detail, make_person
+from sections import services as sections
+
+FIELDS = {
+    "id",
+    "title",
+    "category",
+    "category_label",
+    "interval_value",
+    "interval_unit",
+    "interval_unit_label",
+    "interval_label",
+    "last_done_on",
+    "notes",
+    "next_due_on",
+    "status",
+    "status_label",
+    "created_at",
+    "updated_at",
+}
+
+VALID = {
+    "title": "Trocar filtro",
+    "interval_value": 1,
+    "interval_unit": "months",
+    "last_done_on": "2026-11-30",
+}
+
+
+def frozen(day: date) -> Any:
+    """Congela o "hoje" do serviço de lembretes."""
+    return mock.patch.object(services, "today", return_value=day)
+
+
+class CreateTests(ReminderApiTestCase):
+    def test_creates_with_the_defaults_and_answers_the_computed_fields(self) -> None:
+        with frozen(date(2026, 12, 25)):
+            response = self.api.post(URL, VALID)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertEqual(set(body), FIELDS)
+        self.assertEqual(body["title"], "Trocar filtro")
+        self.assertEqual((body["category"], body["category_label"]), ("other", "Outros"))
+        self.assertEqual((body["interval_unit"], body["interval_unit_label"]), ("months", "Meses"))
+        self.assertEqual(body["interval_label"], "a cada 1 mês")
+        self.assertEqual(body["notes"], "")
+        # 30/11 + 1 mês = 30/12; de 25/12 faltam 5 dias.
+        self.assertEqual(body["next_due_on"], "2026-12-30")
+        self.assertEqual((body["status"], body["status_label"]), ("upcoming", "Próximo"))
+        # CA-SEC.3
+        self.assertTrue(body["created_at"])
+        self.assertTrue(body["updated_at"])
+
+    def test_ca_15_1_the_api_computes_the_month_end(self) -> None:
+        with frozen(date(2027, 1, 1)):
+            response = self.api.post(
+                URL,
+                {
+                    "title": "IPVA",
+                    "interval_value": 1,
+                    "interval_unit": "months",
+                    "last_done_on": "2027-01-31",
+                },
+            )
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["next_due_on"], "2027-02-28")
+        self.assertEqual(response.json()["status_label"], "Em dia")
+
+    def test_the_record_points_to_its_owner_by_the_foreign_key(self) -> None:
+        """CA-02.6."""
+        created = self.api.post(URL, VALID).json()
+
+        reminder = Reminder.objects.get(pk=created["id"])
+        field = Reminder._meta.get_field("owner")
+        self.assertIsInstance(field, models.ForeignKey)
+        self.assertEqual(reminder.owner_id, self.user.pk)
+
+    def test_the_computed_fields_sent_by_the_client_are_ignored(self) -> None:
+        payload = {**VALID, "status": "overdue", "next_due_on": "2000-01-01", "status_label": "x"}
+
+        with frozen(date(2026, 12, 25)):
+            response = self.api.post(URL, payload)
+
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertEqual((body["next_due_on"], body["status"]), ("2026-12-30", "upcoming"))
+
+    def test_an_owner_sent_by_the_client_is_ignored(self) -> None:
+        """CA-SEC.4."""
+        other = make_person("bruno@example.com")
+
+        response = self.api.post(URL, {**VALID, "owner": other.pk, "owner_id": other.pk})
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(Reminder.objects.get(pk=response.json()["id"]).owner, self.user)
+        self.assertFalse(Reminder.objects.for_user(other).exists())
+
+    def test_invalid_payloads_answer_400_on_the_field(self) -> None:
+        """CA-SEC.2."""
+        cases: dict[str, tuple[dict[str, object], str]] = {
+            "título ausente": ({**VALID, "title": None}, "title"),
+            "título vazio": ({**VALID, "title": ""}, "title"),
+            "título só com espaços": ({**VALID, "title": "   "}, "title"),
+            "título longo demais": ({**VALID, "title": "a" * 201}, "title"),
+            "categoria inventada": ({**VALID, "category": "lazer"}, "category"),
+            "intervalo ausente": (
+                {k: v for k, v in VALID.items() if k != "interval_value"},
+                "interval_value",
+            ),
+            "intervalo zero": ({**VALID, "interval_value": 0}, "interval_value"),
+            "intervalo negativo": ({**VALID, "interval_value": -1}, "interval_value"),
+            "intervalo acima do teto": (
+                {**VALID, "interval_value": MAX_INTERVAL + 1},
+                "interval_value",
+            ),
+            "intervalo texto": ({**VALID, "interval_value": "muito"}, "interval_value"),
+            "unidade ausente": (
+                {k: v for k, v in VALID.items() if k != "interval_unit"},
+                "interval_unit",
+            ),
+            "unidade inventada": ({**VALID, "interval_unit": "decadas"}, "interval_unit"),
+            "última vez ausente": (
+                {k: v for k, v in VALID.items() if k != "last_done_on"},
+                "last_done_on",
+            ),
+            "última vez impossível": ({**VALID, "last_done_on": "2026-02-31"}, "last_done_on"),
+            "observações longas demais": ({**VALID, "notes": "a" * 2001}, "notes"),
+        }
+        for label, (payload, field) in cases.items():
+            with self.subTest(label):
+                response = self.api.post(URL, payload)
+
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json()["code"], "validation_error")
+                self.assertEqual(set(response.json()["fields"]), {field})
+
+        self.assertFalse(Reminder.objects.exists())
+
+    def test_the_manual_validators_and_the_model_constraints_agree(self) -> None:
+        ok = self.api.post(
+            URL, {**VALID, "title": "a" * 200, "notes": "b" * 2000, "interval_value": MAX_INTERVAL}
+        )
+        self.assertEqual(ok.status_code, 201, ok.content)
+
+        for value in (0, MAX_INTERVAL + 1):
+            with self.subTest(value=value), self.assertRaises(IntegrityError):
+                with transaction.atomic():
+                    Reminder.objects.create(
+                        owner=self.user,
+                        title="x",
+                        interval_value=value,
+                        interval_unit="days",
+                        last_done_on=date(2026, 1, 1),
+                    )
+
+    def test_writing_requires_csrf(self) -> None:
+        client, _ = csrf_client()
+        client.force_login(self.user)
+
+        response = client.post(URL, VALID, content_type="application/json")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "csrf_failed")
+
+
+class ModelTests(ReminderApiTestCase):
+    def test_the_name_of_a_record_never_carries_its_content(self) -> None:
+        reminder = self.create("segredo")
+
+        self.assertEqual(str(reminder), f"{self.user.pk}:{reminder.pk}")
+
+    def test_the_index_by_owner_and_last_done_on_exists(self) -> None:
+        """PRD §10.2."""
+        fields = [tuple(index.fields) for index in Reminder._meta.indexes]
+
+        self.assertIn(("owner", "last_done_on"), fields)
+        self.assertIn(("owner", "-created_at"), fields)
+
+
+class EditAndDeleteTests(ReminderApiTestCase):
+    def test_shows_one_with_the_computed_fields(self) -> None:
+        reminder = self.create("Trocar filtro", last_done_on=date(2027, 1, 31))
+
+        with frozen(date(2027, 2, 21)):
+            body = self.api.get(detail(reminder)).json()
+
+        self.assertEqual(body["title"], "Trocar filtro")
+        self.assertEqual(body["next_due_on"], "2027-02-28")
+        self.assertEqual((body["status"], body["status_label"]), ("upcoming", "Próximo"))
+
+    def test_patch_edits_only_what_was_sent(self) -> None:
+        reminder = self.create("antes", category="home", notes="nota")
+
+        response = self.api.patch(detail(reminder), {"title": "depois"})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        reminder.refresh_from_db()
+        self.assertEqual(
+            (reminder.title, reminder.category, reminder.notes), ("depois", "home", "nota")
+        )
+
+    def test_put_replaces_all_the_fields(self) -> None:
+        reminder = self.create("antes", interval_value=5, interval_unit="days")
+
+        response = self.api.put(
+            detail(reminder),
+            {
+                "title": "depois",
+                "category": "vehicle",
+                "interval_value": 2,
+                "interval_unit": "years",
+                "last_done_on": "2026-12-01",
+                "notes": "ver",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(body["category_label"], "Veículo")
+        self.assertEqual(body["interval_label"], "a cada 2 anos")
+        reminder.refresh_from_db()
+        self.assertEqual((reminder.title, reminder.interval_value), ("depois", 2))
+
+    def test_deletes(self) -> None:
+        reminder = self.create()
+
+        self.assertEqual(self.api.delete(detail(reminder)).status_code, 204)
+        self.assertFalse(Reminder.objects.exists())
+
+
+class ListTests(ReminderApiTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.other = make_person("bruno@example.com")
+        self.create("segundo", last_done_on=date(2026, 3, 10))
+        self.create("primeiro", last_done_on=date(2026, 1, 1))
+        self.create("terceiro", last_done_on=date(2026, 3, 10))
+        self.create("de Bruno", owner=self.other)
+
+    def titles(self) -> list[str]:
+        with frozen(date(2026, 12, 25)):
+            response = self.api.get(URL)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        return [row["title"] for row in response.json()["results"]]
+
+    def test_lists_only_the_users_reminders_oldest_done_first(self) -> None:
+        self.assertEqual(self.titles(), ["primeiro", "segundo", "terceiro"])
+
+    def test_the_options_give_every_choice_with_its_label(self) -> None:
+        body = self.api.get(f"{URL}options/").json()
+
+        self.assertEqual(
+            body,
+            {
+                "categories": [
+                    {"value": "home", "label": "Casa"},
+                    {"value": "documents", "label": "Documentos"},
+                    {"value": "personal", "label": "Pessoal"},
+                    {"value": "health", "label": "Saúde"},
+                    {"value": "vehicle", "label": "Veículo"},
+                    {"value": "other", "label": "Outros"},
+                ],
+                "units": [
+                    {"value": "days", "label": "Dias"},
+                    {"value": "weeks", "label": "Semanas"},
+                    {"value": "months", "label": "Meses"},
+                    {"value": "years", "label": "Anos"},
+                ],
+                "statuses": [
+                    {"value": "overdue", "label": "Vencido"},
+                    {"value": "upcoming", "label": "Próximo"},
+                    {"value": "on_time", "label": "Em dia"},
+                ],
+            },
+        )
+
+
+class PaginationTests(ReminderApiTestCase):
+    """CA-SEC.5."""
+
+    def test_twenty_per_page_and_the_queries_do_not_grow_with_the_records(self) -> None:
+        self.create("primeiro")
+        with frozen(date(2026, 12, 25)), self.assertNumQueries(3):  # seção, contagem, página
+            self.api.get(URL)
+        for index in range(24):
+            self.create(f"lembrete {index:02}")
+
+        with frozen(date(2026, 12, 25)):
+            with self.assertNumQueries(3):
+                first = self.api.get(URL).json()
+            second = self.api.get(f"{URL}?page=2").json()
+
+        self.assertEqual((first["count"], len(first["results"])), (25, 20))
+        self.assertEqual(len(second["results"]), 5)
+        rows = first["results"] + second["results"]
+        self.assertEqual(len({row["id"] for row in rows}), 25)
+
+
+class DoneTests(ReminderApiTestCase):
+    def test_ca_15_2_done_today_sets_the_last_done_and_the_status_becomes_on_time(self) -> None:
+        reminder = self.create("Trocar óleo", last_done_on=date(2026, 1, 1), interval_value=1)
+
+        with frozen(date(2026, 12, 25)):
+            response = self.api.post(detail(reminder, "done"))
+
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(body["last_done_on"], "2026-12-25")
+        self.assertEqual(body["next_due_on"], "2027-01-25")
+        self.assertEqual((body["status"], body["status_label"]), ("on_time", "Em dia"))
+        reminder.refresh_from_db()
+        self.assertEqual(reminder.last_done_on, date(2026, 12, 25))
+
+    def test_repeating_done_on_the_same_day_changes_nothing_else(self) -> None:
+        reminder = self.create("Trocar óleo", last_done_on=date(2026, 1, 1))
+
+        with frozen(date(2026, 12, 25)):
+            self.api.post(detail(reminder, "done"))
+            again = self.api.post(detail(reminder, "done"))
+
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.json()["last_done_on"], "2026-12-25")
+        self.assertEqual(Reminder.objects.count(), 1)
+
+    def test_done_requires_csrf(self) -> None:
+        reminder = self.create()
+        client, _ = csrf_client()
+        client.force_login(self.user)
+
+        response = client.post(detail(reminder, "done"))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "csrf_failed")
+        reminder.refresh_from_db()
+        self.assertEqual(reminder.last_done_on, date(2026, 1, 31))
+
+
+class AccessTests(ReminderApiTestCase):
+    def urls(self) -> list[tuple[str, str]]:
+        reminder = self.create()
+        return [
+            ("get", URL),
+            ("post", URL),
+            ("get", f"{URL}options/"),
+            ("get", detail(reminder)),
+            ("put", detail(reminder)),
+            ("patch", detail(reminder)),
+            ("delete", detail(reminder)),
+            ("post", detail(reminder, "done")),
+        ]
+
+    def assert_refused(self, client: APIClient, status: int, code: str) -> None:
+        payload = {**VALID, "title": "invasão", "interval_value": 1, "last_done_on": "2026-01-01"}
+        for method, url in self.urls():
+            with self.subTest(method=method, url=url):
+                response = getattr(client, method)(url, payload, format="json")
+
+                self.assertEqual(response.status_code, status, response.content)
+                self.assertEqual(response.json()["code"], code)
+
+    def test_without_a_session_401(self) -> None:
+        self.assert_refused(APIClient(), 401, "not_authenticated")
+
+    def test_with_the_onboarding_pending_403(self) -> None:
+        client = APIClient()
+        client.force_authenticate(make_user("novo@example.com"))
+
+        self.assert_refused(client, 403, "onboarding_required")
+
+    def test_with_the_section_disabled_403(self) -> None:
+        sections.set_enabled_sections(self.user, [])
+
+        self.assert_refused(self.api, 403, "section_inactive")

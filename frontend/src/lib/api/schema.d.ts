@@ -417,6 +417,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/income/salary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O valor atual e quando foi alterado (RF09). */
+        get: operations["income_salary_retrieve"];
+        /** @description Grava o salário; salvar de novo substitui o valor anterior. */
+        put: operations["income_salary_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/": {
         parameters: {
             query?: never;
@@ -449,6 +467,78 @@ export interface paths {
         post: operations["me_avatar_create"];
         /** @description Remove a foto; sem foto, responde igual. */
         delete: operations["me_avatar_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lembretes do usuário. */
+        get: operations["reminders_list"];
+        put?: never;
+        /** @description Lembretes do usuário. */
+        post: operations["reminders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lembretes do usuário. */
+        get: operations["reminders_retrieve"];
+        /** @description Lembretes do usuário. */
+        put: operations["reminders_update"];
+        post?: never;
+        /** @description Lembretes do usuário. */
+        delete: operations["reminders_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Lembretes do usuário. */
+        patch: operations["reminders_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/reminders/{id}/done/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Feito hoje: a última vez vira hoje em São Paulo (CA-15.2). */
+        post: operations["reminders_done_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Categorias, unidades e situações com os rótulos. */
+        get: operations["reminders_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1080,6 +1170,14 @@ export interface components {
             readonly value: number;
             readonly label: string;
         };
+        /**
+         * @description * `days` - Dias
+         *     * `weeks` - Semanas
+         *     * `months` - Meses
+         *     * `years` - Anos
+         * @enum {string}
+         */
+        IntervalUnitEnum: "days" | "weeks" | "months" | "years";
         /** @description Uma posição, com os rótulos e o rendimento calculado. */
         Investment: {
             readonly id: number;
@@ -1421,6 +1519,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Loan"][];
         };
+        PaginatedReminderList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Reminder"][];
+        };
         PaginatedShoppingItemList: {
             /** @example 123 */
             count: number;
@@ -1535,6 +1648,48 @@ export interface components {
             /** @description Exigida para trocar o e-mail de uma conta com senha. */
             current_password?: string;
         };
+        /** @description Um lembrete, com o vencimento e a situação calculados no backend (RF15). */
+        PatchedReminder: {
+            readonly id?: number;
+            /** Título */
+            title?: string;
+            /** Categoria */
+            category?: components["schemas"]["ReminderCategoryEnum"];
+            readonly category_label?: string;
+            /** Intervalo */
+            interval_value?: number;
+            /** Unidade do intervalo */
+            interval_unit?: components["schemas"]["IntervalUnitEnum"];
+            readonly interval_unit_label?: string;
+            /** @description Ex.: "a cada 2 meses". */
+            readonly interval_label?: string;
+            /**
+             * Última vez
+             * Format: date
+             */
+            last_done_on?: string;
+            /** Observações */
+            notes?: string;
+            /**
+             * Format: date
+             * @description Última vez + intervalo (RF15).
+             */
+            readonly next_due_on?: string;
+            /** @description overdue (vencido), upcoming (próximo) ou on_time (em dia). */
+            readonly status?: components["schemas"]["ReminderStatusEnum"];
+            /** @description Vencido, Próximo ou Em dia. */
+            readonly status_label?: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at?: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at?: string;
+        };
         /** @description Um item. A compra muda só pelas ações ``purchase`` e ``unpurchase``. */
         PatchedShoppingItem: {
             readonly id?: number;
@@ -1631,6 +1786,81 @@ export interface components {
         /** @description Senha atual de quem já está logado. */
         Reauth: {
             password: string;
+        };
+        /** @description Um lembrete, com o vencimento e a situação calculados no backend (RF15). */
+        Reminder: {
+            readonly id: number;
+            /** Título */
+            title: string;
+            /** Categoria */
+            category?: components["schemas"]["ReminderCategoryEnum"];
+            readonly category_label: string;
+            /** Intervalo */
+            interval_value: number;
+            /** Unidade do intervalo */
+            interval_unit: components["schemas"]["IntervalUnitEnum"];
+            readonly interval_unit_label: string;
+            /** @description Ex.: "a cada 2 meses". */
+            readonly interval_label: string;
+            /**
+             * Última vez
+             * Format: date
+             */
+            last_done_on: string;
+            /** Observações */
+            notes?: string;
+            /**
+             * Format: date
+             * @description Última vez + intervalo (RF15).
+             */
+            readonly next_due_on: string;
+            /** @description overdue (vencido), upcoming (próximo) ou on_time (em dia). */
+            readonly status: components["schemas"]["ReminderStatusEnum"];
+            /** @description Vencido, Próximo ou Em dia. */
+            readonly status_label: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `home` - Casa
+         *     * `documents` - Documentos
+         *     * `personal` - Pessoal
+         *     * `health` - Saúde
+         *     * `vehicle` - Veículo
+         *     * `other` - Outros
+         * @enum {string}
+         */
+        ReminderCategoryEnum: "home" | "documents" | "personal" | "health" | "vehicle" | "other";
+        /** @description Categorias, unidades e situações, na ordem de exibição. */
+        ReminderOptions: {
+            readonly categories: components["schemas"]["Choice"][];
+            readonly units: components["schemas"]["Choice"][];
+            readonly statuses: components["schemas"]["Choice"][];
+        };
+        /** @enum {string} */
+        ReminderStatusEnum: "overdue" | "upcoming" | "on_time";
+        /** @description O salário gravado; ``amount`` nulo enquanto não houver (RF09). */
+        Salary: {
+            /** Format: decimal */
+            readonly amount: string | null;
+            /** Format: date-time */
+            readonly updated_at: string | null;
+        };
+        /** @description O salário enviado pelo cliente; o ``PUT`` grava o valor informado. */
+        SalaryUpdate: {
+            /**
+             * Format: decimal
+             * @description Salário mensal em reais, como texto decimal (ex.: "4250.50").
+             */
+            amount: string;
         };
         /** @description Uma seção do catálogo, vista por quem está logado. */
         Section: {
@@ -2674,6 +2904,50 @@ export interface operations {
             };
         };
     };
+    income_salary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Salary"];
+                };
+            };
+        };
+    };
+    income_salary_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalaryUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["SalaryUpdate"];
+                "multipart/form-data": components["schemas"]["SalaryUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Salary"];
+                };
+            };
+        };
+    };
     me_retrieve: {
         parameters: {
             query?: never;
@@ -2775,6 +3049,193 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"];
+                };
+            };
+        };
+    };
+    reminders_list: {
+        parameters: {
+            query?: {
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReminderList"];
+                };
+            };
+        };
+    };
+    reminders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reminder"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reminder"];
+                "multipart/form-data": components["schemas"]["Reminder"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+        };
+    };
+    reminders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este lembrete. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+        };
+    };
+    reminders_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este lembrete. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reminder"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reminder"];
+                "multipart/form-data": components["schemas"]["Reminder"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+        };
+    };
+    reminders_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este lembrete. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reminders_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este lembrete. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReminder"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReminder"];
+                "multipart/form-data": components["schemas"]["PatchedReminder"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+        };
+    };
+    reminders_done_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este lembrete. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminder"];
+                };
+            };
+        };
+    };
+    reminders_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderOptions"];
                 };
             };
         };

@@ -13,7 +13,8 @@ import { formError } from "../auth/forms";
 import { SECTIONS_KEY } from "./catalog";
 
 /** Seções que já têm registros. */
-export type DataSectionKey = "bookmarks" | "finances" | "shopping" | "todos" | "wishlist";
+export type DataSectionKey =
+  "bookmarks" | "finances" | "income" | "reminders" | "shopping" | "todos" | "wishlist";
 
 /** O tamanho de página da API (CA-SEC.5). */
 export const PAGE_SIZE = 20;

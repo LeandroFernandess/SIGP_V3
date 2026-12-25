@@ -214,7 +214,7 @@ class ImpactApiTests(PurgeTestCase):
         self.assertEqual(body["details"], ["1 registro", "3 arquivos, 48 MB"])
 
     def test_a_section_without_a_handler_has_nothing(self) -> None:
-        body = self.impact("income").json()
+        body = self.impact("vault").json()
 
         self.assertFalse(body["has_data"])
         self.assertEqual((body["records"], body["files"], body["size_bytes"]), (0, 0, 0))
