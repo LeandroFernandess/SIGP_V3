@@ -588,11 +588,12 @@ Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da 
 2. **Migração:** as `choices` de `SectionPreference` vêm do catálogo:
    `python manage.py makemigrations sections`.
 3. **App de domínio:** models com `OwnedModel` e viewsets com `OwnedViewSet` e
-   `section_key = "recipes"`. Registre a app em `INSTALLED_APPS`, a rota em `core/urls.py` e o nome
-   nas listas do `pyproject.toml` (`[tool.mypy] files`, os testes em `overrides` e
-   `[tool.coverage.run] source`): sem isso, o mypy e a cobertura não olham para ela. Isso já traz o isolamento por dono e os 403 `onboarding_required` e
+   `section_key = "recipes"`. Isso já traz o isolamento por dono e os 403 `onboarding_required` e
    `section_inactive`. Endpoint fora do `OwnedViewSet` (ex.: download de arquivo) precisa das
    mesmas permissões, `OnboardingCompleted` e `SectionEnabled`.
+   **Registro da app:** entre em `INSTALLED_APPS`, ponha a rota em `core/urls.py` e o nome nas
+   listas do `pyproject.toml` (`[tool.mypy] files`, os testes em `overrides` e
+   `[tool.coverage.run] source`). Sem as listas, o mypy e a cobertura não olham para a app.
    **Gravação durante a desativação:** as permissões conferem a seção no começo da requisição, e
    isso não basta: ela pode ser desativada antes de a gravação terminar. Todo serviço que escreve
    (criar, editar, excluir e ações) roda dentro de `sections.services.section_write`, que abre a
