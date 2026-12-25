@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   address,
+  bookmark,
   fakeApi,
   heading,
   json,
@@ -14,6 +15,7 @@ import {
   sectionList,
   signedIn,
   todo,
+  wish,
 } from "./fakeApi";
 
 const SESSION = "GET /api/v1/auth/session/";
@@ -109,6 +111,80 @@ describe("cartões do Início", () => {
     await userEvent.click(retry);
 
     expect(await cardLink(/^Lista de tarefas/)).toBeDefined();
+  });
+
+  it.each([
+    ["bookmarks", "Links úteis", "link", "/links", "3 links"],
+    ["wishlist", "Lista de desejos", "heart", "/desejos", "2 itens"],
+  ])("o cartão de %s mostra o resumo da API e leva à seção", async (...seed) => {
+    const [key, label, icon, path, summary] = seed;
+    start({
+      [SECTIONS]: json(200, sectionList([key])),
+      [DASHBOARD]: json(200, { cards: [card(key, label, icon, path, summary)] }),
+    });
+
+    const link = await cardLink(new RegExp(`^${label}`));
+    expect(within(link).getByText(summary)).toBeDefined();
+    expect(link.querySelector("svg[aria-hidden=true]")).not.toBeNull();
+    await userEvent.click(link);
+
+    expect(await heading(label)).toBeDefined();
+    expect(address()).toBe(path);
+  });
+
+  it.each([
+    {
+      key: "bookmarks",
+      label: "Links úteis",
+      icon: "link",
+      path: "/links",
+      button: "Novo link",
+      route: "POST /api/v1/bookmarks/",
+      created: bookmark(1, "Nova"),
+      toast: "Link criado.",
+      before: "0 links",
+      after: "1 link",
+    },
+    {
+      key: "wishlist",
+      label: "Lista de desejos",
+      icon: "heart",
+      path: "/desejos",
+      button: "Novo desejo",
+      route: "POST /api/v1/wishlist/",
+      created: wish(1, "Nova"),
+      toast: "Desejo criado.",
+      before: "0 itens",
+      after: "1 item",
+    },
+  ])("gravar em $label atualiza o cartão do Início, sem recarregar", async (seed) => {
+    const { api } = start({
+      [SECTIONS]: json(200, sectionList([seed.key])),
+      [DASHBOARD]: json(200, {
+        cards: [card(seed.key, seed.label, seed.icon, seed.path, seed.before)],
+      }),
+      [seed.route]: json(201, seed.created),
+    });
+    await cardLink(new RegExp(`^${seed.label}`));
+    const nav = screen.getByRole("navigation", { name: "Principal", hidden: true });
+    fireEvent.click(within(nav).getByRole("link", { name: seed.label, hidden: true }), {
+      ctrlKey: true,
+    });
+    await userEvent.click(await screen.findByRole("button", { name: seed.button }));
+    await userEvent.type(screen.getByLabelText(/^Título/), "Nova");
+    if (seed.key === "bookmarks") {
+      await userEvent.type(screen.getByLabelText(/^Endereço/), "https://example.com");
+    }
+    api.on(
+      DASHBOARD,
+      json(200, { cards: [card(seed.key, seed.label, seed.icon, seed.path, seed.after)] }),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByText(seed.toast);
+    await userEvent.click(screen.getByRole("tab", { name: "Início" }));
+
+    expect(await screen.findByText(seed.after)).toBeDefined();
   });
 
   it("uma gravação noutra guia atualiza o cartão, sem recarregar", async () => {
