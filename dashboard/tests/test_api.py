@@ -11,9 +11,11 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from base.tests.utils import make_user
+from base.tests import samples
+from base.tests.utils import make_user, use_temporary_media
 from bookmarks.models import Bookmark
 from dashboard import cards
+from documents import services as documents
 from income.models import MonthlySalary
 from reminders.models import Reminder
 from sections import registry
@@ -357,3 +359,52 @@ class IncomeAndReminderCardTests(DashboardTestCase):
                 self.add_reminder(self.user, f"l{index}", date(2026, 1, 1))
             with self.assertNumQueries(3):
                 self.api.get(URL)
+
+
+class DocumentCardTests(DashboardTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        use_temporary_media(self)
+        sections.set_enabled_sections(self.user, ["todos", "documents", "bookmarks"])
+
+    def add_documents(self, user: User, count: int) -> None:
+        pdf = samples.valid_samples()["pdf"]
+        for index in range(count):
+            documents.create_document(
+                user, {"name": f"d{index}", "file": samples.upload("d.pdf", pdf)}
+            )
+
+    def card(self) -> dict[str, Any]:
+        return next(card for card in self.cards() if card["key"] == "documents")
+
+    def test_counts_only_the_documents_of_the_user(self) -> None:
+        other = make_user("bruno@example.com", onboarding_completed_at=timezone.now())
+        sections.set_enabled_sections(other, ["documents"])
+        self.add_documents(self.user, 2)
+        self.add_documents(other, 5)
+
+        self.assertEqual(
+            self.card(),
+            {
+                "key": "documents",
+                "label": "Documentos",
+                "icon": "folder",
+                "path": "/documentos",
+                "count": 2,
+                "summary": "2 documentos",
+            },
+        )
+
+    def test_singular_and_zero(self) -> None:
+        self.assertEqual((self.card()["count"], self.card()["summary"]), (0, "0 documentos"))
+        self.add_documents(self.user, 1)
+        self.assertEqual(self.card()["summary"], "1 documento")
+
+    def test_the_order_is_the_catalog_one_and_a_disabled_section_has_no_card(self) -> None:
+        self.assertEqual(
+            [card["key"] for card in self.cards()], ["todos", "documents", "bookmarks"]
+        )
+
+        sections.set_enabled_sections(self.user, ["todos", "bookmarks"])
+
+        self.assertEqual([card["key"] for card in self.cards()], ["todos", "bookmarks"])

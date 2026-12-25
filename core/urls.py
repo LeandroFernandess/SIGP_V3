@@ -31,6 +31,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/bookmarks/", include("bookmarks.urls")),
     path("api/v1/wishlist/", include("wishlist.urls")),
     path("api/v1/reminders/", include("reminders.urls")),
+    path("api/v1/documents/", include("documents.urls")),
     path("api/v1/finances/", include("finances.urls")),
     path("_allauth/", include("allauth.headless.urls")),
     # Antes de allauth.urls: o callback do SIGP substitui o do provedor.

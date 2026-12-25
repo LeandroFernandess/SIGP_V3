@@ -480,6 +480,25 @@ class UploadToTests(SimpleTestCase):
         self.assertEqual(code, "base.files.UploadTo('avatar')")
 
 
+class ContentTypeForTests(SimpleTestCase):
+    def test_every_accepted_extension_has_its_type(self) -> None:
+        for extension in files.DOCUMENT.extensions:
+            with self.subTest(extension):
+                content_type = files.content_type_for(f"users/u/documents/x.{extension}")
+
+                self.assertNotEqual(content_type, "application/octet-stream")
+
+    def test_the_type_comes_from_the_extension_in_any_case(self) -> None:
+        self.assertEqual(files.content_type_for("Nota.PDF"), "application/pdf")
+        self.assertEqual(files.content_type_for("a.b.jpeg"), "image/jpeg")
+        self.assertEqual(files.content_type_for("planilha.csv"), "text/csv; charset=utf-8")
+
+    def test_an_unknown_or_missing_extension_is_generic(self) -> None:
+        for name in ("x.svg", "x.html", "sem-extensao", "pdf", ""):
+            with self.subTest(name):
+                self.assertEqual(files.content_type_for(name), "application/octet-stream")
+
+
 class MediaCase(TestCase):
     def setUp(self) -> None:
         self.media = use_temporary_media(self)

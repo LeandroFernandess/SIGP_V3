@@ -143,9 +143,19 @@ _CONTENT_TYPES = {
 _SAFE_EXTENSION = re.compile(r"[a-z0-9]{1,8}")
 
 
-def _extension_of(name: str | None) -> str:
+def extension_of(name: str | None) -> str:
+    """Devolve a extensão em minúsculas, sem o ponto; vazia quando não há."""
     _, dot, extension = (name or "").rpartition(".")
     return extension.lower() if dot else ""
+
+
+def content_type_for(name: str) -> str:
+    """Tipo MIME do arquivo gravado, pela extensão dele.
+
+    Nunca pelo ``Content-Type`` do navegador. Extensão desconhecida ou ausente vira
+    ``application/octet-stream``.
+    """
+    return _CONTENT_TYPES.get(extension_of(name), "application/octet-stream")
 
 
 def _invalid_content(extension: str) -> ValidationError:
@@ -170,7 +180,7 @@ def validate_upload(file: File[Any], policy: FilePolicy) -> str:
         ValidationError: com ``code`` e mensagem para a pessoa.
 
     """
-    extension = _extension_of(file.name)
+    extension = extension_of(file.name)
     if extension not in policy.extensions:
         raise ValidationError(
             f"Tipo de arquivo não aceito. Envie {policy.accepted}.", code="invalid_extension"
@@ -376,7 +386,7 @@ class UploadTo:
     def __call__(self, instance: Any, filename: str) -> str:
         """Caminho novo a cada gravação."""
         owner = getattr(instance, "owner", instance)
-        extension = _extension_of(filename)
+        extension = extension_of(filename)
         if not _SAFE_EXTENSION.fullmatch(extension):
             raise ValueError("Arquivo sem extensão utilizável.")
         return f"users/{owner.user_uuid}/{self.section}/{uuid.uuid4()}.{extension}"
@@ -409,8 +419,7 @@ def protected_file_response(
         handle = stored.storage.open(stored.name, "rb")
     except FileNotFoundError as error:
         raise Http404 from error
-    content_type = _CONTENT_TYPES.get(_extension_of(stored.name), "application/octet-stream")
-    response = FileResponse(handle, content_type=content_type)
+    response = FileResponse(handle, content_type=content_type_for(stored.name))
     response["Content-Disposition"] = content_disposition_header(not inline, filename) or "inline"
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"

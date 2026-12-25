@@ -263,6 +263,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Documentos do usuário. */
+        get: operations["documents_list"];
+        put?: never;
+        /** @description Documentos do usuário. */
+        post: operations["documents_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Documentos do usuário. */
+        get: operations["documents_retrieve"];
+        /** @description Documentos do usuário. */
+        put: operations["documents_update"];
+        post?: never;
+        /** @description Documentos do usuário. */
+        delete: operations["documents_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Documentos do usuário. */
+        patch: operations["documents_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/download/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Baixa o arquivo, só para o dono (RF11 e §15.4). */
+        get: operations["documents_download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Categorias com os rótulos, na ordem do RF11. */
+        get: operations["documents_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finances/accounts/": {
         parameters: {
             query?: never;
@@ -1116,6 +1188,95 @@ export interface components {
         Detail: {
             readonly detail: string;
         };
+        /** @description Um documento. O arquivo entra, mas nunca sai: o download é por ``download/``. */
+        Document: {
+            readonly id: number;
+            /** Nome */
+            name: string;
+            /** Categoria */
+            category?: components["schemas"]["DocumentCategoryEnum"];
+            readonly category_label: string;
+            /** Descrição */
+            description?: string;
+            /**
+             * Format: uri
+             * @description PDF, imagem, DOCX, XLSX, XLS, ODS ou CSV de até 10 MB. Ao editar, enviar um arquivo substitui o atual.
+             */
+            file?: string | null;
+            /** Nome original */
+            readonly original_filename: string;
+            /** Tipo do conteúdo */
+            readonly content_type: string;
+            /** Tamanho em bytes */
+            readonly size_bytes: number;
+            /** @description Família do arquivo, para o ícone. */
+            readonly file_kind: components["schemas"]["FileKindEnum"];
+            /** @description PDF, Imagem, Planilha ou Documento. */
+            readonly file_kind_label: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `personal` - Pessoal
+         *     * `professional` - Profissional
+         *     * `government` - Governo
+         *     * `property` - Imóvel
+         *     * `vehicle` - Veículo
+         *     * `financial` - Financeiro
+         *     * `health` - Saúde
+         *     * `education` - Educação
+         *     * `other` - Outros
+         * @enum {string}
+         */
+        DocumentCategoryEnum: "personal" | "professional" | "government" | "property" | "vehicle" | "financial" | "health" | "education" | "other";
+        /** @description O envio: o arquivo é obrigatório. */
+        DocumentCreate: {
+            readonly id: number;
+            /** Nome */
+            name: string;
+            /** Categoria */
+            category?: components["schemas"]["DocumentCategoryEnum"];
+            readonly category_label: string;
+            /** Descrição */
+            description?: string;
+            /**
+             * Format: uri
+             * @description PDF, imagem, DOCX, XLSX, XLS, ODS ou CSV de até 10 MB.
+             */
+            file: string;
+            /** Nome original */
+            readonly original_filename: string;
+            /** Tipo do conteúdo */
+            readonly content_type: string;
+            /** Tamanho em bytes */
+            readonly size_bytes: number;
+            /** @description Família do arquivo, para o ícone. */
+            readonly file_kind: components["schemas"]["FileKindEnum"];
+            /** @description PDF, Imagem, Planilha ou Documento. */
+            readonly file_kind_label: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /** @description Categorias, na ordem de exibição. */
+        DocumentOptions: {
+            readonly categories: components["schemas"]["Choice"][];
+        };
         /** @description Um vencimento à frente. */
         DueDate: {
             readonly kind: components["schemas"]["KindEnum"];
@@ -1131,6 +1292,8 @@ export interface components {
             readonly amount: string | null;
             readonly bill_id: number | null;
         };
+        /** @enum {string} */
+        FileKindEnum: "pdf" | "image" | "spreadsheet" | "document";
         /** @description Uma parcela encontrada. */
         Installment: {
             readonly number: number;
@@ -1474,6 +1637,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Bookmark"][];
         };
+        PaginatedDocumentList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Document"][];
+        };
         PaginatedInstallmentGroupList: {
             /** @example 123 */
             count: number;
@@ -1628,6 +1806,42 @@ export interface components {
             readonly category_label?: string;
             /** Descrição */
             description?: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at?: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at?: string;
+        };
+        /** @description Um documento. O arquivo entra, mas nunca sai: o download é por ``download/``. */
+        PatchedDocument: {
+            readonly id?: number;
+            /** Nome */
+            name?: string;
+            /** Categoria */
+            category?: components["schemas"]["DocumentCategoryEnum"];
+            readonly category_label?: string;
+            /** Descrição */
+            description?: string;
+            /**
+             * Format: uri
+             * @description PDF, imagem, DOCX, XLSX, XLS, ODS ou CSV de até 10 MB. Ao editar, enviar um arquivo substitui o atual.
+             */
+            file?: string | null;
+            /** Nome original */
+            readonly original_filename?: string;
+            /** Tipo do conteúdo */
+            readonly content_type?: string;
+            /** Tamanho em bytes */
+            readonly size_bytes?: number;
+            /** @description Família do arquivo, para o ícone. */
+            readonly file_kind?: components["schemas"]["FileKindEnum"];
+            /** @description PDF, Imagem, Planilha ou Documento. */
+            readonly file_kind_label?: string;
             /**
              * Criado em
              * Format: date-time
@@ -2649,6 +2863,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+        };
+    };
+    documents_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Sem o parâmetro, todas.
+                 *
+                 *     * `personal` - Pessoal
+                 *     * `professional` - Profissional
+                 *     * `government` - Governo
+                 *     * `property` - Imóvel
+                 *     * `vehicle` - Veículo
+                 *     * `financial` - Financeiro
+                 *     * `health` - Saúde
+                 *     * `education` - Educação
+                 *     * `other` - Outros
+                 */
+                category?: "personal" | "professional" | "government" | "property" | "vehicle" | "financial" | "health" | "education" | "other";
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+                /** @description Parte do nome, sem diferenciar maiúsculas. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDocumentList"];
+                };
+            };
+        };
+    };
+    documents_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DocumentCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+        };
+    };
+    documents_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este documento. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+        };
+    };
+    documents_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este documento. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Document"];
+                "application/x-www-form-urlencoded": components["schemas"]["Document"];
+                "multipart/form-data": components["schemas"]["Document"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+        };
+    };
+    documents_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este documento. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    documents_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este documento. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedDocument"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedDocument"];
+                "multipart/form-data": components["schemas"]["PatchedDocument"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+        };
+    };
+    documents_download_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este documento. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O arquivo, como anexo (attachment). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    documents_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOptions"];
                 };
             };
         };

@@ -249,12 +249,13 @@ def _default_details(impact: Impact) -> tuple[str, ...]:
     if impact.files:
         line = f"{impact.files} arquivo{'s' if impact.files > 1 else ''}"
         if impact.size_bytes:
-            line += f", {_human_size(impact.size_bytes)}"
+            line += f", {human_size(impact.size_bytes)}"
         lines.append(line)
     return tuple(lines)
 
 
-def _human_size(size: int) -> str:
+def human_size(size: int) -> str:
+    """Tamanho curto em pt-BR, para as linhas de impacto: "1,2 MB" ou "300 KB"."""
     if size >= MEGABYTE:
         return f"{size / MEGABYTE:.1f}".removesuffix(".0").replace(".", ",") + " MB"
     return f"{max(1, round(size / 1024))} KB"

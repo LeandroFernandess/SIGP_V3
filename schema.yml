@@ -453,6 +453,223 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dashboard'
           description: ''
+  /api/v1/documents/:
+    get:
+      operationId: documents_list
+      description: Documentos do usuário.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          enum:
+          - personal
+          - professional
+          - government
+          - property
+          - vehicle
+          - financial
+          - health
+          - education
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          Sem o parâmetro, todas.
+
+          * `personal` - Pessoal
+          * `professional` - Profissional
+          * `government` - Governo
+          * `property` - Imóvel
+          * `vehicle` - Veículo
+          * `financial` - Financeiro
+          * `health` - Saúde
+          * `education` - Educação
+          * `other` - Outros
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 200
+        description: Parte do nome, sem diferenciar maiúsculas.
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentList'
+          description: ''
+    post:
+      operationId: documents_create
+      description: Documentos do usuário.
+      tags:
+      - documents
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DocumentCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+  /api/v1/documents/{id}/:
+    get:
+      operationId: documents_retrieve
+      description: Documentos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este documento.
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+    put:
+      operationId: documents_update
+      description: Documentos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este documento.
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Document'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Document'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Document'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+    patch:
+      operationId: documents_partial_update
+      description: Documentos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este documento.
+        required: true
+      tags:
+      - documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDocument'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDocument'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDocument'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          description: ''
+    delete:
+      operationId: documents_destroy
+      description: Documentos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este documento.
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/documents/{id}/download/:
+    get:
+      operationId: documents_download_retrieve
+      description: Baixa o arquivo, só para o dono (RF11 e §15.4).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este documento.
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: O arquivo, como anexo (attachment).
+  /api/v1/documents/options/:
+    get:
+      operationId: documents_options_retrieve
+      description: Categorias com os rótulos, na ordem do RF11.
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentOptions'
+          description: ''
   /api/v1/finances/accounts/:
     get:
       operationId: finances_accounts_list
@@ -2372,6 +2589,181 @@ components:
           readOnly: true
       required:
       - detail
+    Document:
+      type: object
+      description: 'Um documento. O arquivo entra, mas nunca sai: o download é por
+        ``download/``.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nome
+          maxLength: 200
+        category:
+          allOf:
+          - $ref: '#/components/schemas/DocumentCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        file:
+          type: string
+          format: uri
+          nullable: true
+          writeOnly: true
+          description: PDF, imagem, DOCX, XLSX, XLS, ODS ou CSV de até 10 MB. Ao editar,
+            enviar um arquivo substitui o atual.
+        original_filename:
+          type: string
+          readOnly: true
+          title: Nome original
+        content_type:
+          type: string
+          readOnly: true
+          title: Tipo do conteúdo
+        size_bytes:
+          type: integer
+          readOnly: true
+          title: Tamanho em bytes
+        file_kind:
+          allOf:
+          - $ref: '#/components/schemas/FileKindEnum'
+          readOnly: true
+          description: Família do arquivo, para o ícone.
+        file_kind_label:
+          type: string
+          description: PDF, Imagem, Planilha ou Documento.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - category_label
+      - content_type
+      - created_at
+      - file_kind
+      - file_kind_label
+      - id
+      - name
+      - original_filename
+      - size_bytes
+      - updated_at
+    DocumentCategoryEnum:
+      enum:
+      - personal
+      - professional
+      - government
+      - property
+      - vehicle
+      - financial
+      - health
+      - education
+      - other
+      type: string
+      description: |-
+        * `personal` - Pessoal
+        * `professional` - Profissional
+        * `government` - Governo
+        * `property` - Imóvel
+        * `vehicle` - Veículo
+        * `financial` - Financeiro
+        * `health` - Saúde
+        * `education` - Educação
+        * `other` - Outros
+    DocumentCreate:
+      type: object
+      description: 'O envio: o arquivo é obrigatório.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nome
+          maxLength: 200
+        category:
+          allOf:
+          - $ref: '#/components/schemas/DocumentCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        file:
+          type: string
+          format: uri
+          writeOnly: true
+          description: PDF, imagem, DOCX, XLSX, XLS, ODS ou CSV de até 10 MB.
+        original_filename:
+          type: string
+          readOnly: true
+          title: Nome original
+        content_type:
+          type: string
+          readOnly: true
+          title: Tipo do conteúdo
+        size_bytes:
+          type: integer
+          readOnly: true
+          title: Tamanho em bytes
+        file_kind:
+          allOf:
+          - $ref: '#/components/schemas/FileKindEnum'
+          readOnly: true
+          description: Família do arquivo, para o ícone.
+        file_kind_label:
+          type: string
+          description: PDF, Imagem, Planilha ou Documento.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - category_label
+      - content_type
+      - created_at
+      - file
+      - file_kind
+      - file_kind_label
+      - id
+      - name
+      - original_filename
+      - size_bytes
+      - updated_at
+    DocumentOptions:
+      type: object
+      description: Categorias, na ordem de exibição.
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+      required:
+      - categories
     DueDate:
       type: object
       description: Um vencimento à frente.
@@ -2412,6 +2804,13 @@ components:
       - due_date
       - kind
       - number_last4
+    FileKindEnum:
+      type: string
+      enum:
+      - pdf
+      - image
+      - spreadsheet
+      - document
     Installment:
       type: object
       description: Uma parcela encontrada.
@@ -3150,6 +3549,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Bookmark'
+    PaginatedDocumentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
     PaginatedInstallmentGroupList:
       type: object
       required:
@@ -3418,6 +3840,67 @@ components:
           type: string
           title: Descrição
           maxLength: 2000
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+    PatchedDocument:
+      type: object
+      description: 'Um documento. O arquivo entra, mas nunca sai: o download é por
+        ``download/``.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Nome
+          maxLength: 200
+        category:
+          allOf:
+          - $ref: '#/components/schemas/DocumentCategoryEnum'
+          title: Categoria
+        category_label:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        file:
+          type: string
+          format: uri
+          nullable: true
+          writeOnly: true
+          description: PDF, imagem, DOCX, XLSX, XLS, ODS ou CSV de até 10 MB. Ao editar,
+            enviar um arquivo substitui o atual.
+        original_filename:
+          type: string
+          readOnly: true
+          title: Nome original
+        content_type:
+          type: string
+          readOnly: true
+          title: Tipo do conteúdo
+        size_bytes:
+          type: integer
+          readOnly: true
+          title: Tamanho em bytes
+        file_kind:
+          allOf:
+          - $ref: '#/components/schemas/FileKindEnum'
+          readOnly: true
+          description: Família do arquivo, para o ícone.
+        file_kind_label:
+          type: string
+          description: PDF, Imagem, Planilha ou Documento.
+          readOnly: true
         created_at:
           type: string
           format: date-time

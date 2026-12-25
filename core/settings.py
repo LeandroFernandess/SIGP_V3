@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "bookmarks",
     "wishlist",
     "reminders",
+    "documents",
     "finances",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -343,8 +344,10 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "SIGP API",
     "DESCRIPTION": "API do Sistema Inteligente de Gestão Pessoal.",
     "VERSION": "1.0.0",
-    # Há dois campos "status" nas Finanças, com escolhas diferentes.
+    # Há dois campos "status" nas Finanças, com escolhas diferentes. A categoria dos
+    # documentos aparece em dois componentes (o do envio tem o arquivo obrigatório).
     "ENUM_NAME_OVERRIDES": {
+        "DocumentCategoryEnum": "documents.models.Document.Category",
         "TransactionStatusEnum": "finances.models.FinanceTransaction.Status",
         "SyncStatusEnum": "finances.models.FinanceSyncState.Status",
     },
