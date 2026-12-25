@@ -3248,14 +3248,83 @@ Revisão somente leitura sobre `git diff a2a5715..3da77df` (os oito commits da S
 **Objetivo:** mais duas seções CRUD.
 **Requisitos:** RF12, RF14, RF06 (cartões).
 
-- [ ] App `bookmarks`: validação http/https, filtro por categoria, rotina de exclusão da seção; tela `/links` com links `noopener noreferrer`
-- [ ] App `wishlist`: preço em Decimal (string na API), prioridade, ordenação, soma; tela `/desejos`
-- [ ] `src/lib/format.ts`: moeda e data em pt-BR com `Intl`
-- [ ] Cartões no Início
-- [ ] **Testes:** CA-SEC.1 a CA-SEC.6 nas duas apps; CA-12.1, CA-14.1, CA-RNF.4
-- [ ] README atualizado
+- [x] App `bookmarks`: validação http/https, filtro por categoria, rotina de exclusão da seção; tela `/links` com links `noopener noreferrer` — `bookmarks/` (migração `bookmarks.0001_initial`), `base/validators.py` e `HttpUrlField`, filtro `category` e `section_data.py`; testes em `bookmarks/tests/` e `base/tests/test_validators.py`; `pages/BookmarksPage.tsx`, `features/sections/ExternalLink.tsx`, `tests/bookmarks.test.tsx` e `e2e/links-wishlist.spec.ts` (nova aba sem `window.opener`).
+- [x] App `wishlist`: preço em Decimal (string na API), prioridade, ordenação, soma; tela `/desejos` — `wishlist/` (migração `wishlist.0001_initial`, `CheckConstraint` de preço e prioridade), `ordering` e `summary/`; testes em `wishlist/tests/` (`test_the_price_travels_as_a_decimal_string`, `OrderingTests`, `SummaryTests`); `pages/WishlistPage.tsx`, `tests/wishlist.test.tsx` e o E2E.
+- [x] `src/lib/format.ts`: moeda e data em pt-BR com `Intl` — `money`, `date`, `moment`, `day`, `parseMoney` e `moneyInput`; `tests/format.test.ts` (65 casos). As Finanças passaram a usar o mesmo módulo.
+- [x] Cartões no Início — "N links" e "N itens"; `BookmarkAndWishlistCardTests` em `dashboard/tests/test_api.py`, `tests/dashboard.test.tsx` e o E2E "os cartões novos levam às seções".
+- [x] **Testes:** CA-SEC.1 a CA-SEC.6 nas duas apps; CA-12.1, CA-14.1, CA-RNF.4 — CA-SEC.1 em `test_access.py`; CA-SEC.2 em `test_api.py` e no Vitest; CA-SEC.3, 4, 5 e CA-02.6 em `test_api.py`; CA-SEC.6 em `e2e/links-wishlist.spec.ts` (375, 768 e 1280 px); CA-12.1 em `bookmarks/tests/test_api.py` e no E2E; CA-14.1 em `wishlist/tests/test_api.py`, Vitest e E2E; CA-RNF.4 em `tests/format.test.ts`. Números em *Verificações*.
+- [x] README atualizado — estado, "Seções disponíveis", rotas, cartões, estrutura e o roteiro de seção nova.
 
-**Entrega:** Links e Desejos utilizáveis.
+**Decisões da execução (Sprint 7):** executada em 2026-12-25 na mesma VPS Linux das sprints anteriores. Ponto de partida `2c93c28`, com 689 testes Django e 660 do Vitest verdes (o roteiro citava 507 e 629, anteriores à 5B).
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `requirements*.txt` não mudaram. |
+| Node.js / npm | 26.15.1 / 12.2.2 | Mantidos. `package.json` e `package-lock.json` não mudaram. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | Migrações `bookmarks.0001_initial` e `wishlist.0001_initial` aplicadas no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
+| Docker + Compose | stack `sigp_homolog` no ar | Não tocada. O banco dela não recebeu as migrações novas (ver *Riscos e pendências*). |
+| Chromium (Playwright) | instalado | Nenhuma. |
+
+*API*
+
+- **Links** (`/api/v1/bookmarks/`): CRUD, filtro `?category=` e `GET options/`. Campos `title` (até 200), `url` (até 2.000), `category`, `description` (até 2.000, opcional). Do mais novo para o mais antigo.
+- **Desejos** (`/api/v1/wishlist/`): CRUD, `?ordering=priority` (padrão: prioridade e título), `price` ou `-price` (sem preço sempre no fim), `GET summary/` e `GET options/`. `priority` é 1 (Alta), 2 (Média, padrão) ou 3 (Baixa). `estimated_price` é texto decimal ou `null`, nunca negativo.
+- **Soma em rota própria** (`summary/`): devolve `{total, count, priced}` de todos os desejos, numa consulta. Não muda com a ordem nem com a página, e a lista continua no formato paginado padrão.
+- **Endereços:** só `http` e `https`, no serializer e no model (`base/validators.py`). `javascript:`, `data:`, `ftp:` e `file:` respondem 400 no campo.
+- Todas as rotas exigem sessão, onboarding e seção ativa; registro de outra pessoa responde 404; `owner` enviado é ignorado; toda gravação passa por `section_write`.
+- **Contrato:** o componente `PriorityEnum` das Tarefas passou a se chamar `TodoPriorityEnum` no `schema.yml`, porque agora há duas prioridades. É a única mudança no que já existia, e o frontend não usava o nome.
+
+*Frontend*
+
+- Telas `/links` (título, endereço, descrição, categoria e filtro) e `/desejos` (soma, ordenação, prioridade, preço e link), com formulário embutido, confirmação de exclusão, estados vazio, erro e carregando, e `useDirtyForm`.
+- `ExternalLink`: `<a target="_blank" rel="noopener noreferrer">`, com ícone e o aviso "(abre em nova aba)" para leitor de tela. Ícone novo `external-link` (galeria regenerada).
+- O preço é digitado em pt-BR e vai à API como texto decimal. O que não é um valor fica no campo, com a mensagem, e não é enviado; o negativo vai, e a API recusa.
+- Falha na soma não esconde a lista.
+
+*Formatação (`src/lib/format.ts`)*
+
+- `money` (`R$ 1.234,56`), `date` e `moment` (instantes em `America/Sao_Paulo`), `day` (`aaaa-mm-dd` sem fuso), `parseMoney` e `moneyInput`. Valor vazio ou inválido mostra "—", nunca `NaN` nem `Invalid Date`.
+- `features/finances/format.ts` reexporta `money`, `day` e `moment`. A data de Tarefas passou do fuso do navegador para o de São Paulo (RNF06).
+
+*Verificações*
+
+- Backend: 766 testes (antes, 689); cobertura 98% no total (antes, 98%); por app: `bookmarks`, `wishlist`, `todos`, `shopping` e `dashboard` 100%, `finances` 99%, `accounts`, `sections` e `base` 98%, `core` 91%.
+- Frontend: 768 testes no Vitest (antes, 660); cobertura de `src/{lib,features,tabs}` (antes entre parênteses): instruções 98,44% (98,28), ramos 90,90% (90,73), funções 98,66% (98,49), linhas 99,39% (99,32). Ramos por pasta: `lib` 96,88% (96,04), `tabs` 93,53% (93,53) e `features` **87,73% (87,60), abaixo da meta de 90% quando medida sozinha**, como já estava antes da sprint.
+- E2E: 155 passaram, 2 pulados (os de antes) e nenhuma falha (antes, 137 e 2), no host, com `testserver` e Vite em portas próprias: 52 em 375 px, 51 em 768, 51 em 1280 e a J17. `links-wishlist.spec.ts` são 18 (6 por largura). O roteiro citava `empty-fixture.json`, que não existe desde a 5B; usada `finances-owner.json` com `FINANCES_OWNER_CODE=SIGP9999`.
+- JS inicial: 152,06 kB com gzip (antes, 150,09; teto de 200).
+- Limpos: `ruff check`, `ruff format --check`, `mypy` (221 arquivos), `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, `spectacular --validate --fail-on-warn` e `api:check` (sem diferença), `pip check`, `pip-audit` (só o CVE já ignorado), `npm audit --omit=dev` (zero), ESLint, Prettier, `tsc`, `design:check`, `check_svg_only.py` e `pre-commit run --all-files`; nenhum `.env` versionado.
+- Visual: capturas em 375 e 1280 px de Links, Desejos (lista, formulário e tema escuro) e Início. O axe cobre os dois temas.
+- **CI:** não rodou, porque não houve push.
+- **Não verificado:** aparelho real, Firefox, Safari/iOS e leitor de tela.
+
+*Ambiguidades resolvidas*
+
+- **Categorias de link:** valores em inglês (`shopping`, `entertainment`, `studies`, `social`, `work`, `utilities`, `videos`, `other`) e rótulos em português; a inicial é "Outros".
+- **Preço com mais de duas casas** é recusado, e não arredondado (nas Finanças o arredondamento vale para o que vem do provedor). Na tela, `12.50` é recusado: ponto só vale como separador de milhar.
+- **Cartões:** contam registros ("1 link", "3 links", "1 item", "2 itens"), inclusive zero.
+- **"Sem preço"** não é o mais barato nem o mais caro: fica no fim nas duas ordens de preço e não entra na soma.
+
+*Dependências*
+
+- Nenhuma nova.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente, no escopo do `lf-code-review`, do `lf-security-review` (há exclusão de dados) e do `lf-design`; **não houve revisão independente**. Sem defeito confirmado no diff. Não há `admin.py` nas duas apps, rota em `/media/`, cor literal, raster, `TODO`, teste pulado novo nem asserção antiga alterada. Retirar o validador de `http`/`https`, o limite mínimo do preço ou o tratamento do erro da soma faz testes falharem. Achado e corrigido na própria execução:
+
+- As listas de `mypy` e de cobertura do `pyproject.toml` são explícitas: sem acrescentar as apps novas, as duas ferramentas as ignoravam sem avisar. O roteiro de seção nova do README passou a dizer isso.
+
+*Riscos e pendências*
+
+- **Stack do Compose:** o código está montado no `app`, mas o banco dela não tem as tabelas novas. Até rodar `docker compose restart app` (o `entrypoint.sh` aplica as migrações), o Início e as telas novas devem falhar para quem tiver Links úteis ou Lista de desejos ativos ali. É uma inferência: a stack não foi consultada.
+- **Do autor:** push, CI e validação visual.
+- Com o filtro de categoria ligado, um link criado em outra categoria não aparece na lista; só o aviso "Link criado.".
+- Trocar de registro em edição descarta o que foi digitado, sem confirmação; em duas guias vale a última gravação, campo a campo.
+- O RF17 (exportação da conta) ainda não existe; quando chegar, precisa incluir as duas tabelas novas.
+
+**Entrega:** Links e Desejos utilizáveis. **Verificada localmente em 2026-12-25** (host, E2E com `testserver` e Vite em portas próprias). **O CI do GitHub ainda não rodou (não houve push); fica pendente do autor**, assim como a validação visual.
 
 ---
 
