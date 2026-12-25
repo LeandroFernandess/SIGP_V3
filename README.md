@@ -358,13 +358,14 @@ O contrato completo está em [`schema.yml`](schema.yml).
 
 ### Finanças
 
-Contas, cartões, extrato, faturas e parcelamentos do Open Finance **do próprio autor**, lidos do
-[Pluggy Passport](https://www.pluggy.ai). Só leitura: sem pagamento, Pix, escrita ou outros bancos.
+Contas, cartões, extrato, faturas, parcelamentos, investimentos, empréstimos e patrimônio estimado
+do Open Finance **do próprio autor**, lidos do [Pluggy Passport](https://www.pluggy.ai). Só leitura:
+sem pagamento, Pix, escrita ou outros bancos.
 
 **Quem vê.** Só o superusuário cujo código é `FINANCES_OWNER_CODE`. Para os demais a seção não
 existe: fora do catálogo, do onboarding, das configurações e da sidebar; `/financas` mostra a página
 404 e a API responde 404. O dono a ativa e desativa como qualquer outra, e desativar apaga o
-espelho (contas, faturas, lançamentos e a situação da sincronização).
+espelho (contas, faturas, lançamentos, investimentos, empréstimos e a situação da sincronização).
 
 **Configurar.**
 
@@ -392,15 +393,23 @@ python manage.py sync_finances
 O comando sai com código diferente de zero em erro, inclusive com a seção desativada. Ele não usa a
 espera de 5 minutos do botão.
 
-**As quatro guias.**
+Quem já usava as Finanças precisa aplicar a migração `finances.0002` (passo 3) e clicar em
+**Atualizar** para trazer os investimentos e os empréstimos.
 
-- **Visão geral:** última atualização e erro, saldos das contas, limite usado e disponível, saldo
-  devedor e fatura aberta estimada de cada cartão, e próximos vencimentos.
+**As seis guias.**
+
+- **Visão geral:** última atualização e erro, patrimônio líquido estimado, saldos das contas, limite
+  usado e disponível, saldo devedor e fatura aberta estimada de cada cartão, resumo dos
+  investimentos (com alocação por tipo e por indexador e vencimentos), resumo dos empréstimos e
+  próximos vencimentos dos cartões.
 - **Extrato:** filtros por conta, período, texto, situação e final do cartão; 20 por página, do mais
   novo para o mais antigo. Parcelas futuras já informadas pelo banco aparecem no topo, como
   "Pendente".
 - **Cartões:** faturas fechadas de cada cartão e os lançamentos de cada uma.
 - **Parcelamentos:** compras parceladas.
+- **Investimentos:** posições ativas e, à parte, resgatadas e pendentes, com valores, rendimento,
+  taxa contratada, vencimento e a data de referência do banco.
+- **Empréstimos:** contratos com valor contratado, saldo devedor, parcelas, taxa, CET e datas.
 
 **Como ler os números.**
 
@@ -414,9 +423,29 @@ espera de 5 minutos do botão.
 - Os parcelamentos são um **agrupamento provável** (descrição, cartão, número de parcelas, valor da
   parcela e data da compra): o banco não identifica a compra, e parcelas com valores diferentes
   podem aparecer separadas.
+- Em um investimento, o **líquido** é o `balance` do banco (depois dos impostos) e o **bruto** é o
+  `amount`. Rendimento bruto = bruto − aplicado; rendimento líquido = líquido − aplicado, a não ser
+  que o banco informe o rendimento. Só as posições ativas entram nos totais.
+- **Patrimônio líquido estimado** = saldo das contas + líquido dos investimentos − saldo devedor dos
+  cartões − saldo devedor dos empréstimos.
+- A taxa de um empréstimo chega como fração (1,51817 é 151,82% ao ano) e é mostrada em porcentagem.
+
+**Limitações de investimentos, empréstimos e patrimônio.**
+
+- Os números calculados pelo SIGP são **estimativas**; o app do banco é a fonte oficial.
+- O Open Finance não devolve `amountProfit` nem rentabilidade medida: o rendimento é calculado.
+- Não há histórico de aportes nem de resgates: o rendimento é sobre o valor aplicado informado hoje.
+- O saldo devedor pode vir zerado. Contrato sem saldo informado aparece como "sem saldo devedor
+  informado" e fica fora da soma.
+- "Próxima parcela" e "total restante" não constam na documentação pública da Pluggy e podem ficar
+  vazios.
+- Uma posição ou contrato que o banco deixa de informar **continua no espelho com o último valor**
+  (nada é apagado) e segue contando no patrimônio. Confira a data de referência.
+- Se o cheque especial aparecer também como contrato com saldo devedor e a conta estiver negativa,
+  a mesma dívida conta duas vezes.
 
 **Privacidade.** O SIGP não guarda CPF, nome do titular, número completo de conta ou cartão, dados de
-pagador ou recebedor. Nas descrições, o nome do titular e sequências longas de dígitos são
+pagador ou recebedor, número de contrato, IPOC, CNPJ, código ou ISIN de investimentos. Nas descrições, o nome do titular e sequências longas de dígitos são
 mascarados; nomes de outras pessoas (por exemplo, o destinatário de um Pix) podem permanecer, como no
 extrato do banco. As tabelas não aparecem no Django Admin, e os logs levam só contagens.
 
@@ -426,11 +455,13 @@ recusado); o provedor pode responder HTTP 423 (limite operacional), e aí é ten
 
 | Rota | O que faz |
 |---|---|
-| `GET /api/v1/finances/summary/` | Situação da sincronização, saldos, cartões e próximos vencimentos |
+| `GET /api/v1/finances/summary/` | Situação da sincronização, saldos, cartões, vencimentos, patrimônio e os resumos de investimentos e empréstimos |
 | `GET /api/v1/finances/accounts/` | Contas e cartões, sem paginação |
 | `GET /api/v1/finances/transactions/` | Extrato paginado (`account`, `from`, `to`, `search`, `status`, `card_last4`, `page`) |
 | `GET /api/v1/finances/bills/` e `.../<id>/` | Faturas fechadas (`account`, `page`) e uma fatura com os lançamentos |
 | `GET /api/v1/finances/installments/` | Agrupamentos prováveis, paginados |
+| `GET /api/v1/finances/investments/` | Posições, ativas primeiro, paginadas |
+| `GET /api/v1/finances/loans/` | Contratos de crédito, paginados |
 | `GET /api/v1/finances/sync/` | Situação da última tentativa |
 | `POST /api/v1/finances/sync/` | Sincroniza. 409 se outra está em andamento, 429 com `Retry-After` na espera, 502, 503 ou 504 em falha do provedor |
 
@@ -700,9 +731,10 @@ Django (tema e CSP).
 A única conta pronta é a do dono das Finanças, da fixture `frontend/e2e/finances-owner.json`
 (superusuário `SIGP9999`, senha de teste de `e2e/support.ts`, carregada pelo `testserver`). O código
 é alto de propósito: a suíte cria mais de 99 contas, e um `SIGP99` colidiria com os códigos da
-sequence. O E2E liga a Pluggy simulada e define `FINANCES_OWNER_CODE=SIGP9999`. A jornada J17
-(`e2e/finances.spec.ts`) usa essa conta única, então roda uma só vez, no projeto `financas-dono`,
-trocando entre 375, 768 e 1280 px; ela precisa de um banco novo.
+sequence. O E2E liga a Pluggy simulada e define `FINANCES_OWNER_CODE=SIGP9999`. As jornadas J17 e
+J18 (`e2e/finances.spec.ts`) usam essa conta única, então rodam uma só vez, em série, no projeto
+`financas-dono`, trocando entre 375, 768 e 1280 px; precisam de um banco novo. A J18 lê o que a J17
+sincronizou e não roda sozinha.
 
 Para testar uma stack já no ar, informe `E2E_BASE_URL=http://127.0.0.1:5173` (e, se o Django não
 estiver em `:8000`, `E2E_DJANGO_URL`). Nesse caso, rode `npm run build --prefix frontend` **antes**

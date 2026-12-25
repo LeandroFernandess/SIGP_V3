@@ -1060,7 +1060,7 @@ Toda model de negócio herda de `OwnedModel`. As exceções são `User` (herda `
 | `FinanceBill` (finances) | `provider_id`, `account` (FK, CASCADE), `due_date`, `closing_date`, `total_amount`, `minimum_payment`, `allows_installments`, `payments` (JSON), `finance_charges` (JSON) | único `(owner, provider_id)`; índice `(owner, account, -due_date)`. O `owner` da fatura é o da conta (validado e testado); o total é sempre o `totalAmount`. |
 | `FinanceTransaction` (finances) | `provider_id`, `account` (FK, CASCADE), `bill` (FK, null), `description`, `amount` (`Decimal 14,2`, sinal original), `transaction_type` (`CREDIT`/`DEBIT`), `status` (`POSTED`/`PENDING`), `date` (data em `America/Sao_Paulo`), `category`, `payment_method`, `installment_number`, `total_installments`, `purchase_date`, `card_last4`, `bill_forecast_date` | único `(owner, provider_id)`; índices `(owner, account, -date)`, `(owner, bill)`, `(owner, status)`. `bill` sai de `creditCardMetadata.billId`; `card_last4` é o final de 4 dígitos do cartão; `owner` igual ao da conta. |
 | `FinanceSyncState` (finances) | `last_attempt_at`, `last_success_at`, `status` (`OK`/`ERROR`/`RUNNING`), `error_code`, `accounts_count`, `transactions_count`, `bills_count`, `investments_count`, `loans_count` | um por usuário (`UniqueConstraint(owner)`). Guarda só estado e contagens, sem payload. |
-| `FinanceInvestment` (finances) | `provider_id`, `name`, `investment_type`, `subtype`, `status`, `currency`, `amount_original`, `amount_gross`, `income_tax`, `financial_tax`, `balance`, `amount_withdrawal`, `quantity`, `unit_value`, `issuer`, `rate`, `rate_type`, `rate_periodicity`, `fixed_annual_rate`, `reference_date`, `issue_date`, `purchase_date`, `due_date`, `grace_period_date`, `is_active` | único `(owner, provider_id)`; índice `(owner, status)`. `balance` é o líquido; `amount_gross` é `amount`; `income_tax` é `taxes` e `financial_tax` é `taxes2`. Não guarda `owner` (nome), `issuerCNPJ`, `code`, `isin`, `number` nem `metadata`. |
+| `FinanceInvestment` (finances) | `provider_id`, `name`, `investment_type`, `subtype`, `status`, `currency`, `amount_original`, `amount_gross`, `income_tax`, `financial_tax`, `balance`, `amount_withdrawal`, `amount_profit`, `quantity`, `unit_value`, `issuer`, `rate`, `rate_type`, `rate_periodicity`, `fixed_annual_rate`, `reference_date`, `issue_date`, `purchase_date`, `due_date`, `grace_period_date`, `is_active` | único `(owner, provider_id)`; índice `(owner, status)`. `balance` é o líquido; `amount_gross` é `amount`; `income_tax` é `taxes` e `financial_tax` é `taxes2`. Não guarda `owner` (nome), `issuerCNPJ`, `code`, `isin`, `number` nem `metadata`. |
 | `FinanceLoan` (finances) | `provider_id`, `product_name`, `loan_type`, `kind`, `currency`, `contract_amount`, `outstanding_balance`, `total_remaining_amount`, `next_installment_amount`, `cet`, `interest_rate`, `interest_rate_type`, `interest_rate_periodicity`, `installment_periodicity`, `contract_date`, `due_date`, `first_installment_due_date`, `settlement_date`, `total_installments`, `paid_installments`, `due_installments`, `past_due_installments`, `remaining_installments` | único `(owner, provider_id)`; índice `(owner, kind)`. `outstanding_balance` é `payments.contractOutstandingBalance`. Não guarda `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias, pagamentos nem encargos. |
 
 ### 10.3 Diagrama ER
@@ -3172,13 +3172,60 @@ As verificações do backend foram repetidas depois das correções (números em
 **Requisitos:** RF24 (regras 14 a 16), RF24.11 (minimização), RF23.3 (fora do admin), RNF15.
 **Bloqueios:** nenhum.
 
-- [ ] Modelos `FinanceInvestment` e `FinanceLoan` (seção 10.2), migração, registros fora do admin, purga e impacto em `section_data.py` (D-09) e contagens `investments_count` e `loans_count` no `FinanceSyncState`.
-- [ ] Adaptador: `GET /investments?itemId` e `GET /loans?itemId` com paginação `page`/`totalPages`, teto de páginas, retry e HTTP 423; higienização em `records.py` sem `owner` (nome), `issuerCNPJ`, `code`, `isin`, `number`, `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias, pagamentos e encargos; `Snapshot` com investimentos e empréstimos; simulador com posições e contratos fictícios.
-- [ ] Sincronização e API: `investments/` e `loans/` (paginados de 20 em 20), `summary/` com patrimônio líquido, bloco de investimentos (aplicado, bruto, IR, IOF, líquido, rendimento bruto e líquido, rentabilidade, alocação por tipo e por indexador, próximos vencimentos, ativas e resgatadas) e bloco de empréstimos (contratado, saldo devedor, quantidade); rótulos em português vindos da API; `Decimal` em todo cálculo.
-- [ ] Tela `/financas`: guias Investimentos e Empréstimos, Visão geral com patrimônio líquido e os dois blocos novos, estados vazios e de erro, só tokens do design system e SVG, 375, 768 e 1280 px.
-- [ ] **Testes:** CA-24.17 a CA-24.24; adaptador com paginação de investimentos, 401 e 423; sincronização idempotente e tudo ou nada incluindo as tabelas novas; permissões (outro usuário 404); resposta sem dados pessoais nem identificadores de contrato; Vitest dos cálculos e das telas; E2E da jornada J18 (Investimentos e Empréstimos, com a Pluggy simulada, 375, 768 e 1280 px, axe).
-- [ ] README: Finanças com investimentos, empréstimos e patrimônio; limitações (sem histórico de aportes, sem rendimento medido pelo provedor no Open Finance, saldo devedor pode vir zerado).
-- [ ] PRD: registrar em "Decisões da execução (Sprint 5C)" os números verificados, os rótulos adotados e o que não foi verificado; incluir `FinanceInvestment` e `FinanceLoan` na lista da Sprint 11 (exportação e exclusão).
+- [x] Modelos `FinanceInvestment` e `FinanceLoan` (seção 10.2), migração, registros fora do admin, purga e impacto em `section_data.py` (D-09) e contagens `investments_count` e `loans_count` no `FinanceSyncState`. — `finances/models.py`, migração `finances.0002`, `section_data.py`; `test_models.py`, `test_section_data.py` e `test_sync.py`. A migração só rodou nos bancos de teste.
+- [x] Adaptador: `GET /investments?itemId` e `GET /loans?itemId` com paginação `page`/`totalPages`, teto de páginas, retry e HTTP 423; higienização em `records.py` sem `owner` (nome), `issuerCNPJ`, `code`, `isin`, `number`, `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias, pagamentos e encargos; `Snapshot` com investimentos e empréstimos; simulador com posições e contratos fictícios. — `providers/pluggy_passport.py`, `providers/records.py` e `providers/pluggy_simulator.py`; `test_positions_provider.py` e `test_simulator.py`.
+- [x] Sincronização e API: `investments/` e `loans/` (paginados de 20 em 20), `summary/` com patrimônio líquido, bloco de investimentos (aplicado, bruto, IR, IOF, líquido, rendimento bruto e líquido, rentabilidade, alocação por tipo e por indexador, próximos vencimentos, ativas e resgatadas) e bloco de empréstimos (contratado, saldo devedor, quantidade); rótulos em português vindos da API; `Decimal` em todo cálculo. — `sync.py`, `services.py`, `labels.py`, `serializers.py`, `views.py`, no `schema.yml`; `test_positions_services.py`, `test_positions_api.py`, `test_sync.py`, `test_command.py` e `test_access.py`.
+- [x] Tela `/financas`: guias Investimentos e Empréstimos, Visão geral com patrimônio líquido e os dois blocos novos, estados vazios e de erro, só tokens do design system e SVG, 375, 768 e 1280 px. — `features/finances/` e `pages/FinancesPage.tsx`; `tests/finances.test.tsx` e a J18 nas três larguras.
+- [x] **Testes:** CA-24.17 a CA-24.24; adaptador com paginação de investimentos, 401 e 423; sincronização idempotente e tudo ou nada incluindo as tabelas novas; permissões (outro usuário 404); resposta sem dados pessoais nem identificadores de contrato; Vitest dos cálculos e das telas; E2E da jornada J18 (Investimentos e Empréstimos, com a Pluggy simulada, 375, 768 e 1280 px, axe). — cada CA é citado em `finances/tests/`, `tests/finances.test.tsx` ou `e2e/finances.spec.ts`; J18 em `e2e/finances.spec.ts`. Números em *Verificações*.
+- [x] README: Finanças com investimentos, empréstimos e patrimônio; limitações (sem histórico de aportes, sem rendimento medido pelo provedor no Open Finance, saldo devedor pode vir zerado). — seção "Finanças" (guias, leitura dos números, limitações, rotas) e o parágrafo do E2E.
+- [x] PRD: registrar em "Decisões da execução (Sprint 5C)" os números verificados, os rótulos adotados e o que não foi verificado; incluir `FinanceInvestment` e `FinanceLoan` na lista da Sprint 11 (exportação e exclusão). — o bloco abaixo; as duas tabelas já constavam da lista da Sprint 11.
+
+**Decisões da execução (Sprint 5C):** executada em 2026-12-25 na mesma VPS Linux, em commits locais sobre `fad9572` (`a25a04d`, `99b0008`, `f70273e`, `36d9f9d` e o desta documentação), sem push.
+
+*Feito*
+
+- Dois modelos, a migração `finances.0002`, purga e impacto; leitura de `/investments` e `/loans` por `itemId`, na mesma transação tudo ou nada; `investments/`, `loans/` e os blocos novos do `summary/`; guias Investimentos e Empréstimos; patrimônio líquido, investimentos e empréstimos na Visão geral; J18.
+- Python 3.15.3, Node 26.15, npm 12.2.2. Nenhuma dependência nova; `.env` e a stack do Compose do autor não foram alterados.
+
+*Formato*
+
+- `FinanceInvestment` ganhou `amount_profit`, que a §10.2 não listava: sem a coluna, a precedência do rendimento informado (regra 14) não teria de onde sair.
+- `rate` de investimento é porcentagem (103 é "103% do CDI"). A taxa de empréstimo chega como **fração** e é guardada como veio; a tela multiplica por 100 (1,51817 é "151,82% ao ano", que corresponde a 8% ao mês compostos).
+- `interest_rate_type` guarda `PRE_FIXED` ou `POST_FIXED`, conforme a primeira taxa diferente de zero (`preFixedRate`, depois `postFixedRate`), e não `SIMPLE`/`COMPOUND`.
+- `remaining_installments` é `dueInstallments` + `pastDueInstallments`; `contractRemainingNumber` não é usado, por ser um prazo em unidade própria.
+- Data do provedor à meia-noite UTC vale como o dia escrito; outro instante é convertido para `America/Sao_Paulo`.
+- Posição `PENDING` ou `TOTAL_WITHDRAWAL` fica fora dos totais e é listada à parte; status nulo ou desconhecido conta como ativa. `outstanding_balance` zero aparece como R$ 0,00; só o nulo vira "sem saldo devedor informado". CET zero aparece como "—".
+- Sem `amount_gross`, o bruto usa o `balance`. Alocação e vencimentos consideram só as ativas; sem indexador, a fatia se chama "Sem indexador"; com total zero, `share_pct` é nulo.
+- No patrimônio, o cartão entra pelo `balance` positivo e o empréstimo pelo saldo devedor informado.
+- Nos textos livres (nome, emissor, produto) valem o filtro de dados pessoais e a remoção dos identificadores do próprio registro com 8 caracteres ou mais; com menos, o filtro apagava ticker e ano do nome ("PETR4 2030" virava "*** ***", corrigido em `36d9f9d`).
+
+*Rótulos (`finances/labels.py`; código sem rótulo aparece como veio)*
+
+- Tipo: Renda fixa, Fundo de investimento, Previdência (`SECURITY`), Renda variável, ETF, COE, Outro. Status: Ativa, Pendente, Resgatada; vazio é "Não informada".
+- Subtipos: CDB, LCI, LCA, CRI, CRA, LC, Tesouro Direto, Debêntures, Ações, BDR, fundos (de investimento, multimercado, de renda fixa, de ações, de índice, imobiliário, no exterior, em participações, cambial, FI-Infra, Fiagro), Previdência, Derivativos, Opções, Dívida corporativa, Nota estruturada, Outro.
+- Indexador: CDI, Selic, IPCA, IGP-M, Euro, Dólar. Periodicidade da taxa: Diária, Mensal, Anual.
+- Empréstimo (`kind`): Empréstimo, Financiamento, Antecipação de recebíveis, Adiantamento a depositante. `loan_type`: as modalidades do Open Finance (Cheque especial, Crédito consignado, Financiamento de veículo etc.). Parcelas: Semanal a Anual, "Sem periodicidade regular", Outra. Taxa: "ao ano", "ao mês", "pré-fixada", "pós-fixada".
+
+*Verificações*
+
+- Backend: 837 testes, nenhuma falha; cobertura 99% no total (`finances`: `models.py` 99%, `records.py` 97%, `pluggy_passport.py` e `sync.py` 98%). Limpos: `makemigrations --check`, `ruff check`, `ruff format --check`, `mypy` (226 arquivos), `spectacular --validate --fail-on-warn`, `api:check`, `check_svg_only.py` e `pre-commit run --all-files`.
+- Frontend: 799 testes no Vitest em 32 arquivos; cobertura 98,32% de instruções, 90,05% de ramos, 98,75% de funções e 99,43% de linhas. Limpos: ESLint, Prettier, `tsc`, `design:check`; `npm audit --omit=dev` sem vulnerabilidades.
+- E2E: 156 passaram, 2 pulados (os de `tabs.spec.ts` que só valem no celular) e nenhuma falha, de 158, no host, com `testserver` e Vite em portas próprias (18012 e 15175).
+- JS inicial: 154,60 kB com gzip (antes, 152,27; teto de 200); CSS 6,22 kB.
+- **O CI do GitHub não rodou: não houve push.**
+- **A migração não foi aplicada no banco de dev do host (pendente)**, nem no banco da stack do Compose.
+- **Não verificado:** a Pluggy real, o confronto com o app do banco, a validação visual do autor, aparelho real, Firefox, Safari/iOS e leitor de tela. Não houve revisão independente, só a do próprio executor.
+
+*Riscos e pendências*
+
+- **Antes de usar:** aplicar `finances.0002` (na stack do Compose, `docker compose up -d app` migra ao subir) e clicar em "Atualizar".
+- **Campos sem fonte confirmada:** `totalRemainingAmount` e `nextInstallmentAmount` não aparecem na documentação pública nem no SDK da Pluggy; são lidos se vierem e podem ficar sempre vazios.
+- **Taxa de empréstimo:** a leitura como fração precisa ser conferida pelo autor no app do banco. A documentação e o SDK também divergem nos códigos de tipo e periodicidade da taxa ("AA" e `YEARLY`; os dois são aceitos).
+- Posição ou contrato que o provedor deixa de informar continua no espelho (a regra é não apagar), segue no patrimônio e pode manter uma dívida já quitada. Se o provedor trocar o id numa reconexão (não verificado), o item duplica.
+- O cheque especial pode contar duas vezes: saldo negativo da conta e saldo devedor do contrato.
+- Posição em outra moeda seria somada como real.
+- Um 403 em `/investments` ou `/loans` (produto sem acesso) derruba o sync inteiro, por ser tudo ou nada.
+- O build passou a avisar de *chunk* acima de 500 kB (506,67 kB sem gzip). O app não usa `React.lazy`; dividir o código fica para depois.
 
 ---
 
