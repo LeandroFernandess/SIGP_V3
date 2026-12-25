@@ -35,6 +35,7 @@ files = [
     "todos",
     "shopping",
     "bookmarks",
+    "wishlist",
     "finances",
     "scripts",
     "manage.py",
@@ -74,6 +75,7 @@ module = [
     "todos.tests.*",
     "shopping.tests.*",
     "bookmarks.tests.*",
+    "wishlist.tests.*",
     "finances.tests.*",
 ]
 disallow_untyped_defs = false
@@ -92,6 +94,7 @@ source = [
     "todos",
     "shopping",
     "bookmarks",
+    "wishlist",
     "finances",
     "scripts",
 ]

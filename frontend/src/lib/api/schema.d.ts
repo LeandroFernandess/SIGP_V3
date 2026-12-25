@@ -684,6 +684,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wishlist/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Desejos do usuário. */
+        get: operations["wishlist_list"];
+        put?: never;
+        /** @description Desejos do usuário. */
+        post: operations["wishlist_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wishlist/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Desejos do usuário. */
+        get: operations["wishlist_retrieve"];
+        /** @description Desejos do usuário. */
+        put: operations["wishlist_update"];
+        post?: never;
+        /** @description Desejos do usuário. */
+        delete: operations["wishlist_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Desejos do usuário. */
+        patch: operations["wishlist_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/wishlist/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Prioridades e ordens com os rótulos. */
+        get: operations["wishlist_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wishlist/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Soma dos preços de todos os desejos (CA-14.1). */
+        get: operations["wishlist_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -959,6 +1031,11 @@ export interface components {
             readonly next_dates: string[];
             readonly installments: components["schemas"]["Installment"][];
         };
+        /** @description Como :class:`ChoiceSerializer`, para escolhas gravadas como número. */
+        IntegerChoice: {
+            readonly value: number;
+            readonly label: string;
+        };
         /**
          * @description * `bill` - bill
          *     * `card` - card
@@ -1063,6 +1140,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Transaction"][];
         };
+        PaginatedWishlistItemList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["WishlistItem"][];
+        };
         /** @description Senha atual e a nova, que precisa ser diferente (RF05.4). */
         PasswordChange: {
             current_password: string;
@@ -1150,7 +1242,7 @@ export interface components {
             category?: components["schemas"]["TodoCategoryEnum"];
             readonly category_label?: string;
             /** Prioridade */
-            priority?: components["schemas"]["PriorityEnum"];
+            priority?: components["schemas"]["TodoPriorityEnum"];
             readonly priority_label?: string;
             /** Concluída */
             readonly is_completed?: boolean;
@@ -1170,13 +1262,30 @@ export interface components {
              */
             readonly updated_at?: string;
         };
-        /**
-         * @description * `high` - Alta
-         *     * `medium` - Média
-         *     * `low` - Baixa
-         * @enum {string}
-         */
-        PriorityEnum: "high" | "medium" | "low";
+        /** @description Um desejo. O preço vai e volta como texto decimal, nunca como ``float``. */
+        PatchedWishlistItem: {
+            readonly id?: number;
+            /** Título */
+            title?: string;
+            /** Descrição */
+            description?: string;
+            link?: string;
+            /** Format: decimal */
+            estimated_price?: string | null;
+            /** Prioridade */
+            priority?: components["schemas"]["WishlistItemPriorityEnum"];
+            readonly priority_label?: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at?: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at?: string;
+        };
         /** @description O perfil da conta. O código não muda (RF02.4). */
         Profile: {
             /** Código SIGP */
@@ -1360,7 +1469,7 @@ export interface components {
             category?: components["schemas"]["TodoCategoryEnum"];
             readonly category_label: string;
             /** Prioridade */
-            priority?: components["schemas"]["PriorityEnum"];
+            priority?: components["schemas"]["TodoPriorityEnum"];
             readonly priority_label: string;
             /** Concluída */
             readonly is_completed: boolean;
@@ -1404,6 +1513,13 @@ export interface components {
             readonly categories: components["schemas"]["Choice"][];
             readonly priorities: components["schemas"]["Choice"][];
         };
+        /**
+         * @description * `high` - Alta
+         *     * `medium` - Média
+         *     * `low` - Baixa
+         * @enum {string}
+         */
+        TodoPriorityEnum: "high" | "medium" | "low";
         /** @description Um lançamento, com o sinal e o tipo que o provedor mandou. */
         Transaction: {
             readonly id: number;
@@ -1461,6 +1577,50 @@ export interface components {
          * @enum {string}
          */
         TransactionTypeEnum: "CREDIT" | "DEBIT";
+        /** @description Um desejo. O preço vai e volta como texto decimal, nunca como ``float``. */
+        WishlistItem: {
+            readonly id: number;
+            /** Título */
+            title: string;
+            /** Descrição */
+            description?: string;
+            link?: string;
+            /** Format: decimal */
+            estimated_price?: string | null;
+            /** Prioridade */
+            priority?: components["schemas"]["WishlistItemPriorityEnum"];
+            readonly priority_label: string;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `1` - Alta
+         *     * `2` - Média
+         *     * `3` - Baixa
+         * @enum {integer}
+         */
+        WishlistItemPriorityEnum: 1 | 2 | 3;
+        /** @description Prioridades e ordens, na ordem de exibição. */
+        WishlistOptions: {
+            readonly priorities: components["schemas"]["IntegerChoice"][];
+            readonly orderings: components["schemas"]["Choice"][];
+        };
+        /** @description A soma dos preços de todos os desejos do usuário. */
+        WishlistSummary: {
+            /** Format: decimal */
+            readonly total: string;
+            readonly count: number;
+            /** @description Quantos têm preço. */
+            readonly priced: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2805,6 +2965,198 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodoOptions"];
+                };
+            };
+        };
+    };
+    wishlist_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Sem o parâmetro, por prioridade e título.
+                 *
+                 *     * `priority` - Prioridade
+                 *     * `price` - Menor preço
+                 *     * `-price` - Maior preço
+                 */
+                ordering?: "priority" | "price" | "-price";
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWishlistItemList"];
+                };
+            };
+        };
+    };
+    wishlist_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishlistItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["WishlistItem"];
+                "multipart/form-data": components["schemas"]["WishlistItem"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistItem"];
+                };
+            };
+        };
+    };
+    wishlist_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este desejo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistItem"];
+                };
+            };
+        };
+    };
+    wishlist_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este desejo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishlistItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["WishlistItem"];
+                "multipart/form-data": components["schemas"]["WishlistItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistItem"];
+                };
+            };
+        };
+    };
+    wishlist_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este desejo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    wishlist_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este desejo. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedWishlistItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedWishlistItem"];
+                "multipart/form-data": components["schemas"]["PatchedWishlistItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistItem"];
+                };
+            };
+        };
+    };
+    wishlist_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistOptions"];
+                };
+            };
+        };
+    };
+    wishlist_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WishlistSummary"];
                 };
             };
         };

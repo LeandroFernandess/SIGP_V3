@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "todos",
     "shopping",
     "bookmarks",
+    "wishlist",
     "finances",
     "django.contrib.auth",
     "django.contrib.contenttypes",

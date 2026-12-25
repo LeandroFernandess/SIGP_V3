@@ -1350,6 +1350,203 @@ paths:
               schema:
                 $ref: '#/components/schemas/TodoOptions'
           description: ''
+  /api/v1/wishlist/:
+    get:
+      operationId: wishlist_list
+      description: Desejos do usuário.
+      parameters:
+      - in: query
+        name: ordering
+        schema:
+          enum:
+          - priority
+          - price
+          - -price
+          type: string
+          minLength: 1
+        description: |-
+          Sem o parâmetro, por prioridade e título.
+
+          * `priority` - Prioridade
+          * `price` - Menor preço
+          * `-price` - Maior preço
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - wishlist
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWishlistItemList'
+          description: ''
+    post:
+      operationId: wishlist_create
+      description: Desejos do usuário.
+      tags:
+      - wishlist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WishlistItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WishlistItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WishlistItem'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistItem'
+          description: ''
+  /api/v1/wishlist/{id}/:
+    get:
+      operationId: wishlist_retrieve
+      description: Desejos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este desejo.
+        required: true
+      tags:
+      - wishlist
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistItem'
+          description: ''
+    put:
+      operationId: wishlist_update
+      description: Desejos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este desejo.
+        required: true
+      tags:
+      - wishlist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WishlistItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WishlistItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WishlistItem'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistItem'
+          description: ''
+    patch:
+      operationId: wishlist_partial_update
+      description: Desejos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este desejo.
+        required: true
+      tags:
+      - wishlist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedWishlistItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedWishlistItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedWishlistItem'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistItem'
+          description: ''
+    delete:
+      operationId: wishlist_destroy
+      description: Desejos do usuário.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este desejo.
+        required: true
+      tags:
+      - wishlist
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/wishlist/options/:
+    get:
+      operationId: wishlist_options_retrieve
+      description: Prioridades e ordens com os rótulos.
+      tags:
+      - wishlist
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistOptions'
+          description: ''
+  /api/v1/wishlist/summary/:
+    get:
+      operationId: wishlist_summary_retrieve
+      description: Soma dos preços de todos os desejos (CA-14.1).
+      tags:
+      - wishlist
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WishlistSummary'
+          description: ''
 components:
   schemas:
     Account:
@@ -2015,6 +2212,19 @@ components:
       - purchase_date
       - remaining
       - total_installments
+    IntegerChoice:
+      type: object
+      description: Como :class:`ChoiceSerializer`, para escolhas gravadas como número.
+      properties:
+        value:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+      required:
+      - label
+      - value
     KindEnum:
       enum:
       - bill
@@ -2178,6 +2388,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Transaction'
+    PaginatedWishlistItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WishlistItem'
     PasswordChange:
       type: object
       description: Senha atual e a nova, que precisa ser diferente (RF05.4).
@@ -2350,7 +2583,7 @@ components:
           readOnly: true
         priority:
           allOf:
-          - $ref: '#/components/schemas/PriorityEnum'
+          - $ref: '#/components/schemas/TodoPriorityEnum'
           title: Prioridade
         priority_label:
           type: string
@@ -2375,16 +2608,52 @@ components:
           format: date-time
           readOnly: true
           title: Atualizado em
-    PriorityEnum:
-      enum:
-      - high
-      - medium
-      - low
-      type: string
-      description: |-
-        * `high` - Alta
-        * `medium` - Média
-        * `low` - Baixa
+    PatchedWishlistItem:
+      type: object
+      description: Um desejo. O preço vai e volta como texto decimal, nunca como ``float``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        link:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 2000
+          - type: string
+            maxLength: 0
+        estimated_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/WishlistItemPriorityEnum'
+          title: Prioridade
+          minimum: 0
+          maximum: 32767
+        priority_label:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
     Profile:
       type: object
       description: O perfil da conta. O código não muda (RF02.4).
@@ -2847,7 +3116,7 @@ components:
           readOnly: true
         priority:
           allOf:
-          - $ref: '#/components/schemas/PriorityEnum'
+          - $ref: '#/components/schemas/TodoPriorityEnum'
           title: Prioridade
         priority_label:
           type: string
@@ -2941,6 +3210,16 @@ components:
       - categories
       - priorities
       - statuses
+    TodoPriorityEnum:
+      enum:
+      - high
+      - medium
+      - low
+      type: string
+      description: |-
+        * `high` - Alta
+        * `medium` - Média
+        * `low` - Baixa
     Transaction:
       type: object
       description: Um lançamento, com o sinal e o tipo que o provedor mandou.
@@ -3056,6 +3335,104 @@ components:
       description: |-
         * `CREDIT` - Crédito
         * `DEBIT` - Débito
+    WishlistItem:
+      type: object
+      description: Um desejo. O preço vai e volta como texto decimal, nunca como ``float``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          title: Título
+          maxLength: 200
+        description:
+          type: string
+          title: Descrição
+          maxLength: 2000
+        link:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 2000
+          - type: string
+            maxLength: 0
+        estimated_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/WishlistItemPriorityEnum'
+          title: Prioridade
+          minimum: 0
+          maximum: 32767
+        priority_label:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - created_at
+      - id
+      - priority_label
+      - title
+      - updated_at
+    WishlistItemPriorityEnum:
+      enum:
+      - 1
+      - 2
+      - 3
+      type: integer
+      description: |-
+        * `1` - Alta
+        * `2` - Média
+        * `3` - Baixa
+    WishlistOptions:
+      type: object
+      description: Prioridades e ordens, na ordem de exibição.
+      properties:
+        priorities:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegerChoice'
+          readOnly: true
+        orderings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+      required:
+      - orderings
+      - priorities
+    WishlistSummary:
+      type: object
+      description: A soma dos preços de todos os desejos do usuário.
+      properties:
+        total:
+          type: string
+          format: decimal
+          readOnly: true
+        count:
+          type: integer
+          readOnly: true
+        priced:
+          type: integer
+          readOnly: true
+          description: Quantos têm preço.
+      required:
+      - count
+      - priced
+      - total
   securitySchemes:
     cookieAuth:
       type: apiKey
