@@ -8,6 +8,7 @@ import { IconButton } from "../components/IconButton";
 import { List, type ListColumn } from "../components/List";
 import { LoadError } from "../components/LoadError";
 import { Pagination } from "../components/Pagination";
+import { Spinner } from "../components/Spinner";
 import { useToast } from "../components/toastContext";
 import { formError } from "../features/auth/forms";
 import {
@@ -75,7 +76,8 @@ export function RemindersPage({ label }: { label: string }) {
   const toast = useToast();
   const [page, setPage] = useState(1);
   const list = useReminders(page);
-  const options = useReminderOptions().data;
+  const optionsQuery = useReminderOptions();
+  const options = optionsQuery.data;
   usePageRecovery(list, page, setPage);
   const remove = useDeleteReminder();
   const done = useDoneReminder();
@@ -108,20 +110,33 @@ export function RemindersPage({ label }: { label: string }) {
         </Button>
       </div>
 
-      {editing !== undefined && (
-        <ReminderForm
-          // Trocar de lembrete recomeça o formulário.
-          key={editing?.id ?? "novo"}
-          reminder={editing ?? undefined}
-          options={options}
-          onCancel={closeForm}
-          onSaved={(created) => {
-            if (created) setPage(1);
-            toast({ tone: "success", message: created ? "Lembrete criado." : "Lembrete salvo." });
-            closeForm();
-          }}
-        />
-      )}
+      {editing !== undefined &&
+        (options ? (
+          <ReminderForm
+            // Trocar de lembrete recomeça o formulário.
+            key={editing?.id ?? "novo"}
+            reminder={editing ?? undefined}
+            options={options}
+            onCancel={closeForm}
+            onSaved={(created) => {
+              if (created) setPage(1);
+              toast({
+                tone: "success",
+                message: created ? "Lembrete criado." : "Lembrete salvo.",
+              });
+              closeForm();
+            }}
+          />
+        ) : optionsQuery.isError ? (
+          <LoadError
+            message="Não foi possível carregar as opções de lembrete."
+            onRetry={() => {
+              void optionsQuery.refetch();
+            }}
+          />
+        ) : (
+          <Spinner size={24} />
+        ))}
 
       {list.data?.count === 0 ? (
         <EmptyState
@@ -155,6 +170,12 @@ export function RemindersPage({ label }: { label: string }) {
                     done.mutate(reminder.id, {
                       onSuccess: () => {
                         toast({ tone: "success", message: "Lembrete marcado como feito hoje." });
+                      },
+                      onError: (error) => {
+                        toast({
+                          tone: "error",
+                          message: formError(error) ?? error.message,
+                        });
                       },
                     });
                   }}

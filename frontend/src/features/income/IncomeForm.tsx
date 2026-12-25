@@ -16,7 +16,8 @@ export interface IncomeFormProps {
   salary?: Salary | undefined;
   /** Gravou. */
   onSaved: () => void;
-  onCancel: () => void;
+  /** Sem ele, o formulário inicial (sem salário) não mostra "Cancelar". */
+  onCancel?: (() => void) | undefined;
 }
 
 /** Cadastrar o primeiro salário e alterar o valor salvo (RF09). */
@@ -36,7 +37,7 @@ export function IncomeForm({ salary, onSaved, onCancel }: IncomeFormProps) {
 
   const submit = () => {
     if (salary && amount === initial) {
-      onCancel();
+      onCancel?.();
       return;
     }
     // Texto que não é um valor não vai à API: "12.50" é recusado, não lido como 1250.

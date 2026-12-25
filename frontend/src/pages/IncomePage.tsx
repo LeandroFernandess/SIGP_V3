@@ -73,10 +73,14 @@ export function IncomePage({ label }: { label: string }) {
           // Fechar o formulário e reabrir começa do valor gravado.
           key={editing ? "editar" : "novo"}
           salary={hasSalary ? salary.data : undefined}
-          onCancel={() => {
-            setEditing(false);
-            focus.back();
-          }}
+          onCancel={
+            hasSalary
+              ? () => {
+                  setEditing(false);
+                  focus.back();
+                }
+              : undefined
+          }
           onSaved={() => {
             toast({ tone: "success", message: "Salário salvo." });
             setEditing(false);

@@ -12,7 +12,8 @@ export interface SectionFormProps {
   error: Error | null;
   saving: boolean;
   onSubmit: () => void;
-  onCancel: () => void;
+  /** Sem ele, o formulário não mostra "Cancelar" (ex.: cadastro inicial obrigatório). */
+  onCancel?: (() => void) | undefined;
   children: ReactNode;
 }
 
@@ -59,9 +60,11 @@ export function SectionForm({
           <Button type="submit" loading={saving}>
             Salvar
           </Button>
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>
-            Cancelar
-          </Button>
+          {onCancel && (
+            <Button variant="secondary" onClick={onCancel} disabled={saving}>
+              Cancelar
+            </Button>
+          )}
         </div>
       </form>
     </Card>

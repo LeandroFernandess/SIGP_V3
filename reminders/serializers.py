@@ -1,7 +1,7 @@
 """Entrada e saída de ``/api/v1/reminders/`` (PRD §11.2)."""
 
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
@@ -25,6 +25,9 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
     )
     status_label = serializers.SerializerMethodField(help_text="Vencido, Próximo ou Em dia.")
 
+    #: O resumo calculado uma vez por item em ``to_representation``.
+    _summary: services.ReminderSummary | None = None
+
     class Meta:
         model = Reminder
         fields = (
@@ -46,14 +49,48 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
         )
         read_only_fields = ("created_at", "updated_at")
 
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Recusa a combinação cujo vencimento passa do calendário (ano 9999).
+
+        Num ``PATCH`` os campos faltantes vêm do registro atual, para que mudar
+        só o intervalo (ou só a data) não escape da conferência.
+        """
+        instance = self.instance
+        last_done_on: date | None = attrs.get(
+            "last_done_on", instance.last_done_on if instance else None
+        )
+        interval_value: int | None = attrs.get(
+            "interval_value", instance.interval_value if instance else None
+        )
+        interval_unit: str | None = attrs.get(
+            "interval_unit", instance.interval_unit if instance else None
+        )
+        if last_done_on is not None and interval_value is not None and interval_unit is not None:
+            try:
+                services.compute_next_due(last_done_on, interval_value, interval_unit)
+            except OverflowError, ValueError:
+                raise serializers.ValidationError(
+                    {"last_done_on": ["A data com este intervalo passa do limite do calendário."]}
+                ) from None
+        return attrs
+
+    def to_representation(self, instance: Reminder) -> dict[str, Any]:
+        """Calcula o resumo uma única vez para os três campos derivados."""
+        self._summary = services.summarize(instance)
+        try:
+            return super().to_representation(instance)
+        finally:
+            self._summary = None
+
     def get_interval_label(self, reminder: Reminder) -> str:
-        """O intervalo por extenso, com singular e plural."""
+        """Devolve o intervalo por extenso, com singular e plural."""
         return services.interval_label(reminder.interval_value, reminder.interval_unit)
 
     @extend_schema_field(OpenApiTypes.DATE)
     def get_next_due_on(self, reminder: Reminder) -> date:
-        """O próximo vencimento, calculado a partir da última vez."""
-        return services.summarize(reminder).next_due_on
+        """Devolve o próximo vencimento, calculado a partir da última vez."""
+        summary = cast(services.ReminderSummary, self._summary)
+        return summary.next_due_on
 
     @extend_schema_field(
         {
@@ -64,11 +101,13 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
     )
     def get_status(self, reminder: Reminder) -> str:
         """Devolve a situação calculada; o rótulo em português vai em ``status_label``."""
-        return services.summarize(reminder).status
+        summary = cast(services.ReminderSummary, self._summary)
+        return summary.status
 
     def get_status_label(self, reminder: Reminder) -> str:
-        """O rótulo da situação: Vencido, Próximo ou Em dia."""
-        return services.summarize(reminder).status_label
+        """Devolve o rótulo da situação: Vencido, Próximo ou Em dia."""
+        summary = cast(services.ReminderSummary, self._summary)
+        return summary.status_label
 
 
 class ReminderOptionsSerializer(serializers.Serializer[Any]):

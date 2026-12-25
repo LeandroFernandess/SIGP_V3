@@ -53,6 +53,8 @@ describe("Renda mensal", () => {
       expect(document.activeElement).toBe(screen.getByLabelText(/^Salário mensal/));
     });
     expect(screen.queryByRole("button", { name: "Alterar salário" })).toBeNull();
+    // Sem salário não há o que cancelar: o formulário é a própria tela.
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
   });
 
   it("CA-09.1: 4.250,50 vai como 4250.50 e a tela mostra R$ 4.250,50", async () => {

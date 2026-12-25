@@ -168,6 +168,53 @@ class CreateTests(ReminderApiTestCase):
                         last_done_on=date(2026, 1, 1),
                     )
 
+    def test_a_date_whose_next_due_passes_the_calendar_is_refused_on_the_field(self) -> None:
+        cases = [
+            ("9999-12-31", 1, "years"),
+            ("9999-12-31", 1, "months"),
+            ("9999-12-31", 1, "weeks"),
+            ("9999-12-31", 1, "days"),
+            ("9001-01-01", 1000, "years"),
+        ]
+        for day, value, unit in cases:
+            with self.subTest(day=day, value=value, unit=unit):
+                response = self.api.post(
+                    URL,
+                    {
+                        "title": "x",
+                        "interval_value": value,
+                        "interval_unit": unit,
+                        "last_done_on": day,
+                    },
+                )
+
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json()["code"], "validation_error")
+                self.assertEqual(
+                    response.json()["fields"],
+                    {"last_done_on": ["A data com este intervalo passa do limite do calendário."]},
+                )
+
+        self.assertFalse(Reminder.objects.exists())
+
+    def test_patching_into_an_overflowing_combination_is_refused(self) -> None:
+        reminder = self.create("x", last_done_on=date(2026, 1, 1))
+
+        response = self.api.patch(detail(reminder), {"last_done_on": "9999-12-31"})
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(set(response.json()["fields"]), {"last_done_on"})
+        reminder.refresh_from_db()
+        self.assertEqual(reminder.last_done_on, date(2026, 1, 1))
+
+        near = self.create("y", last_done_on=date(9999, 1, 1))
+        response = self.api.patch(detail(near), {"interval_value": 1000, "interval_unit": "years"})
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(set(response.json()["fields"]), {"last_done_on"})
+        near.refresh_from_db()
+        self.assertEqual(near.interval_value, 1)
+
     def test_writing_requires_csrf(self) -> None:
         client, _ = csrf_client()
         client.force_login(self.user)
@@ -241,6 +288,37 @@ class EditAndDeleteTests(ReminderApiTestCase):
 
         self.assertEqual(self.api.delete(detail(reminder)).status_code, 204)
         self.assertFalse(Reminder.objects.exists())
+
+    def test_put_patch_and_delete_require_csrf(self) -> None:
+        reminder = self.create()
+        client, _ = csrf_client()
+        client.force_login(self.user)
+        full = {
+            "title": "invasão",
+            "category": "home",
+            "interval_value": 1,
+            "interval_unit": "days",
+            "last_done_on": "2026-01-01",
+            "notes": "",
+        }
+        requests = [
+            ("put", detail(reminder), full),
+            ("patch", detail(reminder), {"title": "invasão"}),
+            ("delete", detail(reminder), None),
+        ]
+        for method, url, payload in requests:
+            with self.subTest(method=method):
+                response = (
+                    client.delete(url)
+                    if payload is None
+                    else getattr(client, method)(url, payload, content_type="application/json")
+                )
+
+                self.assertEqual(response.status_code, 403, response.content)
+                self.assertEqual(response.json()["code"], "csrf_failed")
+
+        reminder.refresh_from_db()
+        self.assertEqual(reminder.title, "Lembrete")
 
 
 class ListTests(ReminderApiTestCase):

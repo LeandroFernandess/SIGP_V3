@@ -112,6 +112,23 @@ describe("Lembretes", () => {
     expect(await form()).toBeDefined();
   });
 
+  it("se as opções falharem, o formulário avisa e permite tentar de novo", async () => {
+    const { api } = start({ [OPTIONS]: refusal(500, "server_error", "Erro interno.") });
+    await table();
+
+    await userEvent.click(await newButton());
+
+    expect(
+      await screen.findByText("Não foi possível carregar as opções de lembrete."),
+    ).toBeDefined();
+    expect(screen.queryByRole("form")).toBeNull();
+
+    api.on(OPTIONS, json(200, REMINDER_OPTIONS));
+    await userEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+    expect(await form()).toBeDefined();
+  });
+
   it("se a lista falhar, permite tentar de novo", async () => {
     const { api } = start({ [LIST]: refusal(500, "server_error", "Erro interno.") });
     const retry = await screen.findByRole("button", { name: "Tentar de novo" });
@@ -282,6 +299,20 @@ describe("Feito hoje e excluir", () => {
     await waitFor(async () => {
       expect(within(await row("Vacinar o cachorro")).getByText("Em dia")).toBeDefined();
     });
+  });
+
+  it("se Feito hoje falhar, avisa pelo toast e a linha continua vencida", async () => {
+    start({ "POST /api/v1/reminders/2/done/": refusal(500, "server_error", "Erro interno.") });
+    await table();
+
+    await userEvent.click(
+      within(await row("Vacinar o cachorro")).getByRole("button", {
+        name: "Feito hoje: Vacinar o cachorro",
+      }),
+    );
+
+    expect(await screen.findByText("Erro interno.")).toBeDefined();
+    expect(within(await row("Vacinar o cachorro")).getByText("Vencido")).toBeDefined();
   });
 
   it("excluir pede confirmação; cancelar mantém", async () => {
