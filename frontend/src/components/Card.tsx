@@ -6,6 +6,8 @@ import { cx } from "../lib/cx";
 /** Propriedades do {@link Card}. */
 export interface CardProps {
   title?: string;
+  /** Nível do título; 3 para cartões dentro de um grupo que já tem um `h2`. */
+  headingLevel?: 2 | 3;
   /** Torna o cartão inteiro um link. */
   to?: string;
   className?: string | undefined;
@@ -15,14 +17,15 @@ export interface CardProps {
 const CARD = "block rounded-md border border-border bg-surface p-4 shadow-sm";
 
 /** Cartão: borda e sombra o separam do fundo. */
-export function Card({ title, to, className, children }: CardProps) {
+export function Card({ title, headingLevel = 2, to, className, children }: CardProps) {
   const titleId = useId();
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   const content = (
     <>
       {title && (
-        <h2 id={titleId} className="mb-2 text-lg font-semibold">
+        <Heading id={titleId} className="mb-2 text-lg font-semibold wrap-anywhere">
           {title}
-        </h2>
+        </Heading>
       )}
       {children}
     </>

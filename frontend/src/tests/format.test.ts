@@ -1,7 +1,7 @@
 /* Moeda e datas em pt-BR (CA-RNF.4) e o preço digitado virando texto decimal. */
 import { describe, expect, it } from "vitest";
 
-import { date, day, money, moneyInput, moment, parseMoney } from "../lib/format";
+import { date, day, money, moneyInput, moment, parseMoney, percent } from "../lib/format";
 
 /** O Intl separa "R$" do número com um espaço sem quebra. */
 const brl = (text: string) => text.replace("R$ ", "R$\u00a0");
@@ -164,6 +164,21 @@ describe("moneyInput", () => {
   it("o que sai volta igual pelo parseMoney", () => {
     for (const value of ["0.00", "7.10", "1234.56", "1234567.89"]) {
       expect(parseMoney(moneyInput(value))).toBe(value);
+    }
+  });
+});
+
+describe("percent", () => {
+  it("escreve o percentual da API em pt-BR com duas casas", () => {
+    expect(percent("5.14")).toBe("5,14%");
+    expect(percent("100.00")).toBe("100,00%");
+    expect(percent("-1234.5")).toBe("-1.234,50%");
+    expect(percent("-0.00")).toBe("0,00%");
+  });
+
+  it("sem valor, mostra o travessão, nunca NaN", () => {
+    for (const value of [null, undefined, "", "abc"]) {
+      expect(percent(value)).toBe("—");
     }
   });
 });

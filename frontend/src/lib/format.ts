@@ -98,3 +98,19 @@ export function moneyInput(value: string | null | undefined): string {
   if (!Number.isFinite(number)) return "";
   return DECIMAL.format(number === 0 ? 0 : number);
 }
+
+/** `"5.14"` → `5,14%`. */
+export function percent(value: string | null | undefined): string {
+  const number = Number(value);
+  if (!value || !Number.isFinite(number)) return EMPTY;
+  return `${DECIMAL.format(number === 0 ? 0 : number)}%`;
+}
+
+const QUANTITY = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 8 });
+
+/** Quantidades e cotas, sem zeros sobrando: `"0.01051400"` → `0,010514`. */
+export function quantity(value: string | null | undefined): string {
+  const number = Number(value);
+  if (!value || !Number.isFinite(number)) return EMPTY;
+  return QUANTITY.format(number === 0 ? 0 : number);
+}

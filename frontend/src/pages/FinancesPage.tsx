@@ -6,6 +6,8 @@ import { useToast } from "../components/toastContext";
 import { NOT_CONFIGURED, useSummary, useSync } from "../features/finances/api";
 import { CardsTab } from "../features/finances/CardsTab";
 import { InstallmentsTab } from "../features/finances/InstallmentsTab";
+import { InvestmentsTab } from "../features/finances/InvestmentsTab";
+import { LoansTab } from "../features/finances/LoansTab";
 import { OverviewTab } from "../features/finances/OverviewTab";
 import { StatementTab } from "../features/finances/StatementTab";
 import { Views } from "../features/finances/Views";
@@ -75,6 +77,8 @@ export function FinancesPage({ label }: { label: string }) {
             },
             { id: "cartoes", label: "Cartões", content: <CardsTab cards={data.cards} /> },
             { id: "parcelamentos", label: "Parcelamentos", content: <InstallmentsTab /> },
+            { id: "investimentos", label: "Investimentos", content: <InvestmentsTab /> },
+            { id: "emprestimos", label: "Empréstimos", content: <LoansTab /> },
           ]}
         />
       ) : summary.isError ? (

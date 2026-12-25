@@ -5,7 +5,7 @@
 import { money } from "../../lib/format";
 import type { Transaction } from "./api";
 
-export { day, money, moment } from "../../lib/format";
+export { day, money, moment, percent, quantity } from "../../lib/format";
 
 /** O sentido de um lançamento para quem lê. */
 export interface Movement {

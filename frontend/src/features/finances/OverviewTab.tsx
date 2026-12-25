@@ -5,6 +5,9 @@ import { EmptyState } from "../../components/EmptyState";
 import type { DueDate, Summary, SyncState } from "./api";
 import { CardPanel } from "./CardPanel";
 import { day, money, moment } from "./format";
+import { InvestmentsOverview } from "./InvestmentsOverview";
+import { LoansOverview } from "./LoansOverview";
+import { NetWorthCard } from "./NetWorthCard";
 
 const SYNC_TONES: Record<string, BadgeTone> = { OK: "success", ERROR: "danger" };
 
@@ -57,7 +60,7 @@ function Upcoming({ dates }: { dates: readonly DueDate[] }) {
   );
 }
 
-/** Guia Visão geral: saldos, cartões, vencimentos e a última sincronização. */
+/** Guia Visão geral: patrimônio, saldos, cartões, posições, contratos e vencimentos. */
 export function OverviewTab({
   summary,
   onRefresh,
@@ -67,11 +70,16 @@ export function OverviewTab({
   onRefresh: () => void;
   refreshing: boolean;
 }) {
-  const { sync, bank_accounts: banks, cards } = summary;
+  const { sync, bank_accounts: banks, cards, investments, loans } = summary;
+  const empty =
+    banks.length === 0 &&
+    cards.length === 0 &&
+    loans.count === 0 &&
+    investments.active_count + investments.withdrawn_count + investments.pending_count === 0;
   return (
     <div className="flex flex-col gap-4">
       <LastSync sync={sync} />
-      {banks.length === 0 && cards.length === 0 ? (
+      {empty ? (
         <EmptyState
           illustration="finances"
           title="Nenhum dado ainda"
@@ -84,6 +92,7 @@ export function OverviewTab({
         />
       ) : (
         <>
+          <NetWorthCard worth={summary.net_worth} />
           <Card title="Saldo nas contas">
             <p className="text-2xl font-semibold">{money(summary.bank_balance_total)}</p>
             <ul className="mt-2 divide-y divide-border">
@@ -105,6 +114,8 @@ export function OverviewTab({
               <CardPanel key={card.id} card={card} />
             ))}
           </div>
+          <InvestmentsOverview totals={investments} />
+          <LoansOverview totals={loans} />
           <Upcoming dates={summary.upcoming_due} />
         </>
       )}

@@ -11,6 +11,12 @@ export type Bill = components["schemas"]["Bill"];
 export type BillDetail = components["schemas"]["BillDetail"];
 export type DueDate = components["schemas"]["DueDate"];
 export type InstallmentGroup = components["schemas"]["InstallmentGroup"];
+export type Investment = components["schemas"]["Investment"];
+export type InvestmentTotals = components["schemas"]["InvestmentTotals"];
+export type AllocationSlice = components["schemas"]["AllocationSlice"];
+export type Loan = components["schemas"]["Loan"];
+export type LoanTotals = components["schemas"]["LoanTotals"];
+export type NetWorth = components["schemas"]["NetWorth"];
 export type Summary = components["schemas"]["Summary"];
 export type SyncState = components["schemas"]["SyncState"];
 export type Transaction = components["schemas"]["Transaction"];
@@ -94,6 +100,26 @@ export function useInstallments(page: number) {
   return useQuery({
     queryKey: ["finances", "installments", query],
     queryFn: ({ signal }) => api.get("/api/v1/finances/installments/", { query, signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Uma página das posições de investimento: ativas primeiro. */
+export function useInvestments(page: number) {
+  const query = { page: pageParam(page) };
+  return useQuery({
+    queryKey: ["finances", "investments", query],
+    queryFn: ({ signal }) => api.get("/api/v1/finances/investments/", { query, signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Uma página dos contratos de crédito. */
+export function useLoans(page: number) {
+  const query = { page: pageParam(page) };
+  return useQuery({
+    queryKey: ["finances", "loans", query],
+    queryFn: ({ signal }) => api.get("/api/v1/finances/loans/", { query, signal }),
     placeholderData: keepPreviousData,
   });
 }

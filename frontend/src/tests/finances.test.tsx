@@ -1,6 +1,7 @@
 /*
- * Tela Finanças (RF24): as quatro guias, o botão Atualizar, os estados de erro e
- * como os valores aparecem. CA-24.1, 24.2, 24.3, 24.6 e 24.8 a 24.12 na tela.
+ * Tela Finanças (RF24): as seis guias, o botão Atualizar, os estados de erro e
+ * como os valores aparecem. CA-24.1, 24.2, 24.3, 24.6, 24.8 a 24.12 e 24.18 a
+ * 24.22 na tela.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,7 +16,14 @@ import {
   FINANCES_SUMMARY,
   heading,
   installmentGroup,
+  investment,
+  INVESTMENT_TOTALS,
   json,
+  loan,
+  LOAN_TOTALS,
+  NET_WORTH,
+  NO_INVESTMENTS,
+  NO_LOANS,
   ownerSectionList,
   page,
   refusal,
@@ -33,6 +41,8 @@ const LIST = "GET /api/v1/finances/transactions/";
 const BILLS = "GET /api/v1/finances/bills/?account=3";
 const NO_BILLS = "GET /api/v1/finances/bills/?account=4";
 const INSTALLMENTS = "GET /api/v1/finances/installments/";
+const INVESTMENTS = "GET /api/v1/finances/investments/";
+const LOANS = "GET /api/v1/finances/loans/";
 const SYNC = "POST /api/v1/finances/sync/";
 const SYNC_PATH = "/api/v1/finances/sync/";
 
@@ -73,6 +83,45 @@ function start(routes: Parameters<typeof fakeApi>[0] = {}) {
     [BILLS]: json(200, page([bill(7)])),
     [NO_BILLS]: json(200, page([])),
     [INSTALLMENTS]: json(200, page([installmentGroup(11, "Loja de Eletrônicos")])),
+    [INVESTMENTS]: json(
+      200,
+      page([
+        investment(1),
+        investment(2, {
+          name: "CDB resgatado",
+          status: "TOTAL_WITHDRAWAL",
+          status_label: "Resgatada",
+          is_active: false,
+          balance: "0.00",
+          amount_original: "0.00",
+          gross_profit_pct: null,
+          net_profit_pct: null,
+          due_date: null,
+          rate_text: "",
+        }),
+      ]),
+    ),
+    [LOANS]: json(
+      200,
+      page([
+        loan(1, {
+          product_name: "Cheque especial",
+          loan_type_label: "Cheque especial",
+          contract_amount: "4000.00",
+          outstanding_balance: "0.00",
+          cet_percent: null,
+          total_installments: 0,
+          paid_installments: 0,
+          remaining_installments: 0,
+        }),
+        loan(2, {
+          product_name: "Financiamento",
+          outstanding_balance: null,
+          past_due_installments: 1,
+          next_installment_amount: "350.10",
+        }),
+      ]),
+    ),
     ...routes,
   });
   const view = renderAt("/financas");
@@ -104,7 +153,7 @@ describe("acesso (CA-24.1)", () => {
 });
 
 describe("guias (CA-24.2)", () => {
-  it("abre em Visão geral, com título e as quatro guias ligadas aos painéis", async () => {
+  it("abre em Visão geral, com título e as seis guias ligadas aos painéis", async () => {
     start();
 
     await heading("Finanças");
@@ -115,6 +164,8 @@ describe("guias (CA-24.2)", () => {
       "Extrato",
       "Cartões",
       "Parcelamentos",
+      "Investimentos",
+      "Empréstimos",
     ]);
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
     expect(panel("Visão geral").id).toBe(tabs[0]?.getAttribute("aria-controls"));
@@ -132,11 +183,11 @@ describe("guias (CA-24.2)", () => {
     expect((await tab("Extrato")).getAttribute("aria-selected")).toBe("true");
     expect(first.getAttribute("tabindex")).toBe("-1");
     await userEvent.keyboard("{End}");
-    expect(chosen()).toBe("Parcelamentos");
+    expect(chosen()).toBe("Empréstimos");
     await userEvent.keyboard("{ArrowRight}");
     expect(chosen()).toBe("Visão geral");
     await userEvent.keyboard("{ArrowLeft}");
-    expect(chosen()).toBe("Parcelamentos");
+    expect(chosen()).toBe("Empréstimos");
     await userEvent.keyboard("{Home}");
     expect(chosen()).toBe("Visão geral");
   });
@@ -526,5 +577,288 @@ describe("Parcelamentos (CA-24.12)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Próxima página" }));
 
     expect(await region("Segunda")).toBeDefined();
+  });
+});
+
+const rows = (scope: HTMLElement, name: string) =>
+  within(within(scope).getByRole("list", { name }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent.replaceAll("\u00a0", " "));
+const text = (element: Element | null | undefined) =>
+  element?.textContent.replaceAll("\u00a0", " ");
+
+const overview = (extra: Record<string, unknown>) => ({
+  [SUMMARY]: json(200, { ...FINANCES_SUMMARY, ...extra }),
+});
+
+describe("patrimônio na Visão geral (CA-24.21)", () => {
+  it("mostra o patrimônio líquido, as parcelas dele e que é estimativa", async () => {
+    start();
+
+    const worth = await region("Patrimônio líquido estimado");
+
+    expect(text(within(worth).getByTestId("patrimonio"))).toBe("-R$ 2.947,78");
+    expect(text(figure(worth, "Saldo nas contas"))).toBe("R$ 1.520,35");
+    expect(text(figure(worth, "Investimentos (líquido)"))).toBe("R$ 2.597,67");
+    expect(text(figure(worth, "Dívida nos cartões"))).toBe("R$ 2.815,40");
+    expect(text(figure(worth, "Dívida em empréstimos"))).toBe("R$ 4.250,40");
+    expect(within(worth).getByText(NET_WORTH.note)).toBeDefined();
+  });
+
+  it("resume os investimentos, a alocação e os vencimentos (CA-24.18, CA-24.19)", async () => {
+    start();
+
+    const block = await region("Investimentos");
+
+    expect(text(figure(block, "Aplicado"))).toBe("R$ 2.500,00");
+    expect(text(figure(block, "Bruto"))).toBe("R$ 2.622,80");
+    expect(text(figure(block, "Líquido"))).toBe("R$ 2.597,67");
+    expect(text(figure(block, "Rendimento bruto"))).toBe("R$ 122,80 (4,91%)");
+    expect(text(figure(block, "Rendimento líquido"))).toBe("R$ 97,67");
+    expect(text(figure(block, "Rentabilidade líquida"))).toBe("3,91%");
+    expect(text(figure(block, "Imposto estimado"))).toBe("R$ 25,13");
+    expect(figure(block, "Posições ativas")?.textContent).toBe("2");
+    expect(figure(block, "Resgatadas")?.textContent).toBe("1");
+    expect(rows(block, "Alocação por tipo")).toEqual([
+      "Renda fixaR$ 2.079,67 · 80,06%",
+      "Fundo de investimentoR$ 518,00 · 19,94%",
+    ]);
+    expect(rows(block, "Alocação por indexador")).toEqual([
+      "CDIR$ 2.079,67 · 80,06%",
+      "IPCAR$ 518,00 · 19,94%",
+    ]);
+    expect(rows(block, "Vencimentos de investimentos")).toEqual([
+      "10/06/2030 · CDB DIem 1263 diasR$ 2.079,67",
+    ]);
+    // A barra é desenho: a proporção já está escrita ao lado.
+    const bar = block.querySelector("svg rect:last-of-type");
+    expect(bar?.getAttribute("width")).toBe("80.06");
+    expect(bar?.closest("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("escreve o vencimento de hoje e o de amanhã", async () => {
+    const maturity = (id: number, days_left: number) => ({
+      id,
+      name: `Posição ${String(id)}`,
+      due_date: "2026-12-25",
+      balance: "1.00",
+      days_left,
+    });
+    start(
+      overview({
+        investments: {
+          ...INVESTMENT_TOTALS,
+          upcoming_maturities: [maturity(1, 0), maturity(2, 1)],
+        },
+      }),
+    );
+
+    const [today, tomorrow] = rows(await region("Investimentos"), "Vencimentos de investimentos");
+
+    expect(today).toContain("vence hoje");
+    expect(tomorrow).toContain("em 1 dia");
+    expect(tomorrow).not.toContain("em 1 dias");
+  });
+
+  it("resume os empréstimos (CA-24.20)", async () => {
+    start();
+
+    const block = await region("Empréstimos");
+
+    expect(text(figure(block, "Contratado"))).toBe("R$ 10.000,00");
+    expect(text(figure(block, "Saldo devedor"))).toBe("R$ 4.250,40");
+    expect(figure(block, "Contratos")?.textContent).toBe("2");
+  });
+
+  it("saldo que ninguém informou não vira zero", async () => {
+    start(
+      overview({
+        loans: { ...LOAN_TOTALS, outstanding_balance: null, without_balance_count: 2 },
+      }),
+    );
+
+    const block = await region("Empréstimos");
+
+    expect(figure(block, "Saldo devedor")?.textContent).toBe("sem saldo devedor informado");
+    expect(block.textContent).toContain("2 contratos sem saldo devedor informado");
+  });
+
+  it("sem posições nem contratos, diz que não há, sem percentuais inventados", async () => {
+    start(overview({ investments: NO_INVESTMENTS, loans: NO_LOANS }));
+
+    const investments = await region("Investimentos");
+    expect(within(investments).getByText("Nenhum investimento sincronizado.")).toBeDefined();
+    expect(within(investments).queryByRole("list")).toBeNull();
+    const loans = await region("Empréstimos");
+    expect(within(loans).getByText("Nenhum empréstimo sincronizado.")).toBeDefined();
+    expect(document.body.textContent).not.toContain("NaN");
+  });
+
+  it("mostra os investimentos mesmo sem contas no espelho", async () => {
+    start(overview({ bank_accounts: [], cards: [], upcoming_due: [] }));
+
+    expect(await region("Investimentos")).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Nenhum dado ainda" })).toBeNull();
+  });
+});
+
+describe("Investimentos (CA-24.18, CA-24.22)", () => {
+  const section = async (name: string) => {
+    await open("Investimentos");
+    return within(panel("Investimentos")).findByRole("region", { name });
+  };
+
+  it("lista as ativas com valores, rendimento, taxa e datas", async () => {
+    start();
+
+    const card = await section("CDB DI");
+
+    expect(card.textContent).toContain("Renda fixa · CDB · Banco Exemplo");
+    expect(within(card).getByText("Ativa")).toBeDefined();
+    expect(text(figure(card, "Aplicado"))).toBe("R$ 2.000,00");
+    expect(text(figure(card, "Bruto"))).toBe("R$ 2.102,80");
+    expect(text(figure(card, "Líquido"))).toBe("R$ 2.079,67");
+    expect(text(figure(card, "Rendimento bruto"))).toBe("R$ 102,80 (5,14%)");
+    expect(text(figure(card, "Rendimento líquido"))).toBe("R$ 79,67 (3,98%)");
+    expect(figure(card, "Taxa")?.textContent).toBe("103% do CDI");
+    expect(figure(card, "Vencimento")?.textContent).toBe("10/06/2030");
+    expect(figure(card, "Data de referência")?.textContent).toBe("23/12/2026");
+    await userEvent.click(within(card).getByText("Mais detalhes"));
+    expect(text(figure(card, "Imposto de renda"))).toBe("R$ 23,13");
+    expect(figure(card, "Quantidade")?.textContent).toBe("200.000");
+    expect(figure(card, "Valor da cota")?.textContent).toBe("0,010514");
+    expect(figure(card, "Aplicação")?.textContent).toBe("10/06/2025");
+    expect(within(card).queryByText("Carência")).toBeNull();
+  });
+
+  it("separa as resgatadas, com rótulo e sem percentual", async () => {
+    start();
+
+    const card = await section("CDB resgatado");
+    const redeemed = within(panel("Investimentos")).getByRole("heading", {
+      name: "Resgatadas e pendentes",
+    });
+
+    expect(within(card).getByText("Resgatada")).toBeDefined();
+    expect(redeemed.parentElement?.contains(card)).toBe(true);
+    expect(text(figure(card, "Rendimento líquido"))).toBe("R$ 79,67 (—)");
+    expect(figure(card, "Taxa")?.textContent).toBe("—");
+    expect(figure(card, "Vencimento")?.textContent).toBe("—");
+  });
+
+  it("vazia, mostra o estado vazio", async () => {
+    start({ [INVESTMENTS]: json(200, page([])) });
+    await open("Investimentos");
+
+    expect(await screen.findByRole("heading", { name: "Nenhum investimento" })).toBeDefined();
+  });
+
+  it("enquanto carrega, avisa; na falha, permite tentar de novo", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const { api } = start({
+      [INVESTMENTS]: () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        }),
+    });
+    await open("Investimentos");
+    expect(await screen.findByText("Carregando os investimentos")).toBeDefined();
+
+    finish(refusal(500, "server_error", "Erro.")());
+    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    api.on(INVESTMENTS, json(200, page([investment(1)])));
+    await userEvent.click(retry);
+
+    expect(await region("CDB DI")).toBeDefined();
+  });
+
+  it("pagina as posições", async () => {
+    start({
+      [INVESTMENTS]: json(200, page([investment(1, { name: "Primeira" })], 30)),
+      [`${INVESTMENTS}?page=2`]: json(200, page([investment(2, { name: "Segunda" })], 30)),
+    });
+    await open("Investimentos");
+
+    await region("Primeira");
+    await userEvent.click(screen.getByRole("button", { name: "Próxima página" }));
+
+    expect(await region("Segunda")).toBeDefined();
+  });
+});
+
+describe("Empréstimos (CA-24.20, CA-24.22)", () => {
+  const contract = async (name: string) => {
+    await open("Empréstimos");
+    return within(panel("Empréstimos")).findByRole("region", { name });
+  };
+
+  it("mostra o contrato com saldo, parcelas, taxa e datas", async () => {
+    start({ [LOANS]: json(200, page([loan(1)])) });
+
+    const card = await contract("Crédito pessoal");
+
+    expect(card.textContent).toContain("Empréstimo · Crédito pessoal sem consignação");
+    expect(text(figure(card, "Contratado"))).toBe("R$ 6.000,00");
+    expect(text(figure(card, "Saldo devedor"))).toBe("R$ 4.250,40");
+    expect(figure(card, "Parcelas pagas")?.textContent).toBe("8 de 24");
+    expect(figure(card, "Parcelas restantes")?.textContent).toBe("16");
+    expect(figure(card, "Próxima parcela")?.textContent).toBe("—");
+    expect(figure(card, "Taxa de juros")?.textContent).toBe("25,17% ao ano · pré-fixada");
+    expect(figure(card, "CET")?.textContent).toBe("28,40%");
+    expect(figure(card, "Periodicidade")?.textContent).toBe("Mensal");
+    expect(figure(card, "Contratação")?.textContent).toBe("05/04/2026");
+    expect(figure(card, "Primeira parcela")?.textContent).toBe("05/05/2026");
+    expect(figure(card, "Vencimento")?.textContent).toBe("05/04/2028");
+    expect(within(card).queryByText(/em atraso/)).toBeNull();
+    expect(within(card).queryByText("Liquidação")).toBeNull();
+  });
+
+  it("zero informado é zero; sem parcelas e sem CET, não inventa", async () => {
+    start();
+
+    const card = await contract("Cheque especial");
+
+    expect(text(figure(card, "Saldo devedor"))).toBe("R$ 0,00");
+    expect(figure(card, "Parcelas pagas")?.textContent).toBe("—");
+    expect(figure(card, "Parcelas restantes")?.textContent).toBe("—");
+    expect(figure(card, "CET")?.textContent).toBe("—");
+  });
+
+  it("sem saldo informado, diz isso; parcela em atraso leva o selo", async () => {
+    start();
+
+    const card = await contract("Financiamento");
+
+    expect(figure(card, "Saldo devedor")?.textContent).toBe("sem saldo devedor informado");
+    expect(within(card).getByText("1 parcela em atraso")).toBeDefined();
+    expect(text(figure(card, "Próxima parcela"))).toBe("R$ 350,10");
+  });
+
+  it("vazia, mostra o estado vazio", async () => {
+    start({ [LOANS]: json(200, page([])) });
+    await open("Empréstimos");
+
+    expect(await screen.findByRole("heading", { name: "Nenhum empréstimo" })).toBeDefined();
+  });
+
+  it("na falha, permite tentar de novo", async () => {
+    const { api } = start({ [LOANS]: refusal(500, "server_error", "Erro.") });
+    await open("Empréstimos");
+
+    const retry = await screen.findByRole("button", { name: "Tentar de novo" });
+    api.on(LOANS, json(200, page([loan(1)])));
+    await userEvent.click(retry);
+
+    expect(await region("Crédito pessoal")).toBeDefined();
+  });
+
+  it("abrir as guias só lê o espelho (CA-24.22)", async () => {
+    const { api } = start();
+    await open("Investimentos");
+    await region("CDB DI");
+    await open("Empréstimos");
+    await region("Financiamento");
+
+    expect(api.calls.filter((call) => call.method !== "GET")).toEqual([]);
   });
 });
