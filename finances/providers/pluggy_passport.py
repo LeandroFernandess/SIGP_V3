@@ -13,7 +13,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import parse_qsl, urlsplit
 
 import requests
@@ -67,6 +67,8 @@ RENEW_MARGIN = 5 * 60
 #: Teto de páginas de um extrato; passar dele é resposta inesperada, não corte silencioso.
 MAX_PAGES = 200
 TRANSACTIONS_PATH = "/v2/transactions"
+#: O que ``/investments`` e ``/loans`` devolvem, antes de virar espelho.
+_Position = TypeVar("_Position", InvestmentData, LoanData)
 #: Registros por página em ``/investments`` e ``/loans``.
 POSITIONS_PAGE_SIZE = 100
 
@@ -161,17 +163,28 @@ class PluggyClient:
         self, item_id: str, redact: Redactor | None = None
     ) -> tuple[InvestmentData, ...]:
         """Todas as posições do item, de todas as páginas."""
-        rows = self._pages("/investments", item_id)
-        redact = (redact or Redactor()).also(records.holder_names(rows))
-        found = {item.provider_id: item for item in (records.investment(r, redact) for r in rows)}
-        return tuple(found.values())
+        items, _ = self._positions(
+            "/investments", item_id, records.investment, redact or Redactor()
+        )
+        return items
 
     def fetch_loans(self, item_id: str, redact: Redactor | None = None) -> tuple[LoanData, ...]:
         """Todos os contratos de crédito do item, de todas as páginas."""
-        rows = self._pages("/loans", item_id)
-        redact = redact or Redactor()
-        found = {item.provider_id: item for item in (records.loan(r, redact) for r in rows)}
-        return tuple(found.values())
+        items, _ = self._positions("/loans", item_id, records.loan, redact or Redactor())
+        return items
+
+    def _positions(
+        self,
+        path: str,
+        item_id: str,
+        build: Callable[[Mapping[str, Any], Redactor], _Position],
+        redact: Redactor,
+    ) -> tuple[tuple[_Position, ...], Redactor]:
+        """As posições de todas as páginas e o filtro com os nomes de titular delas."""
+        rows = self._pages(path, item_id)
+        redact = redact.also(records.holder_names(rows))
+        found = {item.provider_id: item for item in (build(row, redact) for row in rows)}
+        return tuple(found.values()), redact
 
     def _pages(self, path: str, item_id: str) -> list[Mapping[str, Any]]:
         """Os registros de uma lista paginada por ``page`` e ``totalPages``."""
@@ -199,8 +212,8 @@ class PluggyClient:
             transactions[item.provider_id] = self.fetch_transactions(item.provider_id, redact)
             if item.account_type == "CREDIT":
                 bills[item.provider_id] = self.fetch_bills(item.provider_id)
-        investments = self.fetch_investments(item_id, redact)
-        loans = self.fetch_loans(item_id, redact)
+        investments, redact = self._positions("/investments", item_id, records.investment, redact)
+        loans, _ = self._positions("/loans", item_id, records.loan, redact)
         return Snapshot(accounts, transactions, bills, investments, loans)
 
     def _key(self, *, stale: str = "") -> str:

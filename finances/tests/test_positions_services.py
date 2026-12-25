@@ -67,6 +67,11 @@ class ProfitTests(PositionTestCase):
         self.assertIsNone(services.percent(D("1.00"), D("0.00")))
         self.assertIsNone(services.percent(None, D("10.00")))
 
+    def test_without_the_gross_value_the_net_value_takes_its_place(self) -> None:
+        position = factories.investment(self.owner, amount_gross=None)
+
+        self.assertEqual(services.gross_profit(position), D("79.67"))
+
 
 class InvestmentTotalTests(PositionTestCase):
     def totals(self) -> services.InvestmentTotals:
@@ -90,6 +95,38 @@ class InvestmentTotalTests(PositionTestCase):
         self.assertEqual(
             (totals.active_count, totals.withdrawn_count, totals.pending_count), (2, 1, 1)
         )
+
+    def test_a_position_without_the_gross_value_does_not_inflate_the_percentage(self) -> None:
+        factories.investment(
+            self.owner,
+            amount_original=D("1000.00"),
+            amount_gross=None,
+            income_tax=D("0.00"),
+            balance=D("1000.00"),
+        )
+        factories.investment(
+            self.owner,
+            amount_original=D("1.00"),
+            amount_gross=D("2.00"),
+            income_tax=D("0.00"),
+            balance=D("2.00"),
+        )
+
+        totals = self.totals()
+
+        self.assertEqual(
+            (totals.amount_original, totals.amount_gross, totals.gross_profit),
+            (D("1001.00"), D("1002.00"), D("1.00")),
+        )
+        self.assertEqual((totals.gross_profit_pct, totals.net_profit_pct), (D("0.10"), D("0.10")))
+
+    def test_the_informed_profit_with_no_applied_value_stays_out_of_the_percentage(self) -> None:
+        factories.investment(self.owner)
+        factories.investment(self.owner, amount_original=None, amount_profit=D("999.00"))
+
+        totals = self.totals()
+
+        self.assertEqual((totals.net_profit, totals.net_profit_pct), (D("79.67"), D("3.98")))
 
     def test_the_allocation_adds_up_to_the_net_value_biggest_first(self) -> None:
         """CA-24.19."""

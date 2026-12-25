@@ -145,6 +145,28 @@ class PaginationTests(AdapterTestCase):
         self.assertEqual(snapshot.investments[0].name, "CDB titular")
         self.assertEqual(snapshot.loans[0].product_name, "Crédito titular")
 
+    def test_the_holder_of_a_position_is_hidden_in_the_contracts_too(self) -> None:
+        """CA-24.23: sem ``owner`` nas contas, o nome visto nas posições ainda é escondido."""
+        self.fake.accounts = [payloads.bank_account(owner=None)]
+        self.fake.investments = [
+            payloads.investment(name="CDB Fulano Secreto", owner="Fulano Secreto")
+        ]
+        self.fake.loans = [payloads.loan(productName="Crédito Fulano Secreto")]
+
+        snapshot = self.client_.fetch_snapshot(ITEM_ID)
+
+        self.assertEqual(snapshot.investments[0].name, "CDB titular")
+        self.assertEqual(snapshot.loans[0].product_name, "Crédito titular")
+
+    def test_the_holder_of_a_contract_row_is_hidden_in_the_product(self) -> None:
+        self.fake.loans = [
+            payloads.loan(productName="Crédito Fulano Secreto", owner="Fulano Secreto")
+        ]
+
+        (loan,) = self.client_.fetch_loans(ITEM_ID)
+
+        self.assertEqual(loan.product_name, "Crédito titular")
+
 
 class InvestmentRecordTests(AdapterTestCase):
     def one(self, **extra: Any) -> records.InvestmentData:
@@ -255,6 +277,12 @@ class InvestmentRecordTests(AdapterTestCase):
         self.assertIsNone(item.quantity)
         self.assertIsNone(item.due_date)
         self.assertEqual((item.name, item.issuer), ("", ""))
+
+    def test_a_value_that_rounds_up_to_the_column_limit_is_refused(self) -> None:
+        with self.assertRaises(pluggy.ProviderBadResponse):
+            records._money("999999999999.995")
+        with self.assertRaises(pluggy.ProviderBadResponse):
+            records._rate("99999999.999999995")
 
     def test_an_invalid_position_is_refused(self) -> None:
         cases: tuple[dict[str, Any], ...] = (

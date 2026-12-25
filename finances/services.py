@@ -413,10 +413,11 @@ def percent(part: Decimal | None, whole: Decimal | None) -> Decimal | None:
 
 
 def gross_profit(position: FinanceInvestment) -> Decimal | None:
-    """Bruto menos aplicado (RF24.14)."""
-    if position.amount_gross is None or position.amount_original is None:
+    """Bruto menos aplicado (RF24.14); sem o bruto informado, o líquido faz as vezes dele."""
+    if position.amount_original is None:
         return None
-    return position.amount_gross - position.amount_original
+    gross = position.balance if position.amount_gross is None else position.amount_gross
+    return gross - position.amount_original
 
 
 def net_profit(position: FinanceInvestment) -> Decimal | None:
@@ -507,9 +508,18 @@ def investment_totals(user: User, today: date) -> InvestmentTotals:
     balance = sum((p.balance for p in active), ZERO)
     income_tax = sum((p.income_tax or ZERO for p in active), ZERO)
     financial_tax = sum((p.financial_tax or ZERO for p in active), ZERO)
-    # Cada percentual divide só pelo aplicado das posições que entraram no rendimento.
-    gross = [(value, p.amount_original) for p in active if (value := gross_profit(p)) is not None]
-    net = [(value, p.amount_original) for p in active if (value := net_profit(p)) is not None]
+    # Cada percentual divide pelo aplicado das mesmas posições que entraram no rendimento:
+    # posição sem aplicado informado não entra em nenhum dos dois lados.
+    gross = [
+        (value, position.amount_original)
+        for position in active
+        if position.amount_original is not None and (value := gross_profit(position)) is not None
+    ]
+    net = [
+        (value, position.amount_original)
+        for position in active
+        if position.amount_original is not None and (value := net_profit(position)) is not None
+    ]
     gross_total = sum((value for value, _ in gross), ZERO)
     net_total = sum((value for value, _ in net), ZERO)
     return InvestmentTotals(

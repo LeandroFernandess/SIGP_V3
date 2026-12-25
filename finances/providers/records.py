@@ -31,15 +31,16 @@ HIDDEN_NAME = "titular"
 _NUMBERS = re.compile(
     r"\d{2}\.\d{3}\.\d{3}/\d{4}-?\d{2}"  # CNPJ
     r"|\d{3}\.\d{3}\.\d{3}-?\d{2}"  # CPF
-    r"|(?:\d{4}[ -]){3}\d{1,7}"  # cartão
+    r"|(?:\d{4}[ .-]+){3}\d{1,7}"  # cartão, com espaço, hífen, ponto ou repetidos
     r"|\d{5,}-[0-9Xx](?![0-9A-Za-z])"  # conta com dígito
     r"|\d{8,}"
 )
-#: CNPJ e CPF com espaço, ponto ou hífen em qualquer posição, ou só em algumas. Fica à
-#: parte de ``_NUMBERS``: numa alternação única, um padrão tiraria o trecho do outro.
+#: CNPJ e CPF com espaço, ponto ou hífen em qualquer posição, ou só em algumas (e
+#: separadores repetidos, como ``123  456``). Fica à parte de ``_NUMBERS``: numa
+#: alternação única, um padrão tiraria o trecho do outro.
 _SPACED_DOCUMENTS = re.compile(
-    r"(?<!\d)(?:\d{2}[ .-]?\d{3}[ .-]?\d{3}[ ./-]?\d{4}[ .-]?\d{2}"  # CNPJ
-    r"|\d{3}[ .-]?\d{3}[ .-]?\d{3}[ .-]?\d{2})(?!\d)"  # CPF
+    r"(?<!\d)(?:\d{2}[ .-]*\d{3}[ .-]*\d{3}[ ./-]*\d{4}[ .-]*\d{2}"  # CNPJ
+    r"|\d{3}[ .-]*\d{3}[ .-]*\d{3}[ .-]*\d{2})(?!\d)"  # CPF
 )
 _WORD = re.compile(r"\w+")
 _CONNECTORS = frozenset({"da", "das", "de", "do", "dos", "e"})
@@ -517,11 +518,15 @@ def _decimal(value: Any, quantum: Decimal, limit: Decimal) -> Decimal | None:
         raise ProviderBadResponse
     try:
         number = Decimal(str(value))
-        if not number.is_finite() or abs(number) >= limit:
+        if not number.is_finite():
             raise ProviderBadResponse
-        return number.quantize(quantum, rounding=ROUND_HALF_UP)
+        # Arredonda antes de conferir o teto: o que sobe para o limite não pode passar.
+        rounded = number.quantize(quantum, rounding=ROUND_HALF_UP)
     except InvalidOperation:
         raise ProviderBadResponse from None
+    if not rounded.is_finite() or abs(rounded) >= limit:
+        raise ProviderBadResponse
+    return rounded
 
 
 def _required_money(value: Any) -> Decimal:
