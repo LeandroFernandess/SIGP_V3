@@ -229,6 +229,11 @@ class InvestmentRecordTests(AdapterTestCase):
         self.assertTrue(item.name.startswith("CDB titular *** x"))
         self.assertEqual(item.issuer, "Banco *** ***")
 
+    def test_a_ticker_or_a_year_in_the_name_is_not_taken_for_an_identifier(self) -> None:
+        item = self.one(name="PETR4 2030", code="PETR4", number="2030")
+
+        self.assertEqual(item.name, "PETR4 2030")
+
     def test_a_position_without_optional_values(self) -> None:
         item = self.one(
             amountOriginal=None,

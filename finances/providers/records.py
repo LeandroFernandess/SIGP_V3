@@ -51,8 +51,8 @@ FINE = Decimal("0.00000001")
 QUANTITY_LIMIT = Decimal(10) ** 16
 UNIT_LIMIT = Decimal(10) ** 12
 RATE_LIMIT = Decimal(10) ** 8
-#: Um identificador mais curto que isto seria confundido com o texto comum.
-MIN_IDENTIFIER = 4
+#: Abaixo disto é ticker ("PETR4") ou ano, que fazem parte do nome.
+MIN_IDENTIFIER = 8
 #: Situações em que a posição não entra nos totais (RF24.14).
 INACTIVE_STATUSES = frozenset({"TOTAL_WITHDRAWAL", "PENDING"})
 PRE_FIXED = "PRE_FIXED"
