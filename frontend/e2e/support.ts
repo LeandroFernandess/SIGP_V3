@@ -42,13 +42,27 @@ export async function postApi(page: Page, path: string, data: object) {
   return page.request.post(path, { headers: await csrfHeaders(page), data });
 }
 
-/** Grava o tema na conta pela API; com sessão, é ele que vale (CA-04.4). */
+/**
+ * Grava o tema na conta pela API; com sessão, é ele que vale (CA-04.4). Também
+ * grava o cookie que o app grava ao trocar o tema (`lib/theme.ts`): em produção a
+ * `spa_shell` já entrega o `data-theme` da conta, mas no Vite a primeira pintura lê
+ * o cookie; sem ele, a tela nasce clara e troca depois da sessão, no meio da
+ * transição de cor das telas, o que o axe pode pegar (foi uma falha intermitente
+ * do tema escuro em lists.spec.ts).
+ */
 export async function setAccountTheme(page: Page, theme: "light" | "dark"): Promise<void> {
   const response = await page.request.patch("/api/v1/me/", {
     headers: await csrfHeaders(page),
     data: { theme },
   });
   expect(response.status(), await response.text()).toBe(200);
+  await page.context().addCookies([
+    {
+      name: "sigp_theme",
+      value: theme,
+      url: process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173",
+    },
+  ]);
 }
 
 /**
