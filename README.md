@@ -3,12 +3,12 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprints 6 (Lista de tarefas e Compras) e 5B (Finanças). Há cadastro, login pelo código SIGP ou pelo
+**Estado:** Sprint 7 (Links úteis e Lista de desejos). Há cadastro, login pelo código SIGP ou pelo
 Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
 privacidade, a escolha das seções, a sidebar que acompanha a escolha, o perfil com foto e tema, o
-Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e três
-seções ([Lista de tarefas, Compras e Finanças](#seções-disponíveis), esta só para o `SIGP01`). As
-telas das outras seções ainda são provisórias.
+Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e cinco
+seções ([Lista de tarefas, Compras, Links úteis, Lista de desejos e Finanças](#seções-disponíveis),
+esta só para o `SIGP01`). As telas das outras seções ainda são provisórias.
 
 ## Pré-requisitos
 
@@ -269,12 +269,14 @@ são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indis
 |---|---|---|
 | Lista de tarefas | `/tarefas` | "N pendentes" (singular: "1 pendente") |
 | Compras | `/compras` | "N itens a comprar" (singular: "1 item a comprar") |
+| Links úteis | `/links` | "N links" (singular: "1 link") |
+| Lista de desejos | `/desejos` | "N itens" (singular: "1 item") |
 | Finanças (só `SIGP01`) | `/financas` | não tem |
 
-Em Tarefas e Compras, o formulário abre na própria tela (não em um modal), então dá para trocar de guia com o
-texto a salvo, e fechar a guia com ele alterado pede confirmação. Excluir sempre pede confirmação.
-Marcar e desmarcar valem na hora; se a API recusar, a marca volta e aparece o erro. A lista mostra
-20 registros por página.
+Em Tarefas, Compras, Links e Desejos, o formulário abre na própria tela (não em um modal), então dá
+para trocar de guia com o texto a salvo, e fechar a guia com ele alterado pede confirmação. Excluir
+sempre pede confirmação. Marcar e desmarcar (Tarefas e Compras) valem na hora; se a API recusar, a
+marca volta e aparece o erro. A lista mostra 20 registros por página.
 
 ### Lista de tarefas
 
@@ -297,6 +299,31 @@ Marcar e desmarcar valem na hora; se a API recusar, a marca volta e aparece o er
   continuar na página seguinte.
 - **Contadores:** total, a comprar e comprados.
 
+### Links úteis
+
+- **Campos:** título (obrigatório, até 200), endereço (obrigatório, até 2.000, **só `http` ou
+  `https`**: `javascript:`, `data:`, `ftp:`, `file:` e endereço sem `http://` são recusados no
+  campo), categoria (Compras, Entretenimento, Estudos, Social, Trabalho, Utilitários, Vídeos ou
+  Outros, que é a inicial) e descrição (opcional, até 2.000).
+- **Ações:** criar, editar, excluir e abrir. O link abre em **nova aba**
+  (`target="_blank" rel="noopener noreferrer"`), sem deixar o site de destino alcançar o SIGP.
+- **Filtro:** por categoria.
+- **Ordem:** o mais novo primeiro.
+
+### Lista de desejos
+
+- **Campos:** título (obrigatório, até 200), descrição (opcional, até 2.000), link (opcional, `http`
+  ou `https`), preço estimado (opcional, zero ou mais, até duas casas) e prioridade (Alta, Média, que
+  é a inicial, ou Baixa).
+- **Preço na tela:** em pt-BR, como `1.234,56` (também aceita `1234,56`, `1234` e `R$ 1.234,56`). O
+  ponto só vale como separador de milhar: `12.50` é recusado, em vez de ser adivinhado. Vazio é sem
+  preço.
+- **Ordem:** prioridade (a inicial, com desempate por título), menor preço ou maior preço. Sem preço
+  vai para o fim nos dois sentidos.
+- **Soma:** "Soma dos preços" é de **todos** os desejos, não só da página, calculada no servidor, e
+  diz quantos itens têm preço.
+- **Ações:** criar, editar, excluir e abrir o link (nova aba).
+
 ### API
 
 Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seção ativa (403
@@ -316,6 +343,16 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `POST /api/v1/shopping/clear-purchased/` | Apaga os comprados do usuário; 200 `{"removed": n}` |
 | `GET /api/v1/shopping/counters/` | `{total, pending, purchased}` |
 | `GET /api/v1/shopping/options/` | `{categories: [{value, label}]}` |
+| `GET`, `POST /api/v1/bookmarks/` | Lista paginada (`?category`, `page`) e criação |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/bookmarks/<id>/` | Um link: `{id, title, url, category, category_label, description, created_at, updated_at}` |
+| `GET /api/v1/bookmarks/options/` | `{categories: [{value, label}]}` |
+| `GET`, `POST /api/v1/wishlist/` | Lista paginada (`?ordering=priority\|price\|-price`, `page`; sem o parâmetro, `priority`) e criação |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/wishlist/<id>/` | Um desejo: `estimated_price` é texto decimal (`"1234.50"`) ou `null`; `priority` é `1` (alta), `2` ou `3`, com `priority_label` |
+| `GET /api/v1/wishlist/summary/` | `{total, count, priced}`: soma em texto decimal (`"0.00"` sem preços), quantos desejos há e quantos têm preço |
+| `GET /api/v1/wishlist/options/` | `{priorities: [{value, label}], orderings: [{value, label}]}` |
+
+Cada cartão do Início tem a forma `{key, label, icon, path, count, summary}`; em Links e Desejos,
+`count` é o total de registros e `summary` é "N links" ou "N itens".
 
 O contrato completo está em [`schema.yml`](schema.yml).
 
@@ -551,7 +588,9 @@ Use uma chave em inglês (ex.: `recipes`), que também será o nome da app e da 
 2. **Migração:** as `choices` de `SectionPreference` vêm do catálogo:
    `python manage.py makemigrations sections`.
 3. **App de domínio:** models com `OwnedModel` e viewsets com `OwnedViewSet` e
-   `section_key = "recipes"`. Isso já traz o isolamento por dono e os 403 `onboarding_required` e
+   `section_key = "recipes"`. Registre a app em `INSTALLED_APPS`, a rota em `core/urls.py` e o nome
+   nas listas do `pyproject.toml` (`[tool.mypy] files`, os testes em `overrides` e
+   `[tool.coverage.run] source`): sem isso, o mypy e a cobertura não olham para ela. Isso já traz o isolamento por dono e os 403 `onboarding_required` e
    `section_inactive`. Endpoint fora do `OwnedViewSet` (ex.: download de arquivo) precisa das
    mesmas permissões, `OnboardingCompleted` e `SectionEnabled`.
    **Gravação durante a desativação:** as permissões conferem a seção no começo da requisição, e
@@ -784,6 +823,8 @@ sections/  catálogo, escolha das seções, trava de escrita, exclusão de dados
 dashboard/ cartões do Início e o contrato que cada seção registra, /api/v1/dashboard/
 todos/     lista de tarefas, /api/v1/todos/
 shopping/  lista de compras, /api/v1/shopping/
+bookmarks/ links úteis, /api/v1/bookmarks/
+wishlist/  lista de desejos, /api/v1/wishlist/
 finances/  Open Finance do dono: models, providers/ (Pluggy e simulador), sync, /api/v1/finances/
 frontend/  SPA (Vite)
   src/app/            rotas, endereço, layout interno e provedores
@@ -792,10 +833,10 @@ frontend/  SPA (Vite)
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
   src/features/       sessão, Google, catálogo e dados de seção, perfil, foto, tema,
-                      cartões do Início, tarefas, compras e finanças
+                      cartões do Início, tarefas, compras, links, desejos e finanças
   src/pages/          telas
   src/styles/         tokens.css e estilos base
-  src/lib/            cliente da API, tema, contraste
+  src/lib/            cliente da API, tema, contraste e format.ts (moeda e datas em pt-BR)
 design_system/  referência visual gerada
 scripts/        checagens do projeto
 ```
