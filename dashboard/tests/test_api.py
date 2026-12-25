@@ -10,11 +10,13 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from base.tests.utils import make_user
+from bookmarks.models import Bookmark
 from dashboard import cards
 from sections import registry
 from sections import services as sections
 from shopping.models import ShoppingItem
 from todos.models import Todo
+from wishlist.models import WishlistItem
 
 URL = "/api/v1/dashboard/"
 
@@ -129,6 +131,82 @@ class DashboardApiTests(DashboardTestCase):
 
     def test_is_read_only(self) -> None:
         self.assertEqual(self.api.post(URL).status_code, 405)
+
+
+class BookmarkAndWishlistCardTests(DashboardTestCase):
+    """RF06: os cartões das seções da Sprint 7."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Fora da ordem do catálogo de propósito.
+        sections.set_enabled_sections(self.user, ["wishlist", "bookmarks", "todos", "shopping"])
+
+    def add(self, user: User, links: int, wishes: int) -> None:
+        for index in range(links):
+            Bookmark.objects.create(owner=user, title=f"l{index}", url="https://example.com")
+        for index in range(wishes):
+            WishlistItem.objects.create(owner=user, title=f"w{index}")
+
+    def card(self, key: str) -> dict[str, Any]:
+        return next(card for card in self.cards() if card["key"] == key)
+
+    def test_counts_only_the_records_of_the_user(self) -> None:
+        other = make_user("bruno@example.com", onboarding_completed_at=timezone.now())
+        self.add(self.user, links=3, wishes=2)
+        self.add(other, links=7, wishes=9)
+
+        self.assertEqual(
+            self.card("bookmarks"),
+            {
+                "key": "bookmarks",
+                "label": "Links úteis",
+                "icon": "link",
+                "path": "/links",
+                "count": 3,
+                "summary": "3 links",
+            },
+        )
+        self.assertEqual(
+            self.card("wishlist"),
+            {
+                "key": "wishlist",
+                "label": "Lista de desejos",
+                "icon": "heart",
+                "path": "/desejos",
+                "count": 2,
+                "summary": "2 itens",
+            },
+        )
+
+    def test_singular_and_zero(self) -> None:
+        self.add(self.user, links=1, wishes=1)
+        self.assertEqual(self.card("bookmarks")["summary"], "1 link")
+        self.assertEqual(self.card("wishlist")["summary"], "1 item")
+
+        Bookmark.objects.all().delete()
+        WishlistItem.objects.all().delete()
+
+        self.assertEqual(self.card("bookmarks")["summary"], "0 links")
+        self.assertEqual(self.card("wishlist")["summary"], "0 itens")
+
+    def test_the_order_is_the_catalog_one(self) -> None:
+        self.assertEqual(
+            [card["key"] for card in self.cards()],
+            ["shopping", "todos", "bookmarks", "wishlist"],
+        )
+
+    def test_a_disabled_section_has_no_card(self) -> None:
+        sections.set_enabled_sections(self.user, ["wishlist"])
+
+        self.assertEqual([card["key"] for card in self.cards()], ["wishlist"])
+
+    def test_the_queries_do_not_grow_with_the_records(self) -> None:
+        with self.assertNumQueries(5):  # seções ativas e um total por cartão
+            self.api.get(URL)
+        self.add(self.user, links=30, wishes=30)
+
+        with self.assertNumQueries(5):
+            self.api.get(URL)
 
 
 class CardRegistryTests(SimpleTestCase):
