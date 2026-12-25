@@ -393,8 +393,9 @@ python manage.py sync_finances
 O comando sai com código diferente de zero em erro, inclusive com a seção desativada. Ele não usa a
 espera de 5 minutos do botão.
 
-Quem já usava as Finanças precisa aplicar a migração `finances.0002` (passo 3) e clicar em
-**Atualizar** para trazer os investimentos e os empréstimos.
+Quem já usava as Finanças precisa aplicar a migração `finances.0002` e clicar em **Atualizar** para
+trazer os investimentos e os empréstimos. No modo A, se o `app` já está no ar, use
+`docker compose restart app`, que migra ao iniciar.
 
 **As seis guias.**
 

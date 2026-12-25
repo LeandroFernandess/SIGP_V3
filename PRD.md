@@ -3185,7 +3185,7 @@ As verificações do backend foram repetidas depois das correções (números em
 *Feito*
 
 - Dois modelos, a migração `finances.0002`, purga e impacto; leitura de `/investments` e `/loans` por `itemId`, na mesma transação tudo ou nada; `investments/`, `loans/` e os blocos novos do `summary/`; guias Investimentos e Empréstimos; patrimônio líquido, investimentos e empréstimos na Visão geral; J18.
-- Python 3.15.3, Node 26.15, npm 12.2.2. Nenhuma dependência nova; `.env` e a stack do Compose do autor não foram alterados.
+- Python 3.15.3, Node 26.15, npm 12.2.2. Nenhuma dependência nova; `.env` não foi alterado, e a stack do Compose do autor não foi parada, recriada nem migrada.
 
 *Formato*
 
@@ -3218,7 +3218,7 @@ As verificações do backend foram repetidas depois das correções (números em
 
 *Riscos e pendências*
 
-- **Antes de usar:** aplicar `finances.0002` (na stack do Compose, `docker compose up -d app` migra ao subir) e clicar em "Atualizar".
+- **Antes de usar:** aplicar `finances.0002` e clicar em "Atualizar". A stack do Compose monta o código e o `runserver` recarrega sozinho: o `app` já serve o código novo sobre o banco sem a migração (`showmigrations` confirma), e a tela Finanças deve falhar até lá (inferência; a tela não foi aberta nessa stack). `docker compose restart app` roda o `entrypoint.sh`, que migra; `up -d` sozinho não recria o contêiner.
 - **Campos sem fonte confirmada:** `totalRemainingAmount` e `nextInstallmentAmount` não aparecem na documentação pública nem no SDK da Pluggy; são lidos se vierem e podem ficar sempre vazios.
 - **Taxa de empréstimo:** a leitura como fração precisa ser conferida pelo autor no app do banco. A documentação e o SDK também divergem nos códigos de tipo e periodicidade da taxa ("AA" e `YEARLY`; os dois são aceitos).
 - Posição ou contrato que o provedor deixa de informar continua no espelho (a regra é não apagar), segue no patrimônio e pode manter uma dívida já quitada. Se o provedor trocar o id numa reconexão (não verificado), o item duplica.
