@@ -38,6 +38,7 @@ files = [
     "bookmarks",
     "wishlist",
     "reminders",
+    "documents",
     "finances",
     "scripts",
     "manage.py",
@@ -80,6 +81,7 @@ module = [
     "bookmarks.tests.*",
     "wishlist.tests.*",
     "reminders.tests.*",
+    "documents.tests.*",
     "finances.tests.*",
 ]
 disallow_untyped_defs = false
@@ -101,6 +103,7 @@ source = [
     "bookmarks",
     "wishlist",
     "reminders",
+    "documents",
     "finances",
     "scripts",
 ]

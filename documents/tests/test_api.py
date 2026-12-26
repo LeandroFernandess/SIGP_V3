@@ -43,6 +43,12 @@ EXPECTED_TYPES = {
 }
 KIND_LABELS = {"pdf": "PDF", "image": "Imagem", "document": "Documento", "spreadsheet": "Planilha"}
 
+
+def streamed(response: Any) -> bytes:
+    """Os bytes de uma resposta em fluxo (o cliente de teste não os tipa)."""
+    return b"".join(response.streaming_content)
+
+
 CATEGORIES = [
     ("personal", "Pessoal"),
     ("professional", "Profissional"),
@@ -463,7 +469,7 @@ class DownloadTests(DocumentApiTestCase):
         response = self.api.get(download(self.document))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(b"".join(response.streaming_content), self.content)
+        self.assertEqual(streamed(response), self.content)
         self.assertEqual(response["Content-Type"], "image/png")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
         self.assertEqual(response["Cache-Control"], "private, no-store")
@@ -475,7 +481,7 @@ class DownloadTests(DocumentApiTestCase):
         document = self.create(filename="nota fiscal.pdf")
 
         response = self.api.get(download(document))
-        b"".join(response.streaming_content)  # consumir fecha o arquivo
+        streamed(response)  # consumir fecha o arquivo
 
         self.assertEqual(response["Content-Disposition"], 'attachment; filename="nota fiscal.pdf"')
 
@@ -483,7 +489,7 @@ class DownloadTests(DocumentApiTestCase):
         Document.objects.filter(pk=self.document.pk).update(content_type="text/html")
 
         response = self.api.get(download(self.document))
-        b"".join(response.streaming_content)  # consumir fecha o arquivo
+        streamed(response)  # consumir fecha o arquivo
 
         self.assertEqual(response["Content-Type"], "image/png")
 
@@ -492,7 +498,7 @@ class DownloadTests(DocumentApiTestCase):
             download(self.document),
             HTTP_ACCEPT="text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         )
-        b"".join(response.streaming_content)  # consumir fecha o arquivo
+        streamed(response)  # consumir fecha o arquivo
 
         self.assertEqual(response.status_code, 200)
 
