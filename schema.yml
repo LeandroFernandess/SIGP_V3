@@ -3601,9 +3601,16 @@ components:
           items:
             $ref: '#/components/schemas/ExamChoice'
           readOnly: true
+        years:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+          description: Anos com coleta, do mais recente ao mais antigo.
       required:
       - exams
       - specialties
+      - years
     HistoryPoint:
       type: object
       description: Um resultado e o exame de onde veio.

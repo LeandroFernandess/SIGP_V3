@@ -577,6 +577,16 @@ class OptionsTests(HealthApiTestCase):
         )
         self.assertEqual(body["exams"][0]["id"], first.pk)
 
+    def test_the_years_of_the_persons_collections_newest_first(self) -> None:
+        """RF10.7: o filtro por ano só oferece anos que têm exame."""
+        self.assertEqual(self.api.get(OPTIONS).json()["years"], [])
+        other = make_person("bruno@example.com")
+        self.exam(owner=other, collected_on="2019-05-05")
+        for collected in ("2024-01-01", "2026-12-31", "2024-12-31", "2026-01-01"):
+            self.exam(collected)
+
+        self.assertEqual(self.api.get(OPTIONS).json()["years"], [2026, 2024])
+
 
 class CsrfTests(HealthApiTestCase):
     def test_every_write_requires_csrf(self) -> None:

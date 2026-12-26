@@ -255,7 +255,7 @@ class ComparePeriodsView(HealthView):
 
 
 class OptionsView(HealthView):
-    """Especialidades e exames que os filtros e seletores oferecem."""
+    """Especialidades, anos e exames que os filtros e seletores oferecem."""
 
     @extend_schema(operation_id="health_options_retrieve", responses=HealthOptionsSerializer)
     def get(self, request: Request) -> Response:
@@ -264,5 +264,6 @@ class OptionsView(HealthView):
         body = {
             "specialties": [{"value": name, "label": name} for name in services.specialties(user)],
             "exams": MedicalExam.objects.for_user(user).only("name", "collected_on"),
+            "years": services.years(user),
         }
         return Response(HealthOptionsSerializer(body).data)

@@ -1633,6 +1633,8 @@ export interface components {
         HealthOptions: {
             readonly specialties: components["schemas"]["Choice"][];
             readonly exams: components["schemas"]["ExamChoice"][];
+            /** @description Anos com coleta, do mais recente ao mais antigo. */
+            readonly years: number[];
         };
         /** @description Um resultado e o exame de onde veio. */
         HistoryPoint: {

@@ -170,6 +170,12 @@ def specialties(user: User) -> list[str]:
     return sorted(used, key=lambda name: (normalize_marker_name(name), name))
 
 
+def years(user: User) -> list[int]:
+    """Os anos em que a pessoa tem coleta, do mais recente ao mais antigo (RF10.7)."""
+    collected = MedicalExam.objects.for_user(user).dates("collected_on", "year", order="DESC")
+    return [day.year for day in collected]
+
+
 def markers(user: User, search: str = "") -> QuerySet[HealthMarker]:
     """Os marcadores da pessoa, por nome, com quantos resultados cada um tem."""
     queryset = HealthMarker.objects.for_user(user)

@@ -303,6 +303,11 @@ class HealthOptionsSerializer(serializers.Serializer[Any]):
 
     specialties = ChoiceSerializer(many=True, read_only=True)
     exams = ExamChoiceSerializer(many=True, read_only=True)
+    years = serializers.ListField(
+        child=serializers.IntegerField(),
+        read_only=True,
+        help_text="Anos com coleta, do mais recente ao mais antigo.",
+    )
 
 
 # --- Marcadores e histórico ---
