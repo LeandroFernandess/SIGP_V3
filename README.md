@@ -87,6 +87,24 @@ Variáveis das Finanças ([detalhes](#finanças)):
 | `FINANCES_OWNER_CODE` | `SIGP01` | Código do único superusuário que vê a seção |
 | `PLUGGY_SIMULATED` | `False` | **Só testes e E2E:** Pluggy de mentira com dados fictícios. Recusado com `DEBUG=False` |
 
+Variáveis da IA ([detalhes](#leitura-de-laudos-por-ia)):
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `AI_ENABLED` | `False` | Liga os recursos de IA |
+| `HEALTH_AI_ENABLED` | `False` | Liga a leitura de laudos (exige `AI_ENABLED`) |
+| `HEALTH_AI_DAILY_LIMIT` | `20` | Leituras de laudo por pessoa por dia |
+| `AI_DAILY_MESSAGE_LIMIT` | `100` | Mensagens por pessoa por dia (chat, sprint futura) |
+| `AI_TIMEOUT_SECONDS` | `50` | Tempo limite de cada chamada; fique abaixo dos 60 s do gunicorn |
+| `HERMES_API_KEY` | vazio | `API_SERVER_KEY` do container `hermes`; dela saem as chaves dos perfis |
+| `HERMES_PROVISION_KEY` | vazio | Chave entre o SIGP e o provisionador de perfis |
+| `HERMES_API_BASE_URL` | no Compose, `http://hermes:8642` | Hermes dos usuários |
+| `HERMES_PROVISION_URL` | no Compose, `http://hermes-provisioner:8643` | Provisionador |
+| `HERMES_DEFAULT_MODEL` | vazio | Modelo de um perfil quando o catálogo não tem padrão |
+| `HERMES_OWNER_API_BASE_URL` | vazio | Hermes pessoal do autor, usado só pelo `SIGP01` |
+| `HERMES_OWNER_API_KEY` | vazio | Chave do servidor de API dele |
+| `HERMES_SIMULATED` | `False` | **Só testes e E2E:** Hermes de mentira, sem rede. Recusado com `DEBUG=False` |
+
 Credenciais externas (Gmail, Hermes, GitHub) só são necessárias nas sprints que as usam. Sem as
 do Google, tudo funciona menos o botão "Continuar com Google". Qualquer variável aceita a forma `NOME_FILE`, apontando para um arquivo (Docker secret),
 que tem prioridade sobre `NOME`. O `.env` nunca é versionado.
@@ -104,6 +122,12 @@ docker compose up --build                                   # app :8000, db, fro
 docker compose exec app python manage.py createsuperuser    # PRIMEIRO usuário = SIGP01
 docker compose exec app python manage.py check_first_user
 ```
+
+O Compose exige `HERMES_API_KEY` e `HERMES_PROVISION_KEY` no `.env`, mesmo com a IA desligada
+(gere cada uma com `python -c "import secrets; print(secrets.token_urlsafe(48))"`), e sobe
+também os containers `hermes` e `hermes-provisioner`. Depois de atualizar o código, suba com
+`--build`: uma dependência nova não entra sozinha na imagem, e as migrações rodam quando o `app`
+reinicia.
 
 O banco do Compose é publicado em `127.0.0.1:5433`, para não disputar a porta 5432 com um
 PostgreSQL do sistema. Todas as portas ficam só em `127.0.0.1`.
@@ -342,6 +366,7 @@ A tela tem quatro visões: **Exames**, **Histórico**, **Comparar exames** e **C
   período (começa no ano passado contra o atual); dá para escolher os marcadores.
 - **Exclusão:** pede confirmação e apaga o exame, os resultados e o laudo. **Desativar a seção**
   apaga exames, resultados, marcadores e arquivos; o aviso diz quantos são.
+- **Leitura por IA:** opcional e desligada por padrão ([abaixo](#leitura-de-laudos-por-ia)).
 
 ### Documentos
 
@@ -587,6 +612,83 @@ recusado); o provedor pode responder HTTP 423 (limite operacional), e aí é ten
 | `GET /api/v1/finances/loans/` | Contratos de crédito, paginados |
 | `GET /api/v1/finances/sync/` | Situação da última tentativa |
 | `POST /api/v1/finances/sync/` | Sincroniza. 409 se outra está em andamento, 429 com `Retry-After` na espera, 502, 503 ou 504 em falha do provedor |
+
+## Leitura de laudos por IA
+
+Com a leitura ligada, o exame já salvo ganha o botão **"Ler valores com IA"**. As sugestões entram
+na tabela de revisão; linhas com problema (valor não numérico, unidade vazia, faixa invertida)
+aparecem marcadas com o motivo e não são salvas sem correção. **Nada é gravado** antes de a pessoa
+clicar em Salvar. A digitação manual continua valendo.
+
+Antes da primeira leitura, a tela pede dois consentimentos (usar a IA e, separado, dados de saúde),
+revogáveis em **Configurações → Privacidade**.
+
+**Como o laudo vai.** O servidor de API do Hermes **não aceita PDF**. O SIGP extrai o texto com
+`pypdf` (até 30.000 caracteres); se o PDF for escaneado (menos de 80 caracteres úteis), converte as
+páginas em imagem com `pypdfium2` (até 10 páginas, até 1.600 px no lado maior). Imagens são
+reduzidas e reenviadas sem metadados. É uma chamada só, e antes dela o SIGP confere que o Hermes de
+destino **não tem nenhuma ferramenta ligada**; se tiver, a leitura responde 503
+`ai_profile_unsafe` e o laudo não sai (um PDF pode trazer instruções escondidas).
+
+### Como ativar
+
+1. No `.env`: `AI_ENABLED=True`, `HEALTH_AI_ENABLED=True`, `HERMES_API_KEY` e
+   `HERMES_PROVISION_KEY`.
+2. `cp .env.hermes.example .env.hermes && chmod 600 .env.hermes` e preencha
+   `OPENCODE_ZEN_API_KEY`. Essa chave fica **só** nesse arquivo, lido pelo `hermes` e pelo
+   provisionador; o container do SIGP nunca a vê. Não use chave do plano Go.
+3. `docker compose up -d --build`.
+4. Tire as ferramentas do perfil padrão do container, que o SIGP não usa:
+
+   ```bash
+   docker compose exec -u 10000 hermes hermes config set platform_toolsets.api_server '[]'
+   docker compose exec -u 10000 hermes hermes config set agent.max_turns 6
+   docker compose exec -u 10000 hermes hermes config set plugins.disabled '["hermes-mobile-app-connector"]'
+   docker compose exec -u 10000 hermes hermes config set gateway.api_server.max_concurrent_runs 4
+   ```
+
+   Os perfis por usuário já nascem sem ferramentas. A última linha não foi testada contra o Hermes.
+5. Cadastre um modelo (não há admin ainda):
+
+   ```bash
+   docker compose exec app python manage.py ai_model add <id-no-zen> --pdf --image \
+     --zero-retention --default
+   docker compose exec app python manage.py ai_model list
+   ```
+
+   A leitura só usa modelo **ativo e de retenção zero**, do plano Zen (o `SIGP01` pode usar Go).
+   `--pdf` e `--image` dizem o que ele serve para ler; confirme a retenção na página do provedor.
+6. Confira o destino de alguém: `docker compose exec app python manage.py ai_check SIGP02`. Mostra
+   as ferramentas e skills do perfil e sai com erro se houver ferramenta habilitada.
+
+**Quem vai para onde.** Cada pessoa tem um perfil `sigp-u-<uuid>`, com chave própria derivada da
+`HERMES_API_KEY`, criado na primeira leitura e apagado ao revogar o uso de IA. Só o `SIGP01` usa o
+Hermes pessoal (`HERMES_OWNER_API_*`), que precisa ser alcançável **de dentro do container** (um
+Hermes que só escuta no `127.0.0.1` do host não é) e precisa ter as ferramentas do servidor de API
+desligadas. O destino é decidido no servidor, nunca pelo navegador.
+
+### Limites e custo
+
+- `HEALTH_AI_DAILY_LIMIT` leituras por pessoa por dia (fuso de São Paulo). Um limite próprio por
+  pessoa é o `AILimit`, hoje criado pelo `manage.py shell`. Contam as chamadas que chegaram ao
+  modelo, inclusive as que falharam ou estouraram o tempo.
+- Cada chamada grava os tokens em `AIUsage`, sem conteúdo.
+- **Medido** (antes desta sprint, no Hermes pessoal do autor, com um modelo Go): laudo em PNG, 15,4 s,
+  38.007 tokens de entrada e 620 de saída; só texto, 3,4 s e 18.483 de entrada. Esses números
+  incluem a persona e as ferramentas daquele Hermes.
+- **Pendente:** custo, tempo e precisão nos perfis do SIGP com modelos Zen e 5 a 10 laudos reais.
+  Sem eles, não há modelo recomendado nem preço por laudo.
+
+### API
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/v1/ai/status/` | `{ai_enabled, health_ai_enabled, ai_consented, health_ai_consented}` |
+| `PUT /api/v1/ai/consents/` | `{ai?, health_ai?}`; revogar `ai` revoga `health_ai` e apaga o perfil |
+| `POST /api/v1/health/exams/<id>/ai-read/` | Sugestões `{collected_on, name, lab, results, model, pages}`. 404 desligado ou exame de outra pessoa; 403 `ai_consent_required`; 422 `ai_report_unreadable`; 429 `ai_daily_limit`; 502/504 falha do provedor; 503 `ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe` |
+
+O log traz só `health.ai_read user=<id> exam=<id> pages=<n> tokens_in=<n> tokens_out=<n>
+status=<ok/erro>`.
 
 ## Arquivos privados
 
@@ -867,7 +969,8 @@ npm run test:e2e --prefix frontend                     # Playwright + axe em 375
 
 O E2E faz o build da SPA e sobe o Django e o Vite em `127.0.0.1:8000` e `:5173` (as portas
 precisam estar livres; pare a stack do Compose). O Django sobe com `testserver`, num banco
-descartável (`test_sigp_e2e`): as contas dos testes **não** entram no banco de desenvolvimento nem
+descartável (`test_sigp_e2e`), com o Hermes simulado, a leitura por IA ligada e o modelo de
+`frontend/e2e/ai-models.json`: as contas dos testes **não** entram no banco de desenvolvimento nem
 consomem códigos dele. As fotos enviadas vão para uma pasta temporária, não para `media/`. Ele também liga o Google simulado, então o E2E não precisa de credenciais
 nem de internet. As telas são testadas no Vite; `e2e/spa-shell.spec.ts` testa a página servida pelo
 Django (tema e CSP).
@@ -890,9 +993,11 @@ projeto Compose descartável (com a stack principal parada) e apague-o depois:
 ```bash
 docker compose stop
 GOOGLE_OAUTH_SIMULATED=true PLUGGY_SIMULATED=true FINANCES_OWNER_CODE=SIGP9999 \
-  docker compose -p sigp_e2e up -d --build
+  HERMES_SIMULATED=true AI_ENABLED=True HEALTH_AI_ENABLED=True \
+  docker compose -p sigp_e2e up -d --build app frontend db
 curl --retry 90 --retry-delay 2 --retry-all-errors -sf http://127.0.0.1:5173/health/   # espera migrar
-docker compose -p sigp_e2e exec app python manage.py loaddata frontend/e2e/finances-owner.json
+docker compose -p sigp_e2e exec app python manage.py loaddata frontend/e2e/finances-owner.json \
+  frontend/e2e/ai-models.json
 E2E_BASE_URL=http://127.0.0.1:5173 npm run test:e2e --prefix frontend
 docker compose -p sigp_e2e down -v
 docker compose start
@@ -990,6 +1095,8 @@ navegador continua com o último.
 | `manage.py migrate_with_lock` | `migrate` e `createcachetable` sob `pg_advisory_lock` (usado pelo `entrypoint.sh`) |
 | `manage.py check_first_user` | Falha se o `SIGP01` não for superusuário |
 | `manage.py sync_finances` | Sincroniza o Open Finance do dono ([Finanças](#finanças)); para o cron diário |
+| `manage.py ai_model add\|list\|set-default\|remove` | Catálogo de modelos de IA |
+| `manage.py ai_check <código>` | Confere o destino de IA de uma pessoa e que ele não tem ferramentas |
 
 ## Estrutura
 
@@ -1008,6 +1115,7 @@ bookmarks/ links úteis, /api/v1/bookmarks/
 wishlist/  lista de desejos, /api/v1/wishlist/
 reminders/ lembretes (vencimento e situação), /api/v1/reminders/
 finances/  Open Finance do dono: models, providers/ (Pluggy e simulador), sync, /api/v1/finances/
+ai/        catálogo de modelos, consentimentos, limites e uso; providers/ (Hermes e simulador), /api/v1/ai/
 frontend/  SPA (Vite)
   src/app/            rotas, endereço, layout interno e provedores
   src/tabs/           guias internas
@@ -1016,7 +1124,7 @@ frontend/  SPA (Vite)
   src/illustrations/  logo e ilustrações em SVG
   src/features/       sessão, Google, catálogo e dados de seção, perfil, foto, tema,
                       cartões do Início, tarefas, compras, renda, exames, documentos, links,
-                      desejos, lembretes e finanças
+                      desejos, lembretes, finanças e IA
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste e format.ts (moeda e datas em pt-BR)

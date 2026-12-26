@@ -1050,7 +1050,7 @@ Toda model de negócio herda de `OwnedModel`. As exceções são `User` (herda `
 | `BookBookmark` (studies) | `book` (FK, CASCADE), `page`, `label` | único `(book, page)` |
 | `BookTranslation` (studies) | `book` (FK, CASCADE), `page`, `target_language`, `source_hash`, `text` | único `(book, page, target_language, source_hash)` |
 | `ReadingSettings` (studies) | `theme` (`paper`/`sepia`/`night`), `font_size`, `line_height`, `column_width`, `font_family`, `default_mode` (`text`/`page`) | um por usuário |
-| `AIModelOption` (ai, sem dono) | `key`, `label`, `plan` (`zen`/`go`), `hermes_alias`, `accepts_pdf`, `accepts_image`, `retention_note`, `is_default`, `active` | editado só pelo `SIGP01` no admin |
+| `AIModelOption` (ai, sem dono) | `key`, `label`, `plan` (`zen`/`go`), `hermes_alias`, `accepts_pdf`, `accepts_image`, `zero_retention`, `retention_note`, `is_default`, `active` | editado só pelo `SIGP01` no admin |
 | `AILimit` (ai, sem dono) | `user` (opcional; vazio = geral), `daily_messages` | editado só no admin |
 | `AIAction` (ai) | `conversation`, `tool`, `target_type`, `target_id`, `status` (`proposed`/`confirmed`/`cancelled`/`failed`), `decided_at` | sem o conteúdo do registro |
 | `Bookmark` (bookmarks) | `title`, `url` (`URLField`, http/https), `category`, `description` | índice `(owner, category)` |
@@ -1584,6 +1584,11 @@ Criar um OAuth Client ("Web application") no Google Cloud Console. A URI de redi
 | `HERMES_API_KEY` | Chave do servidor de API do Hermes (`API_SERVER_KEY` do lado dele) | `<HERMES_API_KEY>` | Com IA ligada | secret |
 | `HERMES_OWNER_API_BASE_URL` | Endereço do Hermes pessoal do autor, usado só nas chamadas do `SIGP01` (RF23.6) | `http://<HERMES_OWNER_HOST>:<PORTA>` | Só com o RF23.6 | env |
 | `HERMES_OWNER_API_KEY` | Chave do servidor de API do Hermes pessoal do autor | `<HERMES_OWNER_API_KEY>` | Só com o RF23.6 | secret |
+| `HERMES_PROVISION_URL` | Endereço interno do provisionador de perfis | `http://hermes-provisioner:8643` | Com IA ligada | env |
+| `HERMES_PROVISION_KEY` | Chave entre o SIGP e o provisionador | `<HERMES_PROVISION_KEY>` | Com IA ligada | secret |
+| `HERMES_DEFAULT_MODEL` | Modelo de um perfil quando o catálogo não tem padrão | `<MODELO>` | Não | env |
+| `AI_TIMEOUT_SECONDS` | Tempo limite de cada chamada ao Hermes | `50` | Não | env |
+| `HERMES_SIMULATED` | Hermes de mentira, só para testes e E2E; recusado com `DEBUG=False` | `False` | Não | env |
 | `SIGP_METRICS_TOKEN` | Token só de leitura que o Hermes do autor usa em `GET /api/v1/admin/metrics/` | `<SIGP_METRICS_TOKEN>` | Só com o RF23.6 | secret |
 | `BOOK_MAX_UPLOAD_MB` | Tamanho máximo de um livro em PDF; abaixo do limite de upload por requisição do plano do Cloudflare (100 MB nos planos Free e Pro) | `90` `[A VALIDAR plano]` | Não | env |
 | `AI_DAILY_MESSAGE_LIMIT` | Mensagens por usuário por dia (chat + assistente) | `100` `[A VALIDAR]` | Não | env |
@@ -1710,7 +1715,7 @@ Esta seção trata os seis pontos críticos do prompt refinado e os riscos próp
 | Aspecto | Definição |
 |---|---|
 | Quando entra | Na V1 (D-29). O recurso fica atrás de `AI_ENABLED` e `HEALTH_AI_ENABLED`; desligado, a tela oferece só a digitação manual. |
-| Provedor e modelo | O Hermes da pessoa (D-30), com um modelo do OpenCode definido na D-33. Não confirmei se o servidor de API do Hermes repassa PDF e imagem ao modelo, nem se o modelo devolve JSON preso a um schema. Validar no início da Sprint 9C; se o PDF não passar, converter as páginas em imagem no servidor do SIGP (nova dependência) ou chamar o OpenCode Zen direto só para essa função `[A VALIDAR]`. |
+| Provedor e modelo | O Hermes da pessoa (D-30), com um modelo do OpenCode definido na D-33. **Validado antes da Sprint 9C:** o servidor de API do Hermes não aceita PDF (400 `unsupported_content_type`), aceita imagem inline e não tem `response_format`. O SIGP envia o texto extraído (`pypdf`) ou, num PDF escaneado, as páginas em PNG ou JPEG (`pypdfium2`), e valida o JSON pelo serializer. A chamada direta ao OpenCode Zen não é usada. |
 | Custo por laudo | Não estimado: depende do número de páginas, do modelo e do plano do OpenCode usado (limite do Go ou preço do Zen). Medir em 5 a 10 laudos reais antes de fechar a D-33 `[A VALIDAR]`. |
 | Fluxo | O backend lê o arquivo do armazenamento privado e faz **uma chamada** ao modelo, sem ferramentas e sem navegação, com um JSON Schema fixo (data da coleta, laboratório, nome do exame, lista de resultados com marcador, valor, unidade, faixa mínima e máxima, página). O resultado é validado pelo serializer (números, unidades, faixa) antes de voltar para a tela como sugestão. |
 | Revisão humana | Obrigatória. Nenhum valor sugerido é gravado sem confirmação da pessoa. Linhas com valor não numérico ou sem unidade aparecem marcadas para conferência. |
@@ -1740,7 +1745,7 @@ flowchart LR
     HO -->|"ferramentas do SIGP, dados do SIGP01"| APP
 ```
 
-**1. Hermes dos usuários (D-35 e D-36, decididas: A).** Um container `hermes` próprio do SIGP, na rede interna do stack (`sigp_internal`), sem porta publicada no host, com os dados em volume próprio (`hermes_data`) e separado da instalação pessoal do autor. Cada usuário tem um perfil (`sigp-u-<user_uuid>`, nunca o código nem o e-mail), com memória e sessões só dele. O perfil é criado quando a pessoa aceita o termo da IA e apagado com a conta ou com a desativação da seção IA. Um serviço de provisionamento mínimo dentro do container aceita só criar e apagar perfis, com chave própria; o SIGP nunca ganha acesso de shell `[A VALIDAR na Sprint 9C: criação de perfis sem interação e roteamento pelo prefixo /p/<perfil>/]`. O Hermes é single-owner (cada perfil tem um único dono), por isso um perfil por usuário. O container `hermes` não recebe credenciais do ERP (`DATABASE_URL`, chaves de storage ou secrets), e o Postgres não publica porta no host. O servidor de API fica só na rede interna: não se usa `API_SERVER_HOST=0.0.0.0` (a exposição externa exigiria isso e uma chave de no mínimo 8 caracteres) e `API_SERVER_CORS_ORIGINS` fica vazio; o navegador nunca chama o Hermes, só o backend do SIGP com `HERMES_API_KEY`. O servidor é habilitado por `API_SERVER_ENABLED=true` + `API_SERVER_KEY` e sobe com `hermes gateway` na porta 8642; `GET /v1/toolsets` e `GET /v1/skills` conferem ferramentas e capacidades sem chamar o modelo, e o limite de runs simultâneos é `gateway.api_server.max_concurrent_runs` (padrão 10) `[A VALIDAR valor para a VPS]`.
+**1. Hermes dos usuários (D-35 e D-36, decididas: A).** Um container `hermes` próprio do SIGP, na rede interna do stack (`sigp_internal`), sem porta publicada no host, com os dados em volume próprio (`hermes_data`) e separado da instalação pessoal do autor. Cada usuário tem um perfil (`sigp-u-<user_uuid>`, nunca o código nem o e-mail), com memória e sessões só dele. O perfil é criado quando a pessoa aceita o termo da IA e apagado com a conta ou com a desativação da seção IA. Um serviço de provisionamento mínimo dentro do container aceita só criar e apagar perfis, com chave própria; o SIGP nunca ganha acesso de shell (criação de perfis sem interação e roteamento por `/p/<perfil>/` validados antes da Sprint 9C). O Hermes é single-owner (cada perfil tem um único dono), por isso um perfil por usuário. O container `hermes` não recebe credenciais do ERP (`DATABASE_URL`, chaves de storage ou secrets), e o Postgres não publica porta no host. O servidor de API fica só na rede interna: `API_SERVER_HOST=0.0.0.0` vale só dentro do container, para o `app` alcançá-lo (revisto na Sprint 9C), sem nenhuma porta publicada, e `API_SERVER_CORS_ORIGINS` fica vazio; o navegador nunca chama o Hermes, só o backend do SIGP com `HERMES_API_KEY`. O servidor é habilitado por `API_SERVER_ENABLED=true` + `API_SERVER_KEY` e sobe com `hermes gateway` na porta 8642; `GET /v1/toolsets` e `GET /v1/skills` conferem ferramentas e capacidades sem chamar o modelo, e o limite de runs simultâneos é `gateway.api_server.max_concurrent_runs` (padrão 10) `[A VALIDAR valor para a VPS]`.
 
 **2. Agente do `SIGP01` (D-37, decidida).** É o Hermes pessoal do autor, que fica fora do container e também cuida da vida pessoal dele. As conversas do `SIGP01` no SIGP vão para ele, por um endereço e uma chave próprios (`HERMES_OWNER_API_*`). Regras:
 - Só a sessão do `SIGP01` usa esse caminho; o SIGP escolhe o destino pelo usuário autenticado no servidor, nunca por um campo enviado pelo navegador.
@@ -3754,19 +3759,65 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 **Bloqueios:** nenhum (D-29, D-30, D-33, D-35 e D-36 decididas).
 
 - [ ] Serviço `hermes` em container no `docker-compose.yml` de desenvolvimento e no stack, só na rede interna, volume `hermes_data`, servidor de API habilitado por `API_SERVER_ENABLED` + `API_SERVER_KEY`, `API_SERVER_CORS_ORIGINS` vazio, provedor OpenCode Zen, ferramentas restritas (§15.10.4), `agent.max_turns` baixo e `gateway.api_server.max_concurrent_runs` definido; serviço de provisionamento de perfis
-- [ ] Caminho até o Hermes pessoal do autor só para o `SIGP01` (§15.10.2), validado com um teste de que outro usuário nunca chega a ele
+- [x] Caminho até o Hermes pessoal do autor só para o `SIGP01` (§15.10.2), validado com um teste de que outro usuário nunca chega a ele — `ai/providers/destinations.py` e `ai/tests/test_providers.py`; o caminho de rede real até o host está pendente (ver *Decisões da execução*)
 - [ ] Validar com chamadas reais: criação, uso e exclusão de perfis por usuário, restrição de ferramentas, entrega das ferramentas do SIGP (MCP ou requisição), envio de PDF e imagem, saída em JSON e tempo de resposta; registrar em "Decisões da execução"
 - [ ] Medir custo, tempo e precisão com 5 a 10 laudos reais em 2 ou 3 modelos Zen e registrar quais entram no catálogo inicial com `accepts_pdf`
-- [ ] App `ai`: `ai/providers.py` (cliente do Hermes, destino escolhido pelo usuário autenticado, tempo limite, tratamento de erro e recusa, chaves lidas de secret), provisionamento e exclusão do perfil, `AIModelOption`, `AILimit`, `AIUsage`
-- [ ] Consentimentos `ai_consented_at` e `health_ai_consented_at` (telas, endpoints, revogação em Configurações → Privacidade) e texto da política `[A VALIDAR jurídico]`
-- [ ] `health/ai.py`: JSON Schema da extração e validação da resposta pelo serializer
-- [ ] Endpoint `POST /api/v1/health/exams/<id>/ai-read/` com limite diário, `AI_ENABLED`/`HEALTH_AI_ENABLED` e consentimento de saúde
-- [ ] Tela: botão "Ler valores com IA", progresso, sugestões na tabela de revisão da Sprint 9B
-- [ ] Registro de uso (tokens por chamada) sem conteúdo
-- [ ] **Testes:** CA-10.11 a CA-10.16, CA-16.9, CA-16.16 e CA-16.17 com o Hermes simulado; consultar `/v1/toolsets` e `/v1/skills`; E2E: enviar laudo → ler com IA (simulado) → corrigir uma linha → confirmar, com axe
-- [ ] README: como ativar a leitura por IA, variáveis, limite diário e custo medido
+- [x] App `ai`: `ai/providers.py` (cliente do Hermes, destino escolhido pelo usuário autenticado, tempo limite, tratamento de erro e recusa, chaves lidas de secret), provisionamento e exclusão do perfil, `AIModelOption`, `AILimit`, `AIUsage`
+- [x] Consentimentos `ai_consented_at` e `health_ai_consented_at` (telas, endpoints, revogação em Configurações → Privacidade) e texto da política `[A VALIDAR jurídico]` — o texto segue `[A VALIDAR jurídico]`
+- [x] `health/ai.py`: JSON Schema da extração e validação da resposta pelo serializer
+- [x] Endpoint `POST /api/v1/health/exams/<id>/ai-read/` com limite diário, `AI_ENABLED`/`HEALTH_AI_ENABLED` e consentimento de saúde
+- [x] Tela: botão "Ler valores com IA", progresso, sugestões na tabela de revisão da Sprint 9B
+- [x] Registro de uso (tokens por chamada) sem conteúdo
+- [x] **Testes:** CA-10.11 a CA-10.16, CA-16.9, CA-16.16 e CA-16.17 com o Hermes simulado; consultar `/v1/toolsets` e `/v1/skills`; E2E: enviar laudo → ler com IA (simulado) → corrigir uma linha → confirmar, com axe — `ai/tests/`, `health/tests/test_ai_*.py`, `tests/ai.test.tsx` e `e2e/ai.spec.ts`; `/v1/toolsets` e `/v1/skills` contra o simulador; a parte *Manual* de CA-16.9, 16.16 e 16.17 está pendente
+- [x] README: como ativar a leitura por IA, variáveis, limite diário e custo medido
 
 **Entrega:** a pessoa envia o laudo, recebe os valores sugeridos e confirma com poucos ajustes.
+
+**Decisões da execução (Sprint 9C):** executada em 2026-12-26 na mesma VPS, sem `sudo`, a partir de `0aa6ba2` (1.132 testes Django e 1.018 no Vitest verdes). Sem `git push`. Commits: `ecd64c4`, `2c7fa41`, `0b74ae0`, `6df8423`, `f9f5a49`, `94beced`, `0e06dc7`, `19b0874` e o deste registro. Os fatos sobre o Hermes 1.1.1 (imagem fixada por digest no Compose) vieram dos testes do autor antes da sprint e **não** foram repetidos aqui.
+
+*Ambiente*
+
+- **Nenhum `docker compose up/down/restart`**, só `config -q` e consultas de leitura. Nenhum container `hermes` foi iniciado; nada em `~/.hermes` nem no host.
+- A stack de desenvolvimento monta o repositório: o `app` parou de responder quando o código passou a importar `pypdfium2`, ausente da imagem antiga, e o banco dela não tem `accounts.0005` nem `ai.0001`. Ambos se resolvem com `docker compose up -d --build`.
+- E2E com `testserver` e Vite em portas próprias (18019 e 15189) e banco `test_sigp_ai_e2e`.
+
+*Decisões fora do enunciado*
+
+- **Retenção zero:** `AIModelOption.zero_retention`; a leitura de laudos só usa modelo com essa marca (§15.10.3). Quem cadastra responde por ela.
+- **Data e versão do aceite** (§15.10.5): `User.ai_consent_version` e `health_ai_consent_version`.
+- **Ferramentas conferidas antes de cada envio:** com qualquer toolset ligado no destino, 503 `ai_profile_unsafe` e o laudo não sai. Vale para o Hermes pessoal do autor, que só passa a ler laudos com o servidor de API sem ferramentas (§15.10.2).
+- **Consentimento conferido duas vezes:** na entrada e de novo antes do envio.
+- **Limite diário:** conta a chamada que chegou ao modelo, mesmo com falha; recusa e falta de conexão não contam. A desativação da seção IA mantém o uso do dia, para não zerar o limite.
+- **Modelo:** o SIGP envia o apelido e também grava o modelo escolhido como padrão do perfil. Não confirmei que o Hermes aplica `model_routes` definidas no perfil.
+- **Revogar com o recurso desligado** continua possível (LGPD, art. 8º, §5º); só ligar fica bloqueado.
+- **Seção inativa:** o `ai-read` responde 404, como no enunciado; o RF03.7 pede 403 `section_inactive` nos demais endpoints.
+- **Código novo de erro:** 422 `ai_report_unreadable` para arquivo protegido ou corrompido.
+- **Tela:** o laboratório lido só preenche o campo vazio; uma data de coleta diferente é apontada, sem sobrescrever. A leitura vale para o laudo salvo.
+- **Compose:** `AI_ENABLED` e `HEALTH_AI_ENABLED` também em `environment`; o modelo padrão chega ao provisionador como `SIGP_DEFAULT_MODEL`, porque `environment` vazio apagaria o `env_file`.
+- **Política de privacidade:** ganhou a seção de IA **sem** mudar `PRIVACY_POLICY_VERSION`. O envio tem aceite próprio; se o jurídico quiser novo aceite geral, basta mudar a versão `[A VALIDAR jurídico]`.
+- **`ConfirmModal`:** confirmar dentro de um formulário também o enviava (o portal não isola eventos no React). Corrigido.
+- **CA-10.15 no E2E:** a stack sobe com a leitura ligada e o caso intercepta `GET /ai/status/`; o 404 do endpoint é coberto no backend.
+
+*Verificações*
+
+- Backend: **1.266 testes** (antes, 1.132), cobertura 99% no total e 98% em `ai`, `health` e `scripts`. `ruff check`, `ruff format --check`, `mypy` (338 arquivos), `check`, `makemigrations --check`, `spectacular --validate --fail-on-warn`, `api:types` sem drift, `pip-audit` do `requirements.txt` (só a exceção já registrada), `check_svg_only.py` e `docker compose config -q` limpos.
+- Frontend: **1.040 no Vitest** (antes, 1.018); 97,92% instruções, 91,16% ramos, 98,2% funções, 99,02% linhas. ESLint, Prettier, `tsc`, `design:check`, `npm audit --omit=dev` (zero) e build com 170,69 kB de JS inicial (gzip; teto de 200).
+- E2E no host: **205 passaram, 2 pulados, 1 falhou e 1 não rodou** por causa da falha. A falha foi a J17 das Finanças (59 px de rolagem em 375 px, a instabilidade já registrada); J17 e J18 passaram ao repetir em banco novo. `e2e/ai.spec.ts`: 9 casos (3 × 375, 768 e 1280 px, com axe e tema escuro).
+- CI não executado (sem push).
+
+*Pendências*
+
+- Custo, tempo e precisão com 5 a 10 laudos reais em modelos Zen (não há `OPENCODE_ZEN_API_KEY` no host). Sem isso, não há catálogo inicial.
+- Containers `hermes` e `hermes-provisioner` nunca subiram juntos por este código: criação de perfil, derivação da chave e `model_routes` só foram testadas com dublês.
+- Caminho de rede até o Hermes pessoal do autor (o que só escuta no `127.0.0.1` do host não é alcançável do container) e a restrição de ferramentas dele.
+- Perfil padrão do container e `gateway.api_server.max_concurrent_runs`: comandos no README, não automatizados.
+- Serviço no stack de produção (Sprint 13), exclusão do perfil junto com a conta (Sprint 11), admin de `AILimit` e do catálogo (Sprint 11F), revisão jurídica do texto.
+- Parte *Manual* de CA-16.9, CA-16.16 e CA-16.17, e validação visual do autor.
+
+*Achados de segurança e desempenho*
+
+- A leitura é síncrona e o gunicorn tem 3 processos × 2 threads: seis leituras lentas ao mesmo tempo ocupam o app inteiro.
+- O que falha antes da chamada (arquivo ilegível, Hermes fora do ar) não conta no limite; uma conta pode repetir a conversão de um PDF de 10 páginas sem teto.
 
 ---
 

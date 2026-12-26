@@ -20,7 +20,10 @@ services:
       # Finanças: Pluggy de mentira (só testes) e o código do dono.
       PLUGGY_SIMULATED: ${PLUGGY_SIMULATED:-false}
       FINANCES_OWNER_CODE: ${FINANCES_OWNER_CODE:-SIGP01}
-      # IA: o SIGP fala com o Hermes e com o provisionador pela rede interna.
+      # IA: os interruptores (do ambiente ou do .env; desligados por padrão) e o caminho até
+      # o Hermes e o provisionador, pela rede interna.
+      AI_ENABLED: ${AI_ENABLED:-False}
+      HEALTH_AI_ENABLED: ${HEALTH_AI_ENABLED:-False}
       HERMES_API_BASE_URL: ${HERMES_API_BASE_URL:-http://hermes:8642}
       HERMES_PROVISION_URL: ${HERMES_PROVISION_URL:-http://hermes-provisioner:8643}
       # Hermes de mentira, só para testes e E2E.
