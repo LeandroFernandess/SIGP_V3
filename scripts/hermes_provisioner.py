@@ -1,0 +1,339 @@
+"""Provisionador de perfis do Hermes dos usuários do SIGP (PRD §15.10.1).
+
+Roda no container ``hermes-provisioner``, com o Python da imagem do Hermes e só a biblioteca
+padrão. Faz duas coisas, com chave própria: cria (ou atualiza) e apaga perfis
+``sigp-u-<uuid>``. O SIGP não ganha shell no container.
+
+Cada perfil nasce sem ferramentas, sem skills e sem credenciais copiadas; a chave de API
+dele é derivada da ``HERMES_API_KEY`` (o SIGP chega à mesma, sem guardá-la). Nenhuma chave,
+cabeçalho ou corpo de pedido vai para o log: só o evento, o nome do perfil e o resultado.
+
+A imagem do Hermes pode ter um Python mais antigo que o do SIGP: este arquivo é escrito
+para o 3.11 (ver ``per-file-target-version`` no ``pyproject.toml``).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+PORT = 8643
+#: O CLI está no PATH da imagem.
+CLI = "hermes"
+CLI_TIMEOUT = 60
+#: Folga para as rotas de um catálogo grande.
+MAX_BODY = 256 * 1024
+MAX_ROUTES = 100
+#: Loop de agente curto: cada volta é uma chamada paga ao modelo (§15.10.7).
+MAX_TURNS = 6
+ZEN_PROVIDER = "opencode-zen"
+NAME_PATTERN = re.compile(r"sigp-u-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+MODEL_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}")
+#: Segredos que o CLI do Hermes não precisa ver.
+_HIDDEN_FROM_CLI = ("HERMES_PROVISION_KEY", "HERMES_API_KEY", "OPENCODE_ZEN_API_KEY")
+
+Runner = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+@dataclass(frozen=True)
+class Settings:
+    """O que o ambiente do container informa."""
+
+    provision_key: str
+    api_key: str
+    data_dir: Path
+    zen_key: str
+    default_model: str
+
+    @classmethod
+    def from_env(cls, env: Mapping[str, str]) -> Settings:
+        """Lê o ambiente; sem as duas chaves o serviço não sobe.
+
+        ``SIGP_DEFAULT_MODEL`` vem do ``.env`` pelo Compose e ``HERMES_DEFAULT_MODEL`` do
+        ``.env.hermes``: nomes diferentes porque ``environment`` vazio apagaria o ``env_file``.
+        """
+        provision_key = env.get("HERMES_PROVISION_KEY", "")
+        api_key = env.get("HERMES_API_KEY", "")
+        if not provision_key or not api_key:
+            raise SystemExit("Defina HERMES_PROVISION_KEY e HERMES_API_KEY.")
+        return cls(
+            provision_key=provision_key,
+            api_key=api_key,
+            data_dir=Path(env.get("HERMES_HOME") or "/opt/data"),
+            zen_key=env.get("OPENCODE_ZEN_API_KEY", "").strip(),
+            default_model=env.get("SIGP_DEFAULT_MODEL") or env.get("HERMES_DEFAULT_MODEL", ""),
+        )
+
+
+def valid_name(name: str) -> bool:
+    """Só ``sigp-u-<uuid em minúsculas>``: o nome vira pasta, argumento e linha de log."""
+    return NAME_PATTERN.fullmatch(name) is not None
+
+
+def valid_model(value: object) -> bool:
+    """Id de modelo ou apelido sem espaço, aspas nem quebra de linha."""
+    return isinstance(value, str) and MODEL_PATTERN.fullmatch(value) is not None
+
+
+def valid_routes(routes: object) -> bool:
+    """``{apelido: {"model": <id>, "provider": "opencode-zen"}}``, e nada além."""
+    if not isinstance(routes, dict) or len(routes) > MAX_ROUTES:
+        return False
+    return all(
+        valid_model(alias)
+        and isinstance(route, dict)
+        and set(route) == {"model", "provider"}
+        and valid_model(route["model"])
+        and route["provider"] == ZEN_PROVIDER
+        for alias, route in routes.items()
+    )
+
+
+def profile_key(api_key: str, name: str) -> str:
+    """``API_SERVER_KEY`` do perfil; igual a ``ai.providers.destinations.profile_key``."""
+    return hmac.new(api_key.encode(), f"sigp-profile:{name}".encode(), hashlib.sha256).hexdigest()
+
+
+def profile_config(model: str, routes: Mapping[str, Any]) -> str:
+    """O ``config.yaml`` do perfil: sem ferramentas e com o loop curto.
+
+    Escrito como JSON, que é YAML válido: assim não há dependência de uma biblioteca de YAML.
+    """
+    config: dict[str, Any] = {
+        "_config_version": 61,
+        "model": {"provider": ZEN_PROVIDER},
+        "agent": {"max_turns": MAX_TURNS, "disabled_toolsets": ["mobile_device"]},
+        "platform_toolsets": {"api_server": []},
+        "plugins": {"disabled": ["hermes-mobile-app-connector"]},
+    }
+    if model:
+        config["model"] = {"default": model, "provider": ZEN_PROVIDER}
+    if routes:
+        config["platforms"] = {"api_server": {"extra": {"model_routes": dict(routes)}}}
+    return json.dumps(config, indent=2, sort_keys=True) + "\n"
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+
+
+def _write(path: Path, content: str) -> None:
+    """Troca o arquivo de uma vez, legível só pelo dono; sem mudança, não toca."""
+    if _read(path) == content:
+        return
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".sigp-")
+    with os.fdopen(handle, "w", encoding="utf-8") as stream:
+        stream.write(content)
+    os.replace(temporary, path)
+
+
+def _merged_env(current: str, values: Mapping[str, str]) -> str:
+    """As linhas do ``.env`` do perfil, com ``values`` no lugar das anteriores."""
+    kept = [line for line in current.splitlines() if line.split("=", 1)[0].strip() not in values]
+    return "\n".join([*kept, *(f"{name}={value}" for name, value in values.items())]) + "\n"
+
+
+class Profiles:
+    """Os perfis no volume do Hermes, criados e apagados pelo CLI dele."""
+
+    def __init__(self, settings: Settings, run: Runner) -> None:
+        """``run`` é ``subprocess.run`` (trocado nos testes)."""
+        self.settings = settings
+        self.run = run
+        # Um por vez: dois pedidos do mesmo nome não correm o CLI juntos.
+        self.lock = threading.Lock()
+
+    def folder(self, name: str) -> Path:
+        """Devolve a pasta do perfil no volume."""
+        return self.settings.data_dir / "profiles" / name
+
+    def _cli(self, *args: str) -> bool:
+        env = {key: value for key, value in os.environ.items() if key not in _HIDDEN_FROM_CLI}
+        env["HOME"] = str(self.settings.data_dir)
+        try:
+            result = self.run(
+                [CLI, "profile", *args],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=CLI_TIMEOUT,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            print(f"profile.cli_failed reason={type(error).__name__}", flush=True)
+            return False
+        return result.returncode == 0
+
+    def ensure(self, name: str, model: str, routes: Mapping[str, Any]) -> str:
+        """Cria o perfil se faltar e grava configuração e chaves. Devolve o que fez."""
+        with self.lock:
+            folder = self.folder(name)
+            existed = folder.is_dir()
+            if not existed and not self._cli("create", name, "--no-skills", "--no-credentials"):
+                return "failed"
+            values = {"API_SERVER_KEY": profile_key(self.settings.api_key, name)}
+            if self.settings.zen_key:
+                # Um perfil só lê a chave do modelo do próprio ``.env``.
+                values["OPENCODE_ZEN_API_KEY"] = self.settings.zen_key
+            try:
+                _write(
+                    folder / "config.yaml",
+                    profile_config(model or self.settings.default_model, routes),
+                )
+                _write(folder / ".env", _merged_env(_read(folder / ".env"), values))
+            except OSError:
+                return "failed"
+            return "updated" if existed else "created"
+
+    def delete(self, name: str) -> str:
+        """Apaga o perfil e a memória dele."""
+        with self.lock:
+            if not self.folder(name).is_dir():
+                return "missing"
+            return "deleted" if self._cli("delete", "-y", name) else "failed"
+
+
+class Handler(BaseHTTPRequestHandler):
+    """``GET /health``, ``POST /profiles`` e ``DELETE /profiles/<nome>``."""
+
+    server: Server
+    #: Uma conexão parada não prende uma thread para sempre.
+    timeout = 10
+    server_version = "sigp-provisioner"
+    sys_version = ""
+
+    def log_message(self, format: str, *args: Any) -> None:
+        """Nada de linha de requisição: só os eventos do próprio serviço."""
+
+    def _reply(self, status: int, body: Mapping[str, str] | None = None) -> None:
+        content = json.dumps(body).encode() if body is not None else b""
+        self.send_response(status)
+        if body is not None:
+            self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
+    def _body(self) -> bytes:
+        """O corpo do pedido; vazio se faltar o tamanho ou ele passar do teto."""
+        length = self.headers.get("Content-Length", "")
+        if not length.isascii() or not length.isdigit() or int(length) > MAX_BODY:
+            return b""
+        return self.rfile.read(int(length))
+
+    def _authorized(self) -> bool:
+        sent = self.headers.get("Authorization", "").encode("latin-1", "replace")
+        expected = f"Bearer {self.server.profiles.settings.provision_key}".encode()
+        return hmac.compare_digest(sent, expected)
+
+    def do_GET(self) -> None:
+        """Só a saúde do serviço, sem chave."""
+        if self.path == "/health":
+            self._reply(200, {"status": "ok"})
+        else:
+            self._reply(404 if self._authorized() else 401)
+
+    def do_POST(self) -> None:
+        """Cria ou atualiza um perfil; a chave dele nunca é devolvida."""
+        content = self._body()
+        if not self._authorized():
+            self._reply(401, {"error": "unauthorized"})
+            return
+        if self.path != "/profiles":
+            self._reply(404, {"error": "not_found"})
+            return
+        try:
+            data = json.loads(content)
+        except (ValueError, RecursionError):
+            data = None
+        if not isinstance(data, dict):
+            self._reply(400, {"error": "invalid_body"})
+            return
+        name = data.get("name")
+        model = data.get("default_model") or ""
+        routes = data.get("model_routes") or {}
+        if not (isinstance(name, str) and valid_name(name)):
+            self._reply(400, {"error": "invalid_name"})
+            return
+        if (model and not valid_model(model)) or not valid_routes(routes):
+            self._reply(400, {"error": "invalid_model"})
+            return
+        outcome = self.server.profiles.ensure(name, model, routes)
+        print(f"profile.create name={name} status={outcome}", flush=True)
+        if outcome == "failed":
+            self._reply(500, {"error": "profile_failed"})
+            return
+        self._reply(201 if outcome == "created" else 200, {"name": name, "status": outcome})
+
+    def do_DELETE(self) -> None:
+        """Apaga um perfil."""
+        if not self._authorized():
+            self._reply(401, {"error": "unauthorized"})
+            return
+        prefix, _, name = self.path.rpartition("/")
+        if prefix != "/profiles" or not valid_name(name):
+            self._reply(404, {"error": "not_found"})
+            return
+        outcome = self.server.profiles.delete(name)
+        print(f"profile.delete name={name} status={outcome}", flush=True)
+        if outcome == "deleted":
+            self._reply(204)
+        elif outcome == "missing":
+            self._reply(404, {"error": "not_found"})
+        else:
+            self._reply(500, {"error": "profile_failed"})
+
+
+class Server(ThreadingHTTPServer):
+    """O servidor com os perfis que ele administra."""
+
+    daemon_threads = True
+
+    def __init__(self, address: tuple[str, int], profiles: Profiles) -> None:
+        """Abre a porta."""
+        self.profiles = profiles
+        super().__init__(address, Handler)
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """Sem traceback: ele poderia trazer pedaços do pedido."""
+        print(f"request.failed reason={type(sys.exception()).__name__}", flush=True)
+
+
+def make_server(
+    settings: Settings,
+    *,
+    # Só a rede interna do Compose alcança o container; nenhuma porta é publicada.
+    address: tuple[str, int] = ("0.0.0.0", PORT),  # noqa: S104
+    run: Runner = subprocess.run,
+) -> Server:
+    """O provisionador pronto para ``serve_forever``."""
+    return Server(address, Profiles(settings, run))
+
+
+def main() -> None:
+    """Sobe o serviço."""
+    settings = Settings.from_env(os.environ)
+    # Como PID 1 do container, o SIGTERM sem tratador seria ignorado.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    print(f"provisioner.start port={PORT}", flush=True)
+    make_server(settings).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
