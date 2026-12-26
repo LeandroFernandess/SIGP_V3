@@ -20,7 +20,8 @@ export interface ListProps<Row> {
   caption: string;
   columns: readonly ListColumn<Row>[];
   rows: readonly Row[];
-  rowKey: (row: Row) => string | number;
+  /** Única entre as linhas; a posição serve quando os dados podem se repetir. */
+  rowKey: (row: Row, index: number) => string | number;
   /** Botões de cada linha. */
   actions?: (row: Row) => ReactNode;
   loading?: boolean;
@@ -79,8 +80,8 @@ export function List<Row>({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {rows.map((row) => (
-              <tr key={rowKey(row)} className="hover:bg-surface-soft">
+            {rows.map((row, index) => (
+              <tr key={rowKey(row, index)} className="hover:bg-surface-soft">
                 {columns.map((column) => (
                   <td key={column.key} className={cx("px-4 py-3", column.className)}>
                     {column.render(row)}
@@ -93,9 +94,9 @@ export function List<Row>({
         </table>
       </div>
       <ul aria-label={caption} className="flex flex-col gap-3 md:hidden">
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <li
-            key={rowKey(row)}
+            key={rowKey(row, index)}
             className="rounded-md border border-border bg-surface p-4 shadow-sm"
           >
             <dl className="flex flex-col gap-1">

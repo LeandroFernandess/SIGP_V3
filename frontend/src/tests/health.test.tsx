@@ -4,7 +4,7 @@
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { oneYearBefore, today } from "../lib/format";
 import {
@@ -797,6 +797,34 @@ describe("comparar exames", () => {
     const units = await row("Colesterol", name);
     expect(units.textContent).toContain("Unidades diferentes");
     expect(units.textContent).toContain("5,2 mmol/L");
+  });
+
+  it("o marcador repetido no exame, na mesma unidade, vira duas linhas sem chave repetida", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const repeated = (a: string, b: string) => ({
+      marker_id: 5,
+      marker: "Glicose",
+      a: side(a),
+      b: side(b),
+      difference: "1.0000",
+      difference_percent: "1.1",
+      units_differ: false,
+    });
+    const rows = [repeated("92.0000", "93.0000"), repeated("140.0000", "141.0000")];
+    start({ [COMPARE]: json(200, { ...comparison, rows }) }, "/exames?ver=comparar");
+
+    await choose("Exame A", "2");
+    await choose("Exame B", "1");
+
+    const lines = within(await table("Comparação entre os exames")).getAllByRole("row", {
+      name: /Glicose/,
+    });
+    expect(lines.map((line) => line.textContent)).toEqual([
+      expect.stringContaining("92 mg/dL"),
+      expect.stringContaining("140 mg/dL"),
+    ]);
+    expect(errors.mock.calls.filter((call) => String(call[0]).includes("same key"))).toEqual([]);
+    errors.mockRestore();
   });
 
   it("os seletores mostram a data e o nome", async () => {

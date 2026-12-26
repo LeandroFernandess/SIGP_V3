@@ -118,7 +118,8 @@ export function CompareExams() {
           caption="Comparação entre os exames"
           columns={columns}
           rows={comparison.data.rows}
-          rowKey={(row) => `${row.marker_id}-${row.a?.unit ?? ""}-${row.b?.unit ?? ""}`}
+          // O mesmo marcador pode vir repetido, até na mesma unidade: a posição desempata.
+          rowKey={(row, index) => `${row.marker_id}-${index}`}
           empty={<p className="text-muted">Nenhum dos dois exames tem resultados.</p>}
         />
       ) : (
