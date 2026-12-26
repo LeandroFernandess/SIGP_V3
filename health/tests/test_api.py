@@ -236,6 +236,20 @@ class CreateTests(HealthApiTestCase):
             ["mg/dL", "mg/dL", "mil / mm³"],
         )
 
+    def test_a_result_that_is_not_an_object_is_refused_in_portuguese(self) -> None:
+        cases: tuple[Any, ...] = (None, 5, True, "texto", [])
+        for item in cases:
+            with self.subTest(item=item):
+                response = self.send(results=[result("Outro", "1"), item])
+
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json()["fields"],
+                    {"results.1.non_field_errors": ["Cada resultado precisa ser um objeto JSON."]},
+                )
+
+        self.assertFalse(MedicalExam.objects.exists())
+
     def test_missing_result_keys_answer_on_the_field(self) -> None:
         response = self.send(results=[{}])
 

@@ -1,12 +1,14 @@
 """Entrada e saída de ``/api/v1/health/`` (PRD §11.2 e §15.4)."""
 
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.fields import empty
+from rest_framework.settings import api_settings
 
 from base.files import FileValidator
 from base.serializers import ChoiceSerializer
@@ -112,8 +114,21 @@ class ResultsField(serializers.Field[Any, Any, Any, Any]):
             raise serializers.ValidationError(
                 f"Um exame aceita até {services.MAX_RESULTS_PER_EXAM} resultados."
             )
-        items = [ResultInputSerializer(data=item) for item in data]
-        errors = {index: item.errors for index, item in enumerate(items) if not item.is_valid()}
+        items: list[ResultInputSerializer] = []
+        errors: dict[int, Any] = {}
+        for index, row in enumerate(data):
+            # Sem esta conferência, um ``null`` responderia em inglês ("No data provided").
+            if not isinstance(row, Mapping):
+                errors[index] = {
+                    api_settings.NON_FIELD_ERRORS_KEY: [
+                        "Cada resultado precisa ser um objeto JSON."
+                    ]
+                }
+                continue
+            item = ResultInputSerializer(data=row)
+            items.append(item)
+            if not item.is_valid():
+                errors[index] = item.errors
         if errors:
             raise serializers.ValidationError(errors)
         return [dict(item.validated_data) for item in items]
