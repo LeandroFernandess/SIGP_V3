@@ -3,13 +3,13 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 9 (Documentos). Há cadastro, login pelo código SIGP ou pelo
+**Estado:** Sprint 9B (Exames médicos e controles). Há cadastro, login pelo código SIGP ou pelo
 Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
 privacidade, a escolha das seções, a sidebar que acompanha a escolha, o perfil com foto e tema, o
-Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e oito
-seções ([Lista de tarefas, Compras, Renda mensal, Documentos, Links úteis, Lista de desejos,
-Lembretes e Finanças](#seções-disponíveis), esta só para o `SIGP01`). As telas das outras seções
-ainda são provisórias.
+Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e nove
+seções ([Lista de tarefas, Compras, Renda mensal, Exames médicos e controles, Documentos, Links
+úteis, Lista de desejos, Lembretes e Finanças](#seções-disponíveis), esta só para o `SIGP01`). As
+telas das outras seções ainda são provisórias.
 
 ## Pré-requisitos
 
@@ -271,14 +271,15 @@ são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indis
 | Lista de tarefas | `/tarefas` | "N pendentes" (singular: "1 pendente") |
 | Compras | `/compras` | "N itens a comprar" (singular: "1 item a comprar") |
 | Renda mensal | `/renda` | "salário mensal R$ 4.250,50" (ou "Sem salário cadastrado") |
+| Exames médicos e controles | `/exames` | "N resultados fora da faixa no último exame" (ou "Nenhum exame") |
 | Documentos | `/documentos` | "N documentos" (singular: "1 documento") |
 | Links úteis | `/links` | "N links" (singular: "1 link") |
 | Lista de desejos | `/desejos` | "N itens" (singular: "1 item") |
 | Lembretes | `/lembretes` | "N vencidos" e ", M próximos" quando houver |
 | Finanças (só `SIGP01`) | `/financas` | não tem |
 
-Em Tarefas, Compras, Renda, Documentos, Links, Desejos e Lembretes, o formulário abre na própria tela (não em
-um modal), então dá para trocar de guia com o texto a salvo, e fechar a guia com ele alterado pede
+Em Tarefas, Compras, Renda, Exames, Documentos, Links, Desejos e Lembretes, o formulário abre na
+própria tela (não em um modal), então dá para trocar de guia com o texto a salvo, e fechar a guia com ele alterado pede
 confirmação. Excluir sempre pede confirmação. Marcar e desmarcar (Tarefas e Compras) valem na hora;
 se a API recusar, a marca volta e aparece o erro. A lista mostra 20 registros por página.
 
@@ -302,6 +303,40 @@ se a API recusar, a marca volta e aparece o erro. A lista mostra 20 registros po
 - **Agrupamento:** por categoria, na ordem acima; dentro dela, por nome. Uma categoria pode
   continuar na página seguinte.
 - **Contadores:** total, a comprar e comprados.
+
+### Exames médicos e controles
+
+A tela tem quatro visões: **Exames**, **Histórico**, **Comparar exames** e **Comparar períodos**.
+
+- **Campos do exame:** data da coleta e nome (obrigatórios), especialidade, laboratório, médico
+  solicitante (até 200 cada), observações (até 2.000) e o **laudo** (obrigatório ao registrar).
+- **Laudo:** PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF, HEIC/HEIF) até **10 MB**, privado e
+  conferido pelo conteúdo. **Abrir laudo** mostra o arquivo em outra aba (`inline`, com
+  `Content-Security-Policy: sandbox`); **Baixar** entrega o arquivo com o nome original. Na edição
+  dá para substituir o arquivo (o anterior sai do disco).
+- **Resultados:** digitados numa tabela dentro do formulário (até 200 por exame), com marcador,
+  valor, unidade, referência mínima e máxima (opcionais) e observação. O marcador sugere os já
+  usados; acento, maiúsculas e espaços a mais não criam outro. Valores aceitam `92,5` ou `92.5`,
+  com até 4 casas. Um ponto seguido de três dígitos (`7.500`) é recusado, para não trocar sete mil
+  por sete e meio.
+- **Situação:** "Abaixo", "Dentro", "Acima" ou "Sem referência", calculada pela API (os limites
+  contam como dentro) e mostrada com texto e ícone. Não é diagnóstico.
+- **Lista:** o exame mais recente primeiro, 20 por página, com data, nome, especialidade,
+  laboratório, quantos resultados e quantos fora da faixa; "Ver resultados" abre os valores.
+  Filtros por período (com os atalhos "Últimos 12 meses" e "Tudo") e especialidade.
+- **Histórico:** escolhido o marcador, um gráfico de linha em SVG por unidade (a faixa de
+  referência mais recente sombreada, pontos fora da faixa em losango) e a tabela com os mesmos
+  dados; clicar num ponto, ou em "Abrir exame", abre o exame de origem. Unidades diferentes ficam em
+  séries separadas, com aviso: **nada é convertido**.
+- **Marcadores:** dá para **renomear** e **juntar** dois (os resultados passam para o escolhido e o
+  outro é apagado, com confirmação). Um marcador sem resultado continua na lista.
+- **Comparar exames:** dois exames lado a lado, marcador a marcador, com a diferença (B - A), a
+  variação percentual e a situação de cada lado; "—" onde falta. Com unidades diferentes não há
+  diferença.
+- **Comparar períodos:** por marcador e unidade, quantas medições, média, mínimo e máximo em cada
+  período (começa no ano passado contra o atual); dá para escolher os marcadores.
+- **Exclusão:** pede confirmação e apaga o exame, os resultados e o laudo. **Desativar a seção**
+  apaga exames, resultados, marcadores e arquivos; o aviso diz quantos são.
 
 ### Documentos
 
@@ -403,6 +438,16 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `POST /api/v1/shopping/clear-purchased/` | Apaga os comprados do usuário; 200 `{"removed": n}` |
 | `GET /api/v1/shopping/counters/` | `{total, pending, purchased}` |
 | `GET /api/v1/shopping/options/` | `{categories: [{value, label}]}` |
+| `GET`, `POST /api/v1/health/exams/` | Lista paginada (`?specialty`, `?from`, `?to`, `page`) e registro em `multipart/form-data` ou JSON; `results` é uma lista (ou texto JSON) de `{marker, value, unit, reference_min?, reference_max?, notes?}`; `report_file` obrigatório ao registrar. Erros em `results.<índice>.<campo>` |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/health/exams/<id>/` | Um exame com os `results` (cada um com `status` calculado), `results_count` e `out_of_range_count`. `results` ausente mantém os gravados; uma lista substitui todos |
+| `GET /api/v1/health/exams/<id>/report/` | O laudo, só para o dono: `attachment` (ou `inline` em sandbox com `?inline=1`), `nosniff` e `private, no-store` |
+| `GET /api/v1/health/markers/` | Marcadores (`?search`, `page`): `{id, name, results_count}` |
+| `PATCH /api/v1/health/markers/<id>/` | Renomeia (`{name}`; recusa nome já usado) |
+| `POST /api/v1/health/markers/<id>/merge/` | Junta no marcador `{target}` e devolve o que ficou |
+| `GET /api/v1/health/markers/<id>/history/` | `{marker, series: [{unit, reference_min, reference_max, points}], has_multiple_units, warning}` (`?from`, `?to`) |
+| `GET /api/v1/health/compare/exams/?a=&b=` | `{a, b, rows}` com os dois lados, `difference`, `difference_percent` e `units_differ` |
+| `GET /api/v1/health/compare/periods/` | `?from1&to1&from2&to2` e `markers` opcional: `{period1, period2, rows}` com `count`, `mean`, `min`, `max` |
+| `GET /api/v1/health/options/` | `{specialties: [{value, label}], exams: [{id, name, collected_on}]}` |
 | `GET`, `POST /api/v1/documents/` | Lista paginada (`?category`, `?search` pelo nome, `page`) e envio em `multipart/form-data` (`name`, `category`, `description`, `file`) |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/documents/<id>/` | Um documento: `{id, name, category, category_label, description, original_filename, content_type, size_bytes, file_kind, file_kind_label, created_at, updated_at}`. Um `file` no `PUT`/`PATCH` substitui o arquivo; o caminho no disco nunca sai |
 | `GET /api/v1/documents/<id>/download/` | O arquivo, só para o dono: `attachment` com o nome original, `nosniff` e `private, no-store` (404 se o arquivo sumiu do disco) |
@@ -422,7 +467,8 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 
 Cada cartão do Início tem a forma `{key, label, icon, path, count, summary}`; em Documentos, Links
 e Desejos, `count` é o total de registros e `summary` é "N documentos", "N links" ou "N itens"; em Renda, `count` é nulo e o
-resumo é o salário; em Lembretes, `count` é o número de vencidos e o resumo cita os próximos quando
+resumo é o salário; em Exames, `count` é o número de resultados fora da faixa no último exame (pela
+data da coleta); em Lembretes, `count` é o número de vencidos e o resumo cita os próximos quando
 há.
 
 O contrato completo está em [`schema.yml`](schema.yml).
@@ -951,6 +997,7 @@ dashboard/ cartões do Início e o contrato que cada seção registra, /api/v1/d
 todos/     lista de tarefas, /api/v1/todos/
 shopping/  lista de compras, /api/v1/shopping/
 income/    renda mensal (salário), /api/v1/income/
+health/    exames, laudos privados, resultados, histórico e comparações, /api/v1/health/
 documents/ documentos privados (envio, download protegido), /api/v1/documents/
 bookmarks/ links úteis, /api/v1/bookmarks/
 wishlist/  lista de desejos, /api/v1/wishlist/
@@ -963,8 +1010,8 @@ frontend/  SPA (Vite)
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
   src/features/       sessão, Google, catálogo e dados de seção, perfil, foto, tema,
-                      cartões do Início, tarefas, compras, renda, documentos, links, desejos,
-                      lembretes e finanças
+                      cartões do Início, tarefas, compras, renda, exames, documentos, links,
+                      desejos, lembretes e finanças
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste e format.ts (moeda e datas em pt-BR)
