@@ -29,6 +29,7 @@ from ai import services as ai_services
 from ai.exceptions import (
     AINotConfigured,
     ConsentRequired,
+    ModelUnavailable,
     ReadFailed,
     ReportUnreadable,
     UnsafeProfile,
@@ -334,7 +335,10 @@ def read_exam(user: User, exam: MedicalExam) -> dict[str, Any]:
     """Lê o laudo de ``exam``, que já é de ``user``. Não grava resultado nenhum.
 
     A ordem importa: sem consentimento, limite ou configuração, o arquivo nem é aberto e
-    nada sai do servidor. A chamada só é contada quando vai ser feita.
+    nada sai do servidor. A leitura é reservada **antes** de preparar o arquivo, porque
+    converter um PDF custa servidor: um laudo ilegível também conta. O lugar volta se o
+    consentimento for retirado no meio, se o serviço não puder atender (modelo ou
+    configuração) ou se o provedor falhar sem cobrar.
 
     Raises:
         APIException: a recusa, com o código e a mensagem para a pessoa.
@@ -343,33 +347,44 @@ def read_exam(user: User, exam: MedicalExam) -> dict[str, Any]:
     if not ai_services.has_health_ai_consent(user):
         raise ConsentRequired
     ai_services.check_limit(user, AIUsage.Feature.HEALTH_READ)
-    pages = 0
     try:
         if not settings.HERMES_SIMULATED:
             destination_for(user)
+        # Antes de abrir o arquivo só se sabe a extensão: um PDF pode ir como texto.
+        candidate = ai_services.select_model(
+            user, needs_image=extension_of(exam.report_file.name) != "pdf"
+        )
+        ensure_profile(user, default_model=candidate.key)
+        client = client_for(user)
+        # O laudo pode trazer instruções escondidas: sem ferramentas, elas não fazem nada.
+        if client.enabled_toolsets():
+            logger.warning("health.ai_read_blocked user=%s reason=tools_enabled", user.pk)
+            _log(user, exam, 0, (0, 0), "erro")
+            raise UnsafeProfile
+    except AIError as error:
+        _log(user, exam, 0, (0, 0), "erro")
+        raise _refusal(error) from None
+
+    usage = ai_services.reserve_usage(user, AIUsage.Feature.HEALTH_READ, candidate.key)
+    pages = 0
+    try:
         content = _load(exam)
         pages = content.pages
         option = ai_services.select_model(
             user, needs_pdf=content.is_pdf, needs_image=bool(content.images)
         )
-        ensure_profile(user, default_model=option.key)
-        client = client_for(user)
-        # O laudo pode trazer instruções escondidas: sem ferramentas, elas não fazem nada.
-        if client.enabled_toolsets():
-            logger.warning("health.ai_read_blocked user=%s reason=tools_enabled", user.pk)
-            _log(user, exam, pages, (0, 0), "erro")
-            raise UnsafeProfile
+        if option.key != candidate.key:
+            usage.model = option.key
+            usage.save(update_fields=["model", "updated_at"])
+            ensure_profile(user, default_model=option.key)
+        _confirm_consent(user)
+        answer = client.chat(build_messages(content), option.alias, settings.AI_TIMEOUT_SECONDS)
     except UnreadableReport:
         _log(user, exam, pages, (0, 0), "erro")
         raise ReportUnreadable from None
-    except AIError as error:
-        _log(user, exam, pages, (0, 0), "erro")
-        raise _refusal(error) from None
-
-    _confirm_consent(user)
-    usage = ai_services.reserve_usage(user, AIUsage.Feature.HEALTH_READ, option.key)
-    try:
-        answer = client.chat(build_messages(content), option.alias, settings.AI_TIMEOUT_SECONDS)
+    except ConsentRequired, ModelUnavailable:
+        ai_services.release_usage(usage)
+        raise
     except AIError as error:
         if error.billable:
             ai_services.finish_usage(usage, error.tokens_in, error.tokens_out)

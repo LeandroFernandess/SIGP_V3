@@ -669,8 +669,11 @@ desligadas. O destino é decidido no servidor, nunca pelo navegador.
 ### Limites e custo
 
 - `HEALTH_AI_DAILY_LIMIT` leituras por pessoa por dia (fuso de São Paulo). Um limite próprio por
-  pessoa é o `AILimit`, hoje criado pelo `manage.py shell`. Contam as chamadas que chegaram ao
-  modelo, inclusive as que falharam ou estouraram o tempo.
+  pessoa é o `AILimit`, hoje criado pelo `manage.py shell`. A leitura é contada antes de o
+  arquivo ser preparado: um laudo ilegível também conta, assim como a chamada que falhou ou
+  estourou o tempo no modelo. Não conta o que o serviço não pôde atender (sem modelo ou
+  configuração, Hermes fora do ar, pedido recusado sem chegar ao modelo) nem a leitura
+  interrompida por revogação do consentimento.
 - Cada chamada grava os tokens em `AIUsage`, sem conteúdo.
 - **Medido** (antes desta sprint, no Hermes pessoal do autor, com um modelo Go): laudo em PNG, 15,4 s,
   38.007 tokens de entrada e 620 de saída; só texto, 3,4 s e 18.483 de entrada. Esses números

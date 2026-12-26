@@ -13,6 +13,7 @@ from ai.models import AILimit, AIUsage
 from ai.providers.simulated import SIMULATED_REPORT, SimulatedHermes
 from ai.tests.support import AI_SETTINGS, make_model
 from base.tests import samples
+from health.ai import read_report
 from health.models import ExamResult, HealthMarker, MedicalExam
 from health.tests.support import (
     REPORT_TEXT,
@@ -176,10 +177,45 @@ class RefusalTests(AiReadTestCase):
         self.assertIn("manualmente", body["detail"])
         self.assertEqual(AIUsage.objects.count(), 0)
 
+    def test_a_blocked_destination_does_not_even_open_the_file(self) -> None:
+        self.hermes = SimulatedHermes(toolsets=["terminal"])
+        with patch("health.ai.read_report") as prepare, self.assertLogs("health", "WARNING"):
+            self.read()
+        prepare.assert_not_called()
+
     def test_an_unreadable_report(self) -> None:
         exam = self.exam(content=b"%PDF-1.7\nquebrado")
         body = self.assert_refused(422, "ai_report_unreadable", exam)
         self.assertEqual(body["detail"], FAILED)
+        # Preparar o arquivo já gastou servidor: conta, mesmo sem chegar ao modelo.
+        usage = AIUsage.objects.get()
+        self.assertEqual((usage.model, usage.tokens_in, usage.tokens_out), ("zen-a", 0, 0))
+
+    @override_settings(HEALTH_AI_DAILY_LIMIT=2)
+    def test_unreadable_reports_stop_at_the_daily_limit(self) -> None:
+        exam = self.exam(content=b"%PDF-1.7\nquebrado")
+        self.assert_refused(422, "ai_report_unreadable", exam)
+        self.assert_refused(422, "ai_report_unreadable", exam)
+        with patch("health.ai.read_report") as prepare:
+            self.assert_refused(429, "ai_daily_limit", exam)
+        prepare.assert_not_called()
+
+    def test_the_reading_is_reserved_before_the_file_is_prepared(self) -> None:
+        reserved: list[int] = []
+
+        def prepare(data: bytes, extension: str) -> Any:
+            reserved.append(AIUsage.objects.count())
+            return read_report(data, extension)
+
+        with patch("health.ai.read_report", prepare):
+            self.assertEqual(self.read().status_code, 200)
+        self.assertEqual(reserved, [1])
+
+    def test_a_model_that_cannot_read_the_prepared_report_gives_the_place_back(self) -> None:
+        self.model.accepts_pdf = False
+        self.model.save()
+        self.assert_refused(503, "ai_model_unavailable")
+        self.assertEqual(AIUsage.objects.count(), 0)
 
     def test_a_report_missing_from_disk(self) -> None:
         self.report.report_file.storage.delete(self.report.report_file.name)
@@ -214,6 +250,18 @@ class ProviderFailureTests(AiReadTestCase):
         with patch("health.ai.ensure_profile") as ensure:
             self.assertEqual(self.read().status_code, 200)
         ensure.assert_called_once_with(self.user, default_model="zen-a")
+
+    @override_settings(HERMES_SIMULATED=False)
+    def test_the_profile_follows_the_model_the_report_needs(self) -> None:
+        self.model.accepts_image = False
+        self.model.save()
+        make_model("zen-b", hermes_alias="sigp-zen-b")
+        exam = self.exam(content=text_pdf(""))
+        with patch("health.ai.ensure_profile") as ensure:
+            self.assertEqual(self.read(exam).status_code, 200)
+        self.assertEqual(ensure.call_args.kwargs, {"default_model": "zen-b"})
+        self.assertEqual(AIUsage.objects.get().model, "zen-b")
+        self.assertEqual(self.hermes.calls[0]["model"], "sigp-zen-b")
 
     @override_settings(HERMES_SIMULATED=False, HERMES_PROVISION_KEY="")
     def test_a_provisioner_without_configuration(self) -> None:
