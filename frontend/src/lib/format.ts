@@ -31,6 +31,21 @@ const DECIMAL = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,
 });
 
+const KILOBYTE = 1024;
+const MEGABYTE = KILOBYTE * KILOBYTE;
+
+const SIZE = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+
+/** Tamanho de arquivo em KB ou MB: `1572864` → `1,5 MB`. Menos de 1 KB conta como 1 KB. */
+export function fileSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return EMPTY;
+  const kilobytes = bytes === 0 ? 0 : Math.max(1, Math.round(bytes / KILOBYTE));
+  // O arredondamento pode chegar a 1024 KB, que se escreve como 1 MB.
+  return bytes >= MEGABYTE || kilobytes >= KILOBYTE
+    ? `${SIZE.format(bytes / MEGABYTE)} MB`
+    : `${SIZE.format(kilobytes)} KB`;
+}
+
 /** `"1248.73"` → `R$ 1.248,73`. */
 export function money(value: string | number | null | undefined, currency = "BRL"): string {
   const blank = value === null || value === undefined || String(value).trim() === "";

@@ -5,6 +5,7 @@ import { DISABLED_PARAM, SECTION_SETTINGS_PATH, type SectionKey } from "../../ap
 import { LoadError } from "../../components/LoadError";
 import { Spinner } from "../../components/Spinner";
 import { BookmarksPage } from "../../pages/BookmarksPage";
+import { DocumentsPage } from "../../pages/DocumentsPage";
 import { FinancesPage } from "../../pages/FinancesPage";
 import { IncomePage } from "../../pages/IncomePage";
 import { NotFoundContent } from "../../pages/NotFoundPage";
@@ -19,6 +20,7 @@ import { useSections } from "./catalog";
 /** As telas já feitas; as outras seções mostram o provisório. */
 const PAGES: Partial<Record<SectionKey, (props: { label: string }) => ReactNode>> = {
   bookmarks: BookmarksPage,
+  documents: DocumentsPage,
   finances: FinancesPage,
   income: IncomePage,
   reminders: RemindersPage,

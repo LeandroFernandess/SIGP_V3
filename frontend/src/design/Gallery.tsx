@@ -11,6 +11,7 @@ import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { Checkbox } from "../components/Checkbox";
 import { EmptyState } from "../components/EmptyState";
+import { FileUpload } from "../components/FileUpload";
 import { IconButton } from "../components/IconButton";
 import { ImageUpload } from "../components/ImageUpload";
 import { Input } from "../components/Input";
@@ -205,6 +206,35 @@ function Theme({
           maxBytes={2 * 1024 * 1024}
           previewAlt="Prévia"
           error="A foto deve ter no máximo 2 MB."
+          file={null}
+          onChange={noop}
+        />
+      </Block>
+
+      <Block title="FileUpload">
+        <FileUpload
+          title="Arquivo"
+          label="Escolher arquivo"
+          extensions={["pdf"]}
+          accept=".pdf"
+          typesLabel="PDF"
+          subject="O arquivo"
+          maxBytes={10 * 1024 * 1024}
+          hint="PDF, até 10 MB."
+          required
+          file={null}
+          onChange={noop}
+        />
+        <FileUpload
+          title="Arquivo"
+          label="Substituir arquivo"
+          extensions={["pdf"]}
+          accept=".pdf"
+          typesLabel="PDF"
+          subject="O arquivo"
+          maxBytes={10 * 1024 * 1024}
+          current={{ name: "escritura.pdf", size: 1572864 }}
+          error="O arquivo deve ter no máximo 10 MB."
           file={null}
           onChange={noop}
         />

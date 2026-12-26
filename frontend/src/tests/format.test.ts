@@ -1,7 +1,17 @@
 /* Moeda e datas em pt-BR (CA-RNF.4) e o preço digitado virando texto decimal. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { date, day, money, moneyInput, moment, parseMoney, percent, today } from "../lib/format";
+import {
+  date,
+  day,
+  fileSize,
+  money,
+  moneyInput,
+  moment,
+  parseMoney,
+  percent,
+  today,
+} from "../lib/format";
 
 /** O Intl separa "R$" do número com um espaço sem quebra. */
 const brl = (text: string) => text.replace("R$ ", "R$\u00a0");
@@ -201,4 +211,30 @@ describe("percent", () => {
       expect(percent(value)).toBe("—");
     }
   });
+});
+
+describe("fileSize", () => {
+  it.each([
+    [0, "0 KB"],
+    [1, "1 KB"],
+    [512, "1 KB"],
+    [1023, "1 KB"],
+    [1024, "1 KB"],
+    [1536, "2 KB"],
+    [300 * 1024, "300 KB"],
+    [1024 * 1024 - 1, "1 MB"],
+    [1024 * 1024, "1 MB"],
+    [1.5 * 1024 * 1024, "1,5 MB"],
+    [10 * 1024 * 1024, "10 MB"],
+    [1234.5 * 1024 * 1024, "1.234,5 MB"],
+  ])("%s bytes vira %s", (bytes, expected) => {
+    expect(fileSize(bytes)).toBe(expected);
+  });
+
+  it.each([null, undefined, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    "sem um tamanho válido (%s), mostra o traço",
+    (value) => {
+      expect(fileSize(value)).toBe("—");
+    },
+  );
 });

@@ -214,6 +214,39 @@ export function wish(id: number, title: string, extra: Record<string, unknown> =
   };
 }
 
+export const DOCUMENT_OPTIONS = {
+  categories: [
+    { value: "personal", label: "Pessoal" },
+    { value: "professional", label: "Profissional" },
+    { value: "government", label: "Governo" },
+    { value: "property", label: "Imóvel" },
+    { value: "vehicle", label: "Veículo" },
+    { value: "financial", label: "Financeiro" },
+    { value: "health", label: "Saúde" },
+    { value: "education", label: "Educação" },
+    { value: "other", label: "Outros" },
+  ],
+};
+
+/** Um documento como `GET /api/v1/documents/` o devolve; o padrão é um PDF. */
+export function storedDocument(id: number, name: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    name,
+    category: "other",
+    category_label: "Outros",
+    description: "",
+    original_filename: `${name}.pdf`,
+    content_type: "application/pdf",
+    size_bytes: 2048,
+    file_kind: "pdf",
+    file_kind_label: "PDF",
+    created_at: CREATED,
+    updated_at: CREATED,
+    ...extra,
+  };
+}
+
 export const REMINDER_OPTIONS = {
   categories: [
     { value: "home", label: "Casa" },
@@ -662,6 +695,8 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     "GET /api/v1/shopping/": json(200, page([])),
     "GET /api/v1/shopping/counters/": json(200, { total: 0, pending: 0, purchased: 0 }),
     "GET /api/v1/shopping/options/": json(200, SHOPPING_OPTIONS),
+    "GET /api/v1/documents/": json(200, page([])),
+    "GET /api/v1/documents/options/": json(200, DOCUMENT_OPTIONS),
     "GET /api/v1/bookmarks/": json(200, page([])),
     "GET /api/v1/bookmarks/options/": json(200, BOOKMARK_OPTIONS),
     "GET /api/v1/wishlist/": json(200, page([])),

@@ -2,26 +2,18 @@ import { useCallback, useId, useRef, useState, type RefObject } from "react";
 
 import { Icon } from "../icons/Icon";
 import { cx } from "../lib/cx";
+import { fileProblem, type FileRules } from "../lib/files";
+import { fileSize } from "../lib/format";
 import { Button } from "./Button";
 import { BUTTON_BASE, BUTTON_VARIANTS } from "./buttonStyles";
 import { FieldError } from "./Field";
 
-const MEGABYTE = 1024 * 1024;
-
 /** Propriedades do {@link ImageUpload}. */
-export interface ImageUploadProps {
+export interface ImageUploadProps extends FileRules {
   /** Texto do botão que abre a escolha do arquivo. */
   label: string;
-  /** Extensões aceitas, em minúsculas e sem ponto. */
-  extensions: readonly string[];
   /** Atributo `accept` do campo (tipos MIME). */
   accept: string;
-  /** Os tipos aceitos, para a mensagem de recusa: "JPEG, PNG ou WebP". */
-  typesLabel: string;
-  /** Começa a mensagem de tamanho: "A foto". */
-  subject: string;
-  /** Limite em bytes. */
-  maxBytes: number;
   previewAlt: string;
   hint?: string | undefined;
   /** O arquivo escolhido e ainda não enviado. */
@@ -33,13 +25,6 @@ export interface ImageUploadProps {
   disabled?: boolean;
   /** Para devolver o foco ao campo depois de salvar. */
   inputRef?: RefObject<HTMLInputElement | null> | undefined;
-}
-
-const formatNumber = (value: number) => value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-
-function formatSize(bytes: number): string {
-  if (bytes >= MEGABYTE) return `${formatNumber(bytes / MEGABYTE)} MB`;
-  return `${formatNumber(Math.max(1, Math.round(bytes / 1024)))} KB`;
 }
 
 /** A imagem escolhida, antes do envio. */
@@ -99,24 +84,13 @@ export function ImageUpload({
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = message ? `${id}-error` : undefined;
 
-  const problem = (chosen: File): string | undefined => {
-    const dot = chosen.name.lastIndexOf(".");
-    const extension = dot < 0 ? "" : chosen.name.slice(dot + 1).toLowerCase();
-    if (!extensions.includes(extension)) return `Tipo de arquivo não aceito. Envie ${typesLabel}.`;
-    if (chosen.size === 0) return "O arquivo está vazio.";
-    if (chosen.size > maxBytes) {
-      return `${subject} deve ter no máximo ${formatNumber(maxBytes / MEGABYTE)} MB.`;
-    }
-    return undefined;
-  };
-
   return (
     <div className="flex flex-col gap-3">
       {file && (
         <div className="flex items-center gap-3">
           <Preview key={choice} file={file} alt={previewAlt} />
           <p className="min-w-0 text-sm break-all text-fg-soft">
-            {file.name} ({formatSize(file.size)})
+            {file.name} ({fileSize(file.size)})
           </p>
         </div>
       )}
@@ -136,7 +110,7 @@ export function ImageUpload({
             // Sem isto, escolher o mesmo arquivo de novo não avisaria.
             event.target.value = "";
             if (!chosen) return;
-            const next = problem(chosen);
+            const next = fileProblem(chosen, { extensions, typesLabel, subject, maxBytes });
             setRefusal(next);
             setChoice((count) => count + 1);
             onChange(next ? null : chosen);
