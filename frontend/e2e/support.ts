@@ -170,9 +170,16 @@ export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 
 export const tabSelect = (page: Page) => page.getByRole("combobox", { name: "Guia atual" });
 
+/**
+ * As guias do app, na barra. Telas como Exames e Finanças têm guias próprias
+ * (`role="tab"`), que não entram nestas contagens.
+ */
+export const appTabs = (page: Page) =>
+  page.getByRole("tablist", { name: "Guias abertas" }).getByRole("tab");
+
 /** Os rótulos das guias abertas, na ordem. */
 export async function expectTabs(page: Page, names: string[]): Promise<void> {
-  const items = isMobile(page) ? tabSelect(page).locator("option") : page.getByRole("tab");
+  const items = isMobile(page) ? tabSelect(page).locator("option") : appTabs(page);
   await expect(items).toHaveText(names);
 }
 
@@ -182,7 +189,7 @@ export async function expectActiveTab(page: Page, name: string): Promise<void> {
     await expect(tabSelect(page).locator("option:checked")).toHaveText(name);
     return;
   }
-  await expect(page.getByRole("tab", { selected: true })).toHaveText(name);
+  await expect(appTabs(page).and(page.locator("[aria-selected=true]"))).toHaveText(name);
 }
 
 /** Troca de guia pela barra ou pela lista suspensa; `index` separa rótulos iguais. */
@@ -193,7 +200,11 @@ export async function selectTab(page: Page, name: string, index = 0): Promise<vo
       .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
     await tabSelect(page).selectOption(values[index] ?? "");
   } else {
-    await page.getByRole("tab", { name, exact: true }).nth(index).click();
+    await page
+      .getByRole("tablist", { name: "Guias abertas" })
+      .getByRole("tab", { name, exact: true })
+      .nth(index)
+      .click();
   }
   await expectActiveTab(page, name);
 }
@@ -203,7 +214,10 @@ export async function closeActiveTab(page: Page): Promise<void> {
   if (isMobile(page)) {
     await page.getByRole("button", { name: /^Fechar guia / }).click();
   } else {
-    await page.getByRole("tab", { selected: true }).locator("[data-testid^=close-]").click();
+    await appTabs(page)
+      .and(page.locator("[aria-selected=true]"))
+      .locator("[data-testid^=close-]")
+      .click();
   }
 }
 

@@ -9,6 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { expectAccessible, expectNoOverflow } from "./axe";
 import {
+  appTabs,
   closeActiveTab,
   createAccount,
   expectActiveTab,
@@ -256,7 +257,7 @@ test("teclado: setas, Enter, Alt+T, Alt+1 e Alt+W; 8 guias no máximo (CA-18.4, 
   await checkState(page);
   if (!isMobile(page)) {
     // Alvos de toque e a guia ativa à vista na barra que rola.
-    const active = page.getByRole("tab", { selected: true });
+    const active = appTabs(page).and(page.locator("[aria-selected=true]"));
     await expect(active).toBeInViewport();
     expect((await active.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
@@ -274,7 +275,7 @@ test("os atalhos levam o foco à guia ativada (CA-18.8)", async ({ page }) => {
       await expect(tabSelect(page)).toBeFocused();
       return;
     }
-    const tab = page.getByRole("tab", { selected: true });
+    const tab = appTabs(page).and(page.locator("[aria-selected=true]"));
     await expect(tab).toBeFocused();
     await expect(tab).toHaveAttribute("tabindex", "0");
   };
