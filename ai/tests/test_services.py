@@ -102,6 +102,11 @@ class ProfileCheckTests(AITestCase):
         check = services.check_profile(self.user)
         self.assertEqual((check.problems, check.forbidden), ([], False))
 
+    def test_an_unexpected_skill_alone_is_forbidden(self) -> None:
+        client = SimulatedHermes(skills=["hermes-agent", "outra"])
+        check = services.check_profile(self.user, client)
+        self.assertEqual((check.toolsets, check.forbidden), ([], True))
+
     def test_an_enabled_tool_is_forbidden(self) -> None:
         client = SimulatedHermes(toolsets=["terminal", "web"], skills=["hermes-agent", "outra"])
         check = services.check_profile(self.user, client)

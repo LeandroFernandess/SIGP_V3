@@ -1,8 +1,8 @@
 """Leitura de laudos por IA (RF10.3 e §15.9): preparar o arquivo, pedir e conferir.
 
 O servidor de API do Hermes não aceita PDF: vai o texto extraído ou, num laudo escaneado,
-as páginas como imagem. A chamada é única e o destino não pode ter ferramentas. **Nada é
-gravado**: a resposta volta como sugestão para a pessoa conferir.
+as páginas como imagem. A chamada é única e o destino não pode ter ferramentas nem skills.
+**Nada é gravado**: a resposta volta como sugestão para a pessoa conferir.
 
 O conteúdo do laudo e os valores lidos são dados de saúde: nunca vão para o log.
 """
@@ -356,9 +356,12 @@ def read_exam(user: User, exam: MedicalExam) -> dict[str, Any]:
         )
         ensure_profile(user, default_model=candidate.key)
         client = client_for(user)
-        # O laudo pode trazer instruções escondidas: sem ferramentas, elas não fazem nada.
-        if client.enabled_toolsets():
-            logger.warning("health.ai_read_blocked user=%s reason=tools_enabled", user.pk)
+        # O laudo pode trazer instruções escondidas: sem ferramentas nem skills, elas não
+        # fazem nada.
+        check = ai_services.check_profile(user, client)
+        if check.forbidden:
+            reason = "tools_enabled" if check.toolsets else "unexpected_skills"
+            logger.warning("health.ai_read_blocked user=%s reason=%s", user.pk, reason)
             _log(user, exam, 0, (0, 0), "erro")
             raise UnsafeProfile
     except AIError as error:

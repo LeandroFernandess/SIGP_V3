@@ -177,6 +177,13 @@ class RefusalTests(AiReadTestCase):
         self.assertIn("manualmente", body["detail"])
         self.assertEqual(AIUsage.objects.count(), 0)
 
+    def test_an_unexpected_skill_on_the_destination_stops_the_report(self) -> None:
+        self.hermes = SimulatedHermes(skills=["hermes-agent", "navegar"])
+        with self.assertLogs("health", "WARNING") as logs:
+            self.assert_refused(503, "ai_profile_unsafe")
+        self.assertIn("reason=unexpected_skills", logs.output[0])
+        self.assertEqual(AIUsage.objects.count(), 0)
+
     def test_a_blocked_destination_does_not_even_open_the_file(self) -> None:
         self.hermes = SimulatedHermes(toolsets=["terminal"])
         with patch("health.ai.read_report") as prepare, self.assertLogs("health", "WARNING"):

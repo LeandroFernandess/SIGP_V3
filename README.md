@@ -627,8 +627,8 @@ revogáveis em **Configurações → Privacidade**.
 `pypdf` (até 30.000 caracteres); se o PDF for escaneado (menos de 80 caracteres úteis), converte as
 páginas em imagem com `pypdfium2` (até 10 páginas, até 1.600 px no lado maior). Imagens são
 reduzidas e reenviadas sem metadados. É uma chamada só, e antes dela o SIGP confere que o Hermes de
-destino **não tem nenhuma ferramenta ligada**; se tiver, a leitura responde 503
-`ai_profile_unsafe` e o laudo não sai (um PDF pode trazer instruções escondidas).
+destino **não tem nenhuma ferramenta ligada** nem skill além da `hermes-agent`; se tiver, a leitura
+responde 503 `ai_profile_unsafe` e o laudo não sai (um PDF pode trazer instruções escondidas).
 
 ### Como ativar
 
@@ -649,7 +649,8 @@ destino **não tem nenhuma ferramenta ligada**; se tiver, a leitura responde 503
    A leitura só usa modelo **ativo e de retenção zero**, do plano Zen (o `SIGP01` pode usar Go).
    `--pdf` e `--image` dizem o que ele serve para ler; confirme a retenção na página do provedor.
 5. Confira o destino de alguém: `docker compose exec app python manage.py ai_check SIGP02`. Mostra
-   as ferramentas e skills do perfil e sai com erro se houver ferramenta habilitada.
+   as ferramentas e skills do perfil e sai com erro se houver ferramenta habilitada ou skill além da
+   `hermes-agent`.
 
 **O perfil padrão do container.** O SIGP não conversa com ele, mas o provisionador o ajusta na
 primeira vez que cria um perfil: sem ferramentas, `agent.max_turns` 6 e o plugin do app móvel
@@ -665,7 +666,8 @@ forçar). O limite de chamadas simultâneas segue o padrão do Hermes; para muda
 falhar, é tentada de novo quando a pessoa revoga outra vez ou abre uma tela que consulta o estado
 da IA). Só o `SIGP01` usa o Hermes pessoal (`HERMES_OWNER_API_*`), que precisa ser alcançável **de
 dentro do container** (um Hermes que só escuta no `127.0.0.1` do host não é) e precisa ter as
-ferramentas do servidor de API desligadas. O destino é decidido no servidor, nunca pelo navegador.
+ferramentas do servidor de API desligadas e nenhuma skill além da `hermes-agent`. O destino é
+decidido no servidor, nunca pelo navegador.
 
 ### Limites e custo
 
@@ -1099,7 +1101,7 @@ navegador continua com o último.
 | `manage.py check_first_user` | Falha se o `SIGP01` não for superusuário |
 | `manage.py sync_finances` | Sincroniza o Open Finance do dono ([Finanças](#finanças)); para o cron diário |
 | `manage.py ai_model add\|list\|set-default\|remove` | Catálogo de modelos de IA |
-| `manage.py ai_check <código>` | Confere o destino de IA de uma pessoa e que ele não tem ferramentas |
+| `manage.py ai_check <código>` | Confere o destino de IA de uma pessoa e que ele não tem ferramentas nem skills |
 
 ## Estrutura
 

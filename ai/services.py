@@ -239,7 +239,7 @@ class ProfileCheck:
     toolsets: list[str]
     skills: list[str]
     problems: list[str]
-    #: Há ferramenta ligada: o laudo não pode ir para lá.
+    #: Há ferramenta ligada ou skill inesperada: o laudo não pode ir para lá.
     forbidden: bool
 
 
@@ -255,4 +255,4 @@ def check_profile(user: User, client: Any = None) -> ProfileCheck:
     skills = client.skills()
     problems = [f"Ferramenta habilitada: {name}" for name in toolsets]
     problems += [f"Skill inesperada: {name}" for name in skills if name not in BUILTIN_SKILLS]
-    return ProfileCheck(toolsets, skills, problems, bool(toolsets))
+    return ProfileCheck(toolsets, skills, problems, bool(problems))

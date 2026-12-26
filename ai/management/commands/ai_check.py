@@ -1,7 +1,7 @@
 """``ai_check <código>``: destino, ferramentas e skills do Hermes de uma pessoa (CA-16.17).
 
 Só consulta ``/v1/toolsets`` e ``/v1/skills``; o modelo não é chamado. Sai com erro se
-houver ferramenta habilitada ou se o Hermes não responder.
+houver ferramenta habilitada, skill inesperada ou se o Hermes não responder.
 """
 
 from argparse import ArgumentParser
@@ -19,7 +19,7 @@ from ai.providers.errors import AIError
 class Command(BaseCommand):
     """Confere o Hermes de um usuário."""
 
-    help = "Mostra o destino de IA de um usuário e confere que ele não tem ferramentas."
+    help = "Mostra o destino de IA de um usuário e confere que ele não tem ferramentas nem skills."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument("code", help="código SIGP do usuário")
@@ -38,9 +38,6 @@ class Command(BaseCommand):
             raise CommandError(f"{error.message} ({error.code})") from error
         self.stdout.write(f"Ferramentas habilitadas: {', '.join(check.toolsets) or 'nenhuma'}")
         self.stdout.write(f"Skills: {', '.join(check.skills) or 'nenhuma'}")
-        if check.forbidden:
+        if check.problems:
             raise CommandError("; ".join(check.problems))
-        for problem in check.problems:
-            self.stdout.write(self.style.WARNING(problem))
-        if not check.problems:
-            self.stdout.write(self.style.SUCCESS("Nenhum problema encontrado."))
+        self.stdout.write(self.style.SUCCESS("Nenhum problema encontrado."))

@@ -72,6 +72,13 @@ class CheckCommandTests(AITestCase):
                 run("ai_check", self.user.code.lower())
         self.assertIn("terminal", str(caught.exception))
 
+    def test_an_unexpected_skill_fails_the_command(self) -> None:
+        with patch("ai.management.commands.ai_check.client_for") as factory:
+            factory.return_value = SimulatedHermes(skills=["hermes-agent", "outra"])
+            with self.assertRaises(CommandError) as caught:
+                run("ai_check", self.user.code)
+        self.assertIn("outra", str(caught.exception))
+
     def test_an_unreachable_hermes_fails_the_command(self) -> None:
         with patch("ai.management.commands.ai_check.client_for") as factory:
             factory.side_effect = errors.NotConfigured()
