@@ -107,3 +107,24 @@ class ConsentTests(AITestCase):
         person = consenting("bia@example.com")
         self.api.force_authenticate(person)
         self.assertFalse(self.api.put(CONSENTS, {"ai": False}).json()["ai_consented"])
+
+    def assert_disabled(self, body: dict[str, bool]) -> None:
+        response = self.api.put(CONSENTS, body)
+        self.assertEqual((response.status_code, response.json()["code"]), (400, "ai_disabled"))
+
+    def test_nothing_can_be_granted_with_the_feature_off(self) -> None:
+        both = {"ai": True, "health_ai": True}
+        for flags, bodies in (
+            ({"AI_ENABLED": False}, ({"ai": True}, {"health_ai": True}, both)),
+            ({"HEALTH_AI_ENABLED": False}, ({"health_ai": True}, both)),
+        ):
+            for body in bodies:
+                with self.subTest(flags=flags, body=body), override_settings(**flags):
+                    self.assert_disabled(body)
+                    self.user.refresh_from_db()
+                    self.assertIsNone(self.user.ai_consented_at)
+                    self.assertIsNone(self.user.health_ai_consented_at)
+
+    @override_settings(HEALTH_AI_ENABLED=False)
+    def test_the_ai_consent_does_not_depend_on_the_health_feature(self) -> None:
+        self.assertTrue(self.api.put(CONSENTS, {"ai": True}).json()["ai_consented"])

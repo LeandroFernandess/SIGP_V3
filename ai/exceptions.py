@@ -17,6 +17,14 @@ class ConsentRequired(APIException):
     default_detail = "Aceite o envio do laudo para a IA antes de pedir a leitura."
 
 
+class AIDisabled(APIException):
+    """Aceite de um recurso desligado no servidor. Revogar continua valendo."""
+
+    status_code = 400
+    default_code = "ai_disabled"
+    default_detail = "Este recurso de IA está desligado no momento; não há o que aceitar."
+
+
 class DailyLimitReached(APIException):
     """O limite do dia acabou (CA-10.14)."""
 

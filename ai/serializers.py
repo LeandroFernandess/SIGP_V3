@@ -2,7 +2,10 @@
 
 from typing import Any
 
+from django.conf import settings
 from rest_framework import serializers
+
+from ai.exceptions import AIDisabled
 
 
 class AIStatusSerializer(serializers.Serializer[Any]):
@@ -25,7 +28,17 @@ class ConsentsSerializer(serializers.Serializer[Any]):
     )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        """O consentimento de saúde depende do de IA."""
+        """Não se aceita recurso desligado; o consentimento de saúde depende do de IA.
+
+        Raises:
+            AIDisabled: aceite com o recurso desligado; nada é gravado.
+
+        """
+        health_enabled = settings.AI_ENABLED and settings.HEALTH_AI_ENABLED
+        if (attrs.get("ai") and not settings.AI_ENABLED) or (
+            attrs.get("health_ai") and not health_enabled
+        ):
+            raise AIDisabled
         ai = attrs.get("ai", self.context["user"].ai_consented_at is not None)
         if attrs.get("health_ai") and not ai:
             raise serializers.ValidationError(
