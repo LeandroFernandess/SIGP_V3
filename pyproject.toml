@@ -4,6 +4,9 @@
 line-length = 100
 target-version = "py315"
 extend-exclude = ["frontend", "staticfiles", "media", "*/migrations/*", "*.md"]
+# Roda no container do Hermes, que pode ter um Python mais antigo: sem isto, o formatador
+# tiraria os parênteses de ``except (A, B)``, sintaxe só do 3.14.
+per-file-target-version = { "scripts/hermes_provisioner.py" = "py311" }
 
 [tool.ruff.lint]
 # PEP 8, imports, pyupgrade, bugbear, segurança (S), Django (DJ), docstrings (PEP 257)
@@ -41,6 +44,7 @@ files = [
     "documents",
     "finances",
     "health",
+    "ai",
     "scripts",
     "manage.py",
 ]
@@ -85,6 +89,7 @@ module = [
     "documents.tests.*",
     "finances.tests.*",
     "health.tests.*",
+    "ai.tests.*",
 ]
 disallow_untyped_defs = false
 disallow_untyped_calls = false
@@ -108,6 +113,7 @@ source = [
     "documents",
     "finances",
     "health",
+    "ai",
     "scripts",
 ]
 omit = ["*/migrations/*", "*/tests/*", "core/asgi.py", "core/wsgi.py"]

@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "documents",
     "finances",
     "health",
+    "ai",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -237,6 +238,29 @@ if PLUGGY_SIMULATED and not DEBUG:
         "a seção Finanças mostraria dados inventados."
     )
 
+# IA (PRD §15.10): o SIGP fala só com o servidor de API do Hermes. O dono usa o Hermes
+# pessoal dele; os demais, um perfil no container do SIGP. As chaves dos modelos ficam no
+# Hermes, nunca aqui.
+AI_ENABLED = env_bool("AI_ENABLED", False)
+HEALTH_AI_ENABLED = env_bool("HEALTH_AI_ENABLED", False)
+HEALTH_AI_DAILY_LIMIT = env_int("HEALTH_AI_DAILY_LIMIT", 20)
+AI_DAILY_MESSAGE_LIMIT = env_int("AI_DAILY_MESSAGE_LIMIT", 100)
+AI_TIMEOUT_SECONDS = env_int("AI_TIMEOUT_SECONDS", 50)
+HERMES_API_BASE_URL = env_value("HERMES_API_BASE_URL")
+HERMES_API_KEY = env_value("HERMES_API_KEY")
+HERMES_PROVISION_URL = env_value("HERMES_PROVISION_URL")
+HERMES_PROVISION_KEY = env_value("HERMES_PROVISION_KEY")
+HERMES_OWNER_API_BASE_URL = env_value("HERMES_OWNER_API_BASE_URL")
+HERMES_OWNER_API_KEY = env_value("HERMES_OWNER_API_KEY")
+# Troca o Hermes por um simulador, sem rede. Só para testes e E2E: os valores lidos dos
+# laudos são inventados.
+HERMES_SIMULATED = env_bool("HERMES_SIMULATED", False)
+if HERMES_SIMULATED and not DEBUG:
+    raise ImproperlyConfigured(
+        "HERMES_SIMULATED é só para desenvolvimento e testes (DEBUG=True): "
+        "a leitura de laudos devolveria valores inventados."
+    )
+
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
         "APP": {"client_id": GOOGLE_OAUTH_CLIENT_ID, "secret": GOOGLE_OAUTH_CLIENT_SECRET},
@@ -318,6 +342,8 @@ LOGGING = {
         "sections": {"handlers": ["console"], "level": "INFO"},
         "base": {"handlers": ["console"], "level": "INFO"},
         "finances": {"handlers": ["console"], "level": "INFO"},
+        "ai": {"handlers": ["console"], "level": "INFO"},
+        "health": {"handlers": ["console"], "level": "INFO"},
         # Em DEBUG o urllib3 escreve o caminho e a query de cada chamada, e a da Pluggy
         # leva o itemId.
         "urllib3": {"level": "WARNING"},
