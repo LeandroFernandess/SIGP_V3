@@ -1,0 +1,83 @@
+"""``ai_model`` (catálogo sem admin) e ``ai_check`` (ferramentas e capacidades)."""
+
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import CommandError, call_command
+
+from ai.models import AIModelOption
+from ai.providers import errors
+from ai.providers.simulated import SimulatedHermes
+from ai.tests.support import AITestCase
+
+
+def run(*args: str) -> str:
+    out = StringIO()
+    call_command(*args, stdout=out)
+    return out.getvalue()
+
+
+class ModelCommandTests(AITestCase):
+    def test_add_list_set_default_and_remove(self) -> None:
+        run("ai_model", "add", "zen-a", "--label", "Modelo A", "--pdf", "--image",
+            "--zero-retention", "--default")  # fmt: skip
+        run("ai_model", "add", "zen-b", "--alias", "sigp-zen-b", "--retention-note", "30 dias")
+        a, b = AIModelOption.objects.order_by("key")
+        self.assertEqual(
+            (a.label, a.plan, a.accepts_pdf, a.accepts_image, a.zero_retention, a.is_default),
+            ("Modelo A", "zen", True, True, True, True),
+        )
+        self.assertEqual((b.label, b.alias, b.zero_retention), ("zen-b", "sigp-zen-b", False))
+
+        listing = run("ai_model", "list")
+        for text in ("zen-a", "zen-b", "sigp-zen-b", "padrão"):
+            self.assertIn(text, listing)
+
+        run("ai_model", "set-default", "zen-b")
+        self.assertEqual([m.key for m in AIModelOption.objects.filter(is_default=True)], ["zen-b"])
+        run("ai_model", "remove", "zen-b")
+        self.assertEqual(AIModelOption.objects.count(), 1)
+
+    def test_a_new_default_replaces_the_old_one(self) -> None:
+        run("ai_model", "add", "a", "--default")
+        run("ai_model", "add", "b", "--default")
+        self.assertEqual([m.key for m in AIModelOption.objects.filter(is_default=True)], ["b"])
+
+    def test_refusals(self) -> None:
+        run("ai_model", "add", "a")
+        for args in (
+            ("add", "a"),
+            ("add", "com espaço"),
+            ("set-default", "nao-existe"),
+            ("remove", "nao-existe"),
+        ):
+            with self.subTest(args=args), self.assertRaises(CommandError):
+                run("ai_model", *args)
+
+    def test_an_empty_catalog(self) -> None:
+        self.assertIn("Nenhum modelo", run("ai_model", "list"))
+
+
+class CheckCommandTests(AITestCase):
+    def test_a_clean_profile(self) -> None:
+        out = run("ai_check", self.user.code)
+        self.assertIn(f"sigp-u-{self.user.user_uuid}", out)
+        self.assertIn("Nenhum problema", out)
+        self.assertNotIn("chave-do-container", out)
+
+    def test_an_enabled_tool_fails_the_command(self) -> None:
+        with patch("ai.management.commands.ai_check.client_for") as factory:
+            factory.return_value = SimulatedHermes(toolsets=["terminal"])
+            with self.assertRaises(CommandError) as caught:
+                run("ai_check", self.user.code.lower())
+        self.assertIn("terminal", str(caught.exception))
+
+    def test_an_unreachable_hermes_fails_the_command(self) -> None:
+        with patch("ai.management.commands.ai_check.client_for") as factory:
+            factory.side_effect = errors.NotConfigured()
+            with self.assertRaises(CommandError):
+                run("ai_check", self.user.code)
+
+    def test_unknown_code(self) -> None:
+        with self.assertRaises(CommandError):
+            run("ai_check", "SIGP000")

@@ -4,6 +4,47 @@ info:
   version: 1.0.0
   description: API do Sistema Inteligente de Gestão Pessoal.
 paths:
+  /api/v1/ai/consents/:
+    put:
+      operationId: ai_consents_update
+      description: Grava as escolhas e devolve o estado.
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Consents'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Consents'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Consents'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIStatus'
+          description: ''
+  /api/v1/ai/status/:
+    get:
+      operationId: ai_status_retrieve
+      description: Recursos ligados e consentimentos.
+      tags:
+      - ai
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIStatus'
+          description: ''
   /api/v1/auth/code/seen/:
     post:
       operationId: auth_code_seen_create
@@ -2459,6 +2500,28 @@ paths:
           description: ''
 components:
   schemas:
+    AIStatus:
+      type: object
+      description: O que está ligado no servidor e o que a pessoa aceitou.
+      properties:
+        ai_enabled:
+          type: boolean
+          readOnly: true
+        health_ai_enabled:
+          type: boolean
+          readOnly: true
+          description: Já considera AI_ENABLED.
+        ai_consented:
+          type: boolean
+          readOnly: true
+        health_ai_consented:
+          type: boolean
+          readOnly: true
+      required:
+      - ai_consented
+      - ai_enabled
+      - health_ai_consented
+      - health_ai_enabled
     Account:
       type: object
       description: Uma conta ou cartão, com o que a tela calcula.
@@ -3037,6 +3100,16 @@ components:
           writeOnly: true
       required:
       - accept_privacy
+    Consents:
+      type: object
+      description: As escolhas a gravar; o que não vier fica como está.
+      properties:
+        ai:
+          type: boolean
+          description: Usar a IA.
+        health_ai:
+          type: boolean
+          description: Enviar laudos (dados de saúde) para leitura.
     Dashboard:
       type: object
       description: Os cartões, na ordem do catálogo.

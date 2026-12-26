@@ -34,6 +34,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/v1/documents/", include("documents.urls")),
     path("api/v1/finances/", include("finances.urls")),
     path("api/v1/health/", include("health.urls")),
+    path("api/v1/ai/", include("ai.urls")),
     path("_allauth/", include("allauth.headless.urls")),
     # Antes de allauth.urls: o callback do SIGP substitui o do provedor.
     path("accounts/google/login/callback/", google_callback, name="google_callback"),

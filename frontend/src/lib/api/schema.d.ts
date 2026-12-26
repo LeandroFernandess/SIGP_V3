@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/v1/ai/consents/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Grava as escolhas e devolve o estado. */
+        put: operations["ai_consents_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/status/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Recursos ligados e consentimentos. */
+        get: operations["ai_status_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/code/seen/": {
         parameters: {
             query?: never;
@@ -1130,6 +1164,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description O que está ligado no servidor e o que a pessoa aceitou. */
+        AIStatus: {
+            readonly ai_enabled: boolean;
+            /** @description Já considera AI_ENABLED. */
+            readonly health_ai_enabled: boolean;
+            readonly ai_consented: boolean;
+            readonly health_ai_consented: boolean;
+        };
         /** @description Uma conta ou cartão, com o que a tela calcula. */
         Account: {
             readonly id: number;
@@ -1370,6 +1412,13 @@ export interface components {
         /** @description Aceite da política depois do primeiro login pelo Google (RF17.1). */
         Consent: {
             accept_privacy: boolean;
+        };
+        /** @description As escolhas a gravar; o que não vier fica como está. */
+        Consents: {
+            /** @description Usar a IA. */
+            ai?: boolean;
+            /** @description Enviar laudos (dados de saúde) para leitura. */
+            health_ai?: boolean;
         };
         /** @description Os cartões, na ordem do catálogo. */
         Dashboard: {
@@ -2918,6 +2967,50 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ai_consents_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Consents"];
+                "application/x-www-form-urlencoded": components["schemas"]["Consents"];
+                "multipart/form-data": components["schemas"]["Consents"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+        };
+    };
+    ai_status_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+        };
+    };
     auth_code_seen_create: {
         parameters: {
             query?: never;

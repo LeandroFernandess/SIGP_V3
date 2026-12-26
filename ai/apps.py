@@ -8,3 +8,10 @@ class AiConfig(AppConfig):
 
     name = "ai"
     verbose_name = "inteligência artificial"
+
+    def ready(self) -> None:
+        """Diz às seções o que apagar quando a seção IA é desativada."""
+        from ai.section_data import AIData
+        from sections.purge import register_section_data
+
+        register_section_data("ai", AIData())
