@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "reminders",
     "documents",
     "finances",
+    "health",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -348,6 +349,7 @@ SPECTACULAR_SETTINGS = {
     # documentos aparece em dois componentes (o do envio tem o arquivo obrigatório).
     "ENUM_NAME_OVERRIDES": {
         "DocumentCategoryEnum": "documents.models.Document.Category",
+        "ResultStatusEnum": "health.services.ResultStatus",
         "TransactionStatusEnum": "finances.models.FinanceTransaction.Status",
         "SyncStatusEnum": "finances.models.FinanceSyncState.Status",
     },

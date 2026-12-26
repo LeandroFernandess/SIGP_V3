@@ -489,6 +489,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health/compare/exams/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Valor, situação e diferença de cada marcador (CA-10.6). */
+        get: operations["health_compare_exams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/compare/periods/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Quantidade, média, mínimo e máximo por marcador e unidade (CA-10.7). */
+        get: operations["health_compare_periods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/exams/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Exames do usuário, com os resultados aninhados. */
+        get: operations["health_exams_list"];
+        put?: never;
+        /** @description Grava o laudo, o exame e os resultados de uma vez. */
+        post: operations["health_exams_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/exams/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Exames do usuário, com os resultados aninhados. */
+        get: operations["health_exams_retrieve"];
+        /** @description ``PUT`` e ``PATCH``: os dados, o laudo e a lista de resultados. */
+        put: operations["health_exams_update"];
+        post?: never;
+        /** @description Exames do usuário, com os resultados aninhados. */
+        delete: operations["health_exams_destroy"];
+        options?: never;
+        head?: never;
+        /** @description Exames do usuário, com os resultados aninhados. */
+        patch: operations["health_exams_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/health/exams/{id}/report/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Baixa ou abre o laudo, só para o dono (CA-10.1 e §15.4). */
+        get: operations["health_exams_report_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/markers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Os marcadores que a pessoa já usou (CA-10.9), 20 por página. */
+        get: operations["health_markers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/markers/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Renomeia o marcador em todo o histórico (RF10.4). */
+        patch: operations["health_markers_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/health/markers/{id}/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Os valores ao longo do tempo, uma série por unidade (CA-10.5 e CA-10.8). */
+        get: operations["health_markers_history_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/markers/{id}/merge/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Passa os resultados deste marcador para ``target`` e o apaga. */
+        post: operations["health_markers_merge_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Tirados dos dados da pessoa; a tela não tem lista própria (§11.2). */
+        get: operations["health_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/income/salary/": {
         parameters: {
             query?: never;
@@ -1163,6 +1337,36 @@ export interface components {
         ClearPurchased: {
             readonly removed: number;
         };
+        /** @description Um marcador nos dois exames; o lado que falta é nulo. */
+        ComparisonRow: {
+            readonly marker_id: number;
+            readonly marker: string;
+            readonly a: components["schemas"]["ComparisonSide"] | null;
+            readonly b: components["schemas"]["ComparisonSide"] | null;
+            /**
+             * Format: decimal
+             * @description b - a; nulo sem um dos lados ou com unidades diferentes.
+             */
+            readonly difference: string | null;
+            /**
+             * Format: decimal
+             * @description (b - a) / a x 100; nulo também quando a é zero.
+             */
+            readonly difference_percent: string | null;
+            readonly units_differ: boolean;
+        };
+        /** @description O resultado de um dos exames. */
+        ComparisonSide: {
+            /** Format: decimal */
+            readonly value: string;
+            readonly unit: string;
+            /** Format: decimal */
+            readonly reference_min: string | null;
+            /** Format: decimal */
+            readonly reference_max: string | null;
+            readonly status: components["schemas"]["ResultStatusEnum"];
+            readonly status_label: string;
+        };
         /** @description Aceite da política depois do primeiro login pelo Google (RF17.1). */
         Consent: {
             accept_privacy: boolean;
@@ -1292,8 +1496,172 @@ export interface components {
             readonly amount: string | null;
             readonly bill_id: number | null;
         };
+        /** @description Um exame com os resultados. O laudo nunca sai aqui: é por ``report/``. */
+        Exam: {
+            readonly id: number;
+            /**
+             * Data da coleta
+             * Format: date
+             */
+            readonly collected_on: string;
+            /** Nome do exame */
+            readonly name: string;
+            /** Especialidade */
+            readonly specialty: string;
+            /** Laboratório ou local */
+            readonly lab: string;
+            /** Médico solicitante */
+            readonly doctor: string;
+            /** Observações */
+            readonly notes: string;
+            /** Nome original */
+            readonly original_filename: string;
+            /** Tipo do conteúdo */
+            readonly content_type: string;
+            /** Tamanho em bytes */
+            readonly size_bytes: number;
+            readonly results: components["schemas"]["ExamResult"][];
+            /** @description Quantos resultados (já carregados). */
+            readonly results_count: number;
+            /** @description Resultados abaixo ou acima da faixa. */
+            readonly out_of_range_count: number;
+            /**
+             * Criado em
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * Atualizado em
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        /** @description Um exame para os seletores da comparação. */
+        ExamChoice: {
+            readonly id: number;
+            readonly name: string;
+            /** Format: date */
+            readonly collected_on: string;
+        };
+        /** @description Dois exames, marcador a marcador (CA-10.6). */
+        ExamComparison: {
+            readonly a: components["schemas"]["ExamChoice"];
+            readonly b: components["schemas"]["ExamChoice"];
+            readonly rows: components["schemas"]["ComparisonRow"][];
+        };
+        /** @description O cadastro: o laudo é obrigatório (RF10.1). */
+        ExamCreate: {
+            /**
+             * Data da coleta
+             * Format: date
+             */
+            collected_on: string;
+            /** Nome do exame */
+            name: string;
+            /** Especialidade */
+            specialty?: string;
+            /** Laboratório ou local */
+            lab?: string;
+            /** Médico solicitante */
+            doctor?: string;
+            /** Observações */
+            notes?: string;
+            /**
+             * Format: uri
+             * @description PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF ou HEIC) de até 10 MB.
+             */
+            report_file: string;
+            /** @description Lista (ou texto JSON, no multipart) que substitui os resultados do exame. */
+            results?: components["schemas"]["ResultInput"][];
+        };
+        /** @description Um resultado, com a situação calculada no backend (RF10.5). */
+        ExamResult: {
+            readonly id: number;
+            readonly marker_id: number;
+            readonly marker: string;
+            /**
+             * Valor
+             * Format: decimal
+             */
+            readonly value: string;
+            /** Unidade */
+            readonly unit: string;
+            /**
+             * Referência mínima
+             * Format: decimal
+             */
+            readonly reference_min: string | null;
+            /**
+             * Referência máxima
+             * Format: decimal
+             */
+            readonly reference_max: string | null;
+            /** Observação */
+            readonly notes: string;
+            readonly status: components["schemas"]["ResultStatusEnum"];
+            /** @description Abaixo, Dentro, Acima ou Sem referência. */
+            readonly status_label: string;
+        };
+        /** @description A edição: sem arquivo, o laudo fica; sem ``results``, os resultados ficam. */
+        ExamWrite: {
+            /**
+             * Data da coleta
+             * Format: date
+             */
+            collected_on: string;
+            /** Nome do exame */
+            name: string;
+            /** Especialidade */
+            specialty?: string;
+            /** Laboratório ou local */
+            lab?: string;
+            /** Médico solicitante */
+            doctor?: string;
+            /** Observações */
+            notes?: string;
+            /**
+             * Format: uri
+             * @description PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF ou HEIC) de até 10 MB. Enviar um arquivo substitui o laudo atual.
+             */
+            report_file?: string | null;
+            /** @description Lista (ou texto JSON, no multipart) que substitui os resultados do exame. */
+            results?: components["schemas"]["ResultInput"][];
+        };
         /** @enum {string} */
         FileKindEnum: "pdf" | "image" | "spreadsheet" | "document";
+        /** @description O que os filtros e seletores da tela oferecem, tirado dos dados da pessoa. */
+        HealthOptions: {
+            readonly specialties: components["schemas"]["Choice"][];
+            readonly exams: components["schemas"]["ExamChoice"][];
+        };
+        /** @description Um resultado e o exame de onde veio. */
+        HistoryPoint: {
+            readonly result_id: number;
+            readonly exam_id: number;
+            readonly exam_name: string;
+            /** Format: date */
+            readonly collected_on: string;
+            /** Format: decimal */
+            readonly value: string;
+            /** Format: decimal */
+            readonly reference_min: string | null;
+            /** Format: decimal */
+            readonly reference_max: string | null;
+            readonly status: components["schemas"]["ResultStatusEnum"];
+            readonly status_label: string;
+        };
+        /** @description Os pontos de uma unidade, em ordem de data. */
+        HistorySeries: {
+            readonly unit: string;
+            /**
+             * Format: decimal
+             * @description Faixa do resultado mais recente com faixa.
+             */
+            readonly reference_min: string | null;
+            /** Format: decimal */
+            readonly reference_max: string | null;
+            readonly points: components["schemas"]["HistoryPoint"][];
+        };
         /** @description Uma parcela encontrada. */
         Installment: {
             readonly number: number;
@@ -1581,6 +1949,25 @@ export interface components {
             username: string;
             password: string;
         };
+        /** @description Um marcador e quantos resultados ele tem. */
+        Marker: {
+            readonly id: number;
+            /** Nome */
+            readonly name: string;
+            readonly results_count: number;
+        };
+        /** @description O histórico de um marcador, uma série por unidade (CA-10.8). */
+        MarkerHistory: {
+            readonly marker: components["schemas"]["Marker"];
+            readonly series: components["schemas"]["HistorySeries"][];
+            readonly has_multiple_units: boolean;
+            readonly warning: string;
+        };
+        /** @description O marcador que recebe os resultados. */
+        MarkerMerge: {
+            /** Format: int64 */
+            target: number;
+        };
         /** @description Vencimento de uma posição ativa. */
         Maturity: {
             readonly id: number;
@@ -1652,6 +2039,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Document"][];
         };
+        PaginatedExamList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Exam"][];
+        };
         PaginatedInstallmentGroupList: {
             /** @example 123 */
             count: number;
@@ -1696,6 +2098,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Loan"][];
+        };
+        PaginatedMarkerList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Marker"][];
         };
         PaginatedReminderList: {
             /** @example 123 */
@@ -1853,6 +2270,35 @@ export interface components {
              */
             readonly updated_at?: string;
         };
+        /** @description A edição: sem arquivo, o laudo fica; sem ``results``, os resultados ficam. */
+        PatchedExamWrite: {
+            /**
+             * Data da coleta
+             * Format: date
+             */
+            collected_on?: string;
+            /** Nome do exame */
+            name?: string;
+            /** Especialidade */
+            specialty?: string;
+            /** Laboratório ou local */
+            lab?: string;
+            /** Médico solicitante */
+            doctor?: string;
+            /** Observações */
+            notes?: string;
+            /**
+             * Format: uri
+             * @description PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF ou HEIC) de até 10 MB. Enviar um arquivo substitui o laudo atual.
+             */
+            report_file?: string | null;
+            /** @description Lista (ou texto JSON, no multipart) que substitui os resultados do exame. */
+            results?: components["schemas"]["ResultInput"][];
+        };
+        /** @description O nome novo do marcador. */
+        PatchedMarkerRename: {
+            name?: string;
+        };
         /** @description Nome, e-mail e tema (RF05.1, RF04.3). Outros campos, como ``code``, são ignorados. */
         PatchedProfileUpdate: {
             full_name?: string;
@@ -1988,6 +2434,37 @@ export interface components {
              */
             readonly updated_at?: string;
         };
+        /** @description Os dois períodos, por marcador e unidade (CA-10.7). */
+        PeriodComparison: {
+            readonly period1: components["schemas"]["PeriodRange"];
+            readonly period2: components["schemas"]["PeriodRange"];
+            readonly rows: components["schemas"]["PeriodRow"][];
+        };
+        /** @description As medições de um período. */
+        PeriodFigures: {
+            readonly count: number;
+            /** Format: decimal */
+            readonly mean: string | null;
+            /** Format: decimal */
+            readonly min: string | null;
+            /** Format: decimal */
+            readonly max: string | null;
+        };
+        /** @description As datas de um período. */
+        PeriodRange: {
+            /** Format: date */
+            readonly from: string;
+            /** Format: date */
+            readonly to: string;
+        };
+        /** @description Um marcador, numa unidade, nos dois períodos. */
+        PeriodRow: {
+            readonly marker_id: number;
+            readonly marker: string;
+            readonly unit: string;
+            readonly period1: components["schemas"]["PeriodFigures"];
+            readonly period2: components["schemas"]["PeriodFigures"];
+        };
         /** @description O perfil da conta. O código não muda (RF02.4). */
         Profile: {
             /** Código SIGP */
@@ -2075,6 +2552,26 @@ export interface components {
         };
         /** @enum {string} */
         ReminderStatusEnum: "overdue" | "upcoming" | "on_time" | "done";
+        /** @description Um resultado digitado. O marcador vai pelo nome, nunca por id (CA-10.9). */
+        ResultInput: {
+            marker: string;
+            /** Format: decimal */
+            value: string;
+            unit: string;
+            /** Format: decimal */
+            reference_min?: string | null;
+            /** Format: decimal */
+            reference_max?: string | null;
+            notes?: string;
+        };
+        /**
+         * @description * `low` - Abaixo
+         *     * `in_range` - Dentro
+         *     * `high` - Acima
+         *     * `no_reference` - Sem referência
+         * @enum {string}
+         */
+        ResultStatusEnum: "low" | "in_range" | "high" | "no_reference";
         /** @description O salário gravado; ``amount`` nulo enquanto não houver (RF09). */
         Salary: {
             /** Format: decimal */
@@ -3330,6 +3827,359 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedTransactionList"];
+                };
+            };
+        };
+    };
+    health_compare_exams: {
+        parameters: {
+            query: {
+                /** @description Exame de referência. */
+                a: number;
+                /** @description Exame comparado. */
+                b: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamComparison"];
+                };
+            };
+        };
+    };
+    health_compare_periods: {
+        parameters: {
+            query: {
+                /** @description Primeiro dia do período 1. */
+                from1: string;
+                /** @description Primeiro dia do período 2. */
+                from2: string;
+                /** @description Ids separados por vírgula ou repetidos; sem eles, todos. */
+                markers?: string;
+                /** @description Último dia do período 1. */
+                to1: string;
+                /** @description Último dia do período 2. */
+                to2: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodComparison"];
+                };
+            };
+        };
+    };
+    health_exams_list: {
+        parameters: {
+            query?: {
+                /** @description Primeiro dia da coleta. */
+                from?: string;
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+                /** @description Especialidade exata, como em options/. */
+                specialty?: string;
+                /** @description Último dia da coleta. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedExamList"];
+                };
+            };
+        };
+    };
+    health_exams_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ExamCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+        };
+    };
+    health_exams_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este exame. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+        };
+    };
+    health_exams_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este exame. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExamWrite"];
+                "multipart/form-data": components["schemas"]["ExamWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+        };
+    };
+    health_exams_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este exame. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    health_exams_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este exame. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedExamWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedExamWrite"];
+                "multipart/form-data": components["schemas"]["PatchedExamWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+        };
+    };
+    health_exams_report_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Com "1", abre no navegador ("Abrir laudo"), com CSP sandbox. */
+                inline?: "1";
+            };
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este exame. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O laudo: anexo, ou inline com sandbox. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    health_markers_list: {
+        parameters: {
+            query?: {
+                /** @description Um número de página dentro do conjunto de resultados paginado. */
+                page?: number;
+                /** @description Parte do nome, sem diferenciar maiúsculas nem acentos. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMarkerList"];
+                };
+            };
+        };
+    };
+    health_markers_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMarkerRename"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMarkerRename"];
+                "multipart/form-data": components["schemas"]["PatchedMarkerRename"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Marker"];
+                };
+            };
+        };
+    };
+    health_markers_history_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Primeiro dia da coleta. */
+                from?: string;
+                /** @description Último dia da coleta. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkerHistory"];
+                };
+            };
+        };
+    };
+    health_markers_merge_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkerMerge"];
+                "application/x-www-form-urlencoded": components["schemas"]["MarkerMerge"];
+                "multipart/form-data": components["schemas"]["MarkerMerge"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Marker"];
+                };
+            };
+        };
+    };
+    health_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOptions"];
                 };
             };
         };

@@ -940,6 +940,425 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedTransactionList'
           description: ''
+  /api/v1/health/compare/exams/:
+    get:
+      operationId: health_compare_exams
+      description: Valor, situação e diferença de cada marcador (CA-10.6).
+      parameters:
+      - in: query
+        name: a
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+        description: Exame de referência.
+        required: true
+      - in: query
+        name: b
+        schema:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+        description: Exame comparado.
+        required: true
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamComparison'
+          description: ''
+  /api/v1/health/compare/periods/:
+    get:
+      operationId: health_compare_periods
+      description: Quantidade, média, mínimo e máximo por marcador e unidade (CA-10.7).
+      parameters:
+      - in: query
+        name: from1
+        schema:
+          type: string
+          format: date
+        description: Primeiro dia do período 1.
+        required: true
+      - in: query
+        name: from2
+        schema:
+          type: string
+          format: date
+        description: Primeiro dia do período 2.
+        required: true
+      - in: query
+        name: markers
+        schema:
+          type: string
+        description: Ids separados por vírgula ou repetidos; sem eles, todos.
+      - in: query
+        name: to1
+        schema:
+          type: string
+          format: date
+        description: Último dia do período 1.
+        required: true
+      - in: query
+        name: to2
+        schema:
+          type: string
+          format: date
+        description: Último dia do período 2.
+        required: true
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeriodComparison'
+          description: ''
+  /api/v1/health/exams/:
+    get:
+      operationId: health_exams_list
+      description: Exames do usuário, com os resultados aninhados.
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+        description: Primeiro dia da coleta.
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: specialty
+        schema:
+          type: string
+          maxLength: 200
+        description: Especialidade exata, como em options/.
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+        description: Último dia da coleta.
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedExamList'
+          description: ''
+    post:
+      operationId: health_exams_create
+      description: Grava o laudo, o exame e os resultados de uma vez.
+      tags:
+      - health
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExamCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exam'
+          description: ''
+  /api/v1/health/exams/{id}/:
+    get:
+      operationId: health_exams_retrieve
+      description: Exames do usuário, com os resultados aninhados.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este exame.
+        required: true
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exam'
+          description: ''
+    put:
+      operationId: health_exams_update
+      description: '``PUT`` e ``PATCH``: os dados, o laudo e a lista de resultados.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este exame.
+        required: true
+      tags:
+      - health
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExamWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExamWrite'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exam'
+          description: ''
+    patch:
+      operationId: health_exams_partial_update
+      description: Exames do usuário, com os resultados aninhados.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este exame.
+        required: true
+      tags:
+      - health
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedExamWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedExamWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedExamWrite'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Exam'
+          description: ''
+    delete:
+      operationId: health_exams_destroy
+      description: Exames do usuário, com os resultados aninhados.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este exame.
+        required: true
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/health/exams/{id}/report/:
+    get:
+      operationId: health_exams_report_retrieve
+      description: Baixa ou abre o laudo, só para o dono (CA-10.1 e §15.4).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este exame.
+        required: true
+      - in: query
+        name: inline
+        schema:
+          type: string
+          enum:
+          - '1'
+        description: Com "1", abre no navegador ("Abrir laudo"), com CSP sandbox.
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: 'O laudo: anexo, ou inline com sandbox.'
+  /api/v1/health/markers/:
+    get:
+      operationId: health_markers_list
+      description: Os marcadores que a pessoa já usou (CA-10.9), 20 por página.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 120
+        description: Parte do nome, sem diferenciar maiúsculas nem acentos.
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMarkerList'
+          description: ''
+  /api/v1/health/markers/{id}/:
+    patch:
+      operationId: health_markers_partial_update
+      description: Renomeia o marcador em todo o histórico (RF10.4).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - health
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMarkerRename'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMarkerRename'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMarkerRename'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Marker'
+          description: ''
+  /api/v1/health/markers/{id}/history/:
+    get:
+      operationId: health_markers_history_retrieve
+      description: Os valores ao longo do tempo, uma série por unidade (CA-10.5 e
+        CA-10.8).
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date
+        description: Primeiro dia da coleta.
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date
+        description: Último dia da coleta.
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkerHistory'
+          description: ''
+  /api/v1/health/markers/{id}/merge/:
+    post:
+      operationId: health_markers_merge_create
+      description: Passa os resultados deste marcador para ``target`` e o apaga.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - health
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkerMerge'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MarkerMerge'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MarkerMerge'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Marker'
+          description: ''
+  /api/v1/health/options/:
+    get:
+      operationId: health_options_retrieve
+      description: Tirados dos dados da pessoa; a tela não tem lista própria (§11.2).
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOptions'
+          description: ''
   /api/v1/income/salary/:
     get:
       operationId: income_salary_retrieve
@@ -2526,6 +2945,89 @@ components:
           readOnly: true
       required:
       - removed
+    ComparisonRow:
+      type: object
+      description: Um marcador nos dois exames; o lado que falta é nulo.
+      properties:
+        marker_id:
+          type: integer
+          readOnly: true
+        marker:
+          type: string
+          readOnly: true
+        a:
+          allOf:
+          - $ref: '#/components/schemas/ComparisonSide'
+          readOnly: true
+          nullable: true
+        b:
+          allOf:
+          - $ref: '#/components/schemas/ComparisonSide'
+          readOnly: true
+          nullable: true
+        difference:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+          description: b - a; nulo sem um dos lados ou com unidades diferentes.
+        difference_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,29}(?:\.\d{0,1})?$
+          readOnly: true
+          nullable: true
+          description: (b - a) / a x 100; nulo também quando a é zero.
+        units_differ:
+          type: boolean
+          readOnly: true
+      required:
+      - a
+      - b
+      - difference
+      - difference_percent
+      - marker
+      - marker_id
+      - units_differ
+    ComparisonSide:
+      type: object
+      description: O resultado de um dos exames.
+      properties:
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        reference_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        reference_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResultStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+      required:
+      - reference_max
+      - reference_min
+      - status
+      - status_label
+      - unit
+      - value
     Consent:
       type: object
       description: Aceite da política depois do primeiro login pelo Google (RF17.1).
@@ -2804,6 +3306,279 @@ components:
       - due_date
       - kind
       - number_last4
+    Exam:
+      type: object
+      description: 'Um exame com os resultados. O laudo nunca sai aqui: é por ``report/``.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        collected_on:
+          type: string
+          format: date
+          readOnly: true
+          title: Data da coleta
+        name:
+          type: string
+          readOnly: true
+          title: Nome do exame
+        specialty:
+          type: string
+          readOnly: true
+          title: Especialidade
+        lab:
+          type: string
+          readOnly: true
+          title: Laboratório ou local
+        doctor:
+          type: string
+          readOnly: true
+          title: Médico solicitante
+        notes:
+          type: string
+          readOnly: true
+          title: Observações
+        original_filename:
+          type: string
+          readOnly: true
+          title: Nome original
+        content_type:
+          type: string
+          readOnly: true
+          title: Tipo do conteúdo
+        size_bytes:
+          type: integer
+          readOnly: true
+          title: Tamanho em bytes
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamResult'
+          readOnly: true
+        results_count:
+          type: integer
+          description: Quantos resultados (já carregados).
+          readOnly: true
+        out_of_range_count:
+          type: integer
+          description: Resultados abaixo ou acima da faixa.
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Criado em
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Atualizado em
+      required:
+      - collected_on
+      - content_type
+      - created_at
+      - doctor
+      - id
+      - lab
+      - name
+      - notes
+      - original_filename
+      - out_of_range_count
+      - results
+      - results_count
+      - size_bytes
+      - specialty
+      - updated_at
+    ExamChoice:
+      type: object
+      description: Um exame para os seletores da comparação.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        collected_on:
+          type: string
+          format: date
+          readOnly: true
+      required:
+      - collected_on
+      - id
+      - name
+    ExamComparison:
+      type: object
+      description: Dois exames, marcador a marcador (CA-10.6).
+      properties:
+        a:
+          allOf:
+          - $ref: '#/components/schemas/ExamChoice'
+          readOnly: true
+        b:
+          allOf:
+          - $ref: '#/components/schemas/ExamChoice'
+          readOnly: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComparisonRow'
+          readOnly: true
+      required:
+      - a
+      - b
+      - rows
+    ExamCreate:
+      type: object
+      description: 'O cadastro: o laudo é obrigatório (RF10.1).'
+      properties:
+        collected_on:
+          type: string
+          format: date
+          title: Data da coleta
+        name:
+          type: string
+          title: Nome do exame
+          maxLength: 200
+        specialty:
+          type: string
+          title: Especialidade
+          maxLength: 200
+        lab:
+          type: string
+          title: Laboratório ou local
+          maxLength: 200
+        doctor:
+          type: string
+          title: Médico solicitante
+          maxLength: 200
+        notes:
+          type: string
+          title: Observações
+          maxLength: 2000
+        report_file:
+          type: string
+          format: uri
+          writeOnly: true
+          description: PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF ou HEIC) de até 10
+            MB.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultInput'
+          writeOnly: true
+          description: Lista (ou texto JSON, no multipart) que substitui os resultados
+            do exame.
+      required:
+      - collected_on
+      - name
+      - report_file
+    ExamResult:
+      type: object
+      description: Um resultado, com a situação calculada no backend (RF10.5).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        marker_id:
+          type: integer
+          readOnly: true
+        marker:
+          type: string
+          readOnly: true
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          title: Valor
+        unit:
+          type: string
+          readOnly: true
+          title: Unidade
+        reference_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+          title: Referência mínima
+        reference_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+          title: Referência máxima
+        notes:
+          type: string
+          readOnly: true
+          title: Observação
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResultStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          description: Abaixo, Dentro, Acima ou Sem referência.
+          readOnly: true
+      required:
+      - id
+      - marker
+      - marker_id
+      - notes
+      - reference_max
+      - reference_min
+      - status
+      - status_label
+      - unit
+      - value
+    ExamWrite:
+      type: object
+      description: 'A edição: sem arquivo, o laudo fica; sem ``results``, os resultados
+        ficam.'
+      properties:
+        collected_on:
+          type: string
+          format: date
+          title: Data da coleta
+        name:
+          type: string
+          title: Nome do exame
+          maxLength: 200
+        specialty:
+          type: string
+          title: Especialidade
+          maxLength: 200
+        lab:
+          type: string
+          title: Laboratório ou local
+          maxLength: 200
+        doctor:
+          type: string
+          title: Médico solicitante
+          maxLength: 200
+        notes:
+          type: string
+          title: Observações
+          maxLength: 2000
+        report_file:
+          type: string
+          format: uri
+          nullable: true
+          writeOnly: true
+          description: PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF ou HEIC) de até 10
+            MB. Enviar um arquivo substitui o laudo atual.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultInput'
+          writeOnly: true
+          description: Lista (ou texto JSON, no multipart) que substitui os resultados
+            do exame.
+      required:
+      - collected_on
+      - name
     FileKindEnum:
       type: string
       enum:
@@ -2811,6 +3586,105 @@ components:
       - image
       - spreadsheet
       - document
+    HealthOptions:
+      type: object
+      description: O que os filtros e seletores da tela oferecem, tirado dos dados
+        da pessoa.
+      properties:
+        specialties:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+        exams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamChoice'
+          readOnly: true
+      required:
+      - exams
+      - specialties
+    HistoryPoint:
+      type: object
+      description: Um resultado e o exame de onde veio.
+      properties:
+        result_id:
+          type: integer
+          readOnly: true
+        exam_id:
+          type: integer
+          readOnly: true
+        exam_name:
+          type: string
+          readOnly: true
+        collected_on:
+          type: string
+          format: date
+          readOnly: true
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        reference_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        reference_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ResultStatusEnum'
+          readOnly: true
+        status_label:
+          type: string
+          readOnly: true
+      required:
+      - collected_on
+      - exam_id
+      - exam_name
+      - reference_max
+      - reference_min
+      - result_id
+      - status
+      - status_label
+      - value
+    HistorySeries:
+      type: object
+      description: Os pontos de uma unidade, em ordem de data.
+      properties:
+        unit:
+          type: string
+          readOnly: true
+        reference_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+          description: Faixa do resultado mais recente com faixa.
+        reference_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryPoint'
+          readOnly: true
+      required:
+      - points
+      - reference_max
+      - reference_min
+      - unit
     Installment:
       type: object
       description: Uma parcela encontrada.
@@ -3433,6 +4307,59 @@ components:
       required:
       - password
       - username
+    Marker:
+      type: object
+      description: Um marcador e quantos resultados ele tem.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+          title: Nome
+        results_count:
+          type: integer
+          readOnly: true
+      required:
+      - id
+      - name
+      - results_count
+    MarkerHistory:
+      type: object
+      description: O histórico de um marcador, uma série por unidade (CA-10.8).
+      properties:
+        marker:
+          allOf:
+          - $ref: '#/components/schemas/Marker'
+          readOnly: true
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistorySeries'
+          readOnly: true
+        has_multiple_units:
+          type: boolean
+          readOnly: true
+        warning:
+          type: string
+          readOnly: true
+      required:
+      - has_multiple_units
+      - marker
+      - series
+      - warning
+    MarkerMerge:
+      type: object
+      description: O marcador que recebe os resultados.
+      properties:
+        target:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+      required:
+      - target
     Maturity:
       type: object
       description: Vencimento de uma posição ativa.
@@ -3572,6 +4499,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Document'
+    PaginatedExamList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Exam'
     PaginatedInstallmentGroupList:
       type: object
       required:
@@ -3641,6 +4591,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Loan'
+    PaginatedMarkerList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Marker'
     PaginatedReminderList:
       type: object
       required:
@@ -3911,6 +4884,56 @@ components:
           format: date-time
           readOnly: true
           title: Atualizado em
+    PatchedExamWrite:
+      type: object
+      description: 'A edição: sem arquivo, o laudo fica; sem ``results``, os resultados
+        ficam.'
+      properties:
+        collected_on:
+          type: string
+          format: date
+          title: Data da coleta
+        name:
+          type: string
+          title: Nome do exame
+          maxLength: 200
+        specialty:
+          type: string
+          title: Especialidade
+          maxLength: 200
+        lab:
+          type: string
+          title: Laboratório ou local
+          maxLength: 200
+        doctor:
+          type: string
+          title: Médico solicitante
+          maxLength: 200
+        notes:
+          type: string
+          title: Observações
+          maxLength: 2000
+        report_file:
+          type: string
+          format: uri
+          nullable: true
+          writeOnly: true
+          description: PDF ou imagem (JPEG, PNG, WebP, GIF, AVIF ou HEIC) de até 10
+            MB. Enviar um arquivo substitui o laudo atual.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultInput'
+          writeOnly: true
+          description: Lista (ou texto JSON, no multipart) que substitui os resultados
+            do exame.
+    PatchedMarkerRename:
+      type: object
+      description: O nome novo do marcador.
+      properties:
+        name:
+          type: string
+          maxLength: 120
     PatchedProfileUpdate:
       type: object
       description: Nome, e-mail e tema (RF05.1, RF04.3). Outros campos, como ``code``,
@@ -4141,6 +5164,99 @@ components:
           format: date-time
           readOnly: true
           title: Atualizado em
+    PeriodComparison:
+      type: object
+      description: Os dois períodos, por marcador e unidade (CA-10.7).
+      properties:
+        period1:
+          allOf:
+          - $ref: '#/components/schemas/PeriodRange'
+          readOnly: true
+        period2:
+          allOf:
+          - $ref: '#/components/schemas/PeriodRange'
+          readOnly: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/PeriodRow'
+          readOnly: true
+      required:
+      - period1
+      - period2
+      - rows
+    PeriodFigures:
+      type: object
+      description: As medições de um período.
+      properties:
+        count:
+          type: integer
+          readOnly: true
+        mean:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+        max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+          nullable: true
+      required:
+      - count
+      - max
+      - mean
+      - min
+    PeriodRange:
+      type: object
+      description: As datas de um período.
+      properties:
+        from:
+          type: string
+          format: date
+          readOnly: true
+        to:
+          type: string
+          format: date
+          readOnly: true
+      required:
+      - from
+      - to
+    PeriodRow:
+      type: object
+      description: Um marcador, numa unidade, nos dois períodos.
+      properties:
+        marker_id:
+          type: integer
+          readOnly: true
+        marker:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        period1:
+          allOf:
+          - $ref: '#/components/schemas/PeriodFigures'
+          readOnly: true
+        period2:
+          allOf:
+          - $ref: '#/components/schemas/PeriodFigures'
+          readOnly: true
+      required:
+      - marker
+      - marker_id
+      - period1
+      - period2
+      - unit
     Profile:
       type: object
       description: O perfil da conta. O código não muda (RF02.4).
@@ -4323,6 +5439,49 @@ components:
       - upcoming
       - on_time
       - done
+    ResultInput:
+      type: object
+      description: Um resultado digitado. O marcador vai pelo nome, nunca por id (CA-10.9).
+      properties:
+        marker:
+          type: string
+          maxLength: 120
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        unit:
+          type: string
+          maxLength: 40
+        reference_min:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          nullable: true
+        reference_max:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          nullable: true
+        notes:
+          type: string
+          maxLength: 200
+      required:
+      - marker
+      - unit
+      - value
+    ResultStatusEnum:
+      enum:
+      - low
+      - in_range
+      - high
+      - no_reference
+      type: string
+      description: |-
+        * `low` - Abaixo
+        * `in_range` - Dentro
+        * `high` - Acima
+        * `no_reference` - Sem referência
     Salary:
       type: object
       description: O salário gravado; ``amount`` nulo enquanto não houver (RF09).

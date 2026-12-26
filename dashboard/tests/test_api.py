@@ -102,7 +102,7 @@ class DashboardApiTests(DashboardTestCase):
         self.assertEqual(self.cards(), [])
 
     def test_an_enabled_section_without_a_card_is_left_out(self) -> None:
-        sections.set_enabled_sections(self.user, ["vault", "health"])
+        sections.set_enabled_sections(self.user, ["vault", "studies"])
 
         self.assertEqual(self.cards(), [])
 
