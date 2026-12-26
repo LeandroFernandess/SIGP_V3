@@ -3,7 +3,8 @@
 Nada é servido por URL pública: não há ``MEDIA_URL`` nem rota ``/media/``. Cada app
 de domínio usa daqui ``UploadTo`` no campo do arquivo, ``FileValidator`` (ou
 ``validate_upload``) na entrada, ``protected_file_response`` no download e
-``delete_on_commit`` ao trocar ou excluir.
+``delete_on_commit`` ao trocar ou excluir. O service grava dentro de
+``discarding_new_file`` e guarda o nome com ``original_name``.
 
 O conteúdo é conferido sem executar, converter ou descompactar nada; a única
 exceção é a foto de perfil, que é regravada (``reencode_image``). O
@@ -15,6 +16,8 @@ import logging
 import re
 import uuid
 import zipfile
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import partial
 from io import BytesIO
@@ -39,6 +42,8 @@ MEGABYTE = 1024 * 1024
 # Limites do PRD §15.4.
 AVATAR_MAX_BYTES = 2 * MEGABYTE
 DOCUMENT_MAX_BYTES = 10 * MEGABYTE
+# Nome do arquivo como a pessoa o enviou, só para mostrar e para o download.
+ORIGINAL_NAME_MAX_LENGTH = 255
 # Proteção contra "zip bomb" em DOCX, XLSX e ODS: o que o índice declara.
 MAX_ZIP_ENTRIES = 1_000
 MAX_ZIP_UNCOMPRESSED_BYTES = 100 * MEGABYTE
@@ -156,6 +161,41 @@ def content_type_for(name: str) -> str:
     ``application/octet-stream``.
     """
     return _CONTENT_TYPES.get(extension_of(name), "application/octet-stream")
+
+
+def original_name(name: str) -> str:
+    """Devolve o nome que a pessoa deu ao arquivo, sem caminho nem controles.
+
+    Sobra só o que vem depois da última barra, normal ou invertida. Sem nada antes da
+    extensão, o nome vira ``arquivo.<ext>``. Um nome maior que a coluna é cortado,
+    preservando a extensão.
+    """
+    base = name.replace("\\", "/").rsplit("/", 1)[-1]
+    base = "".join(char for char in base if char.isprintable()).strip()
+    stem, dot, extension = base.rpartition(".")
+    if not dot:
+        return base[:ORIGINAL_NAME_MAX_LENGTH] or "arquivo"
+    if not stem.strip():
+        return f"arquivo.{extension.lower()}"
+    suffix = f".{extension}"
+    return stem[: ORIGINAL_NAME_MAX_LENGTH - len(suffix)] + suffix
+
+
+@contextmanager
+def discarding_new_file() -> Iterator[list[tuple[Storage, str]]]:
+    """Apaga o que foi gravado se a escrita não terminar (o banco não levou nada).
+
+    Quem grava acrescenta ``(storage, name)`` à lista que o bloco recebe.
+    """
+    stored: list[tuple[Storage, str]] = []
+    try:
+        yield stored
+    except BaseException:
+        for storage, name in stored:
+            # Sem mascarar o erro original se o disco também falhar.
+            with suppress(OSError):
+                storage.delete(name)
+        raise
 
 
 def _invalid_content(extension: str) -> ValidationError:

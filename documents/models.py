@@ -2,14 +2,11 @@
 
 from django.db import models
 
-from base.files import FileValidator, UploadTo
+from base.files import ORIGINAL_NAME_MAX_LENGTH, FileValidator, UploadTo
 from base.models import OwnedModel
 
 #: Limite da descrição, o mesmo das outras seções.
 DESCRIPTION_MAX_LENGTH = 2000
-
-#: Nome do arquivo como a pessoa o enviou, só para mostrar e para o download.
-ORIGINAL_NAME_MAX_LENGTH = 255
 
 
 class Document(OwnedModel):
