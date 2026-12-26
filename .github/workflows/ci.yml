@@ -215,4 +215,4 @@ jobs:
       - name: Dependências importam na imagem python:3.15-slim
         run: >-
           docker run --rm --entrypoint python sigp:ci -c
-          "import cryptography.fernet, django, gunicorn, PIL.Image, psycopg, requests; print('ok')"
+          "import cryptography.fernet, django, gunicorn, PIL.Image, psycopg, pypdfium2, requests; print('ok')"

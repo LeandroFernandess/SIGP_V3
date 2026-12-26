@@ -70,7 +70,7 @@ strict_equality = true
 implicit_reexport = false
 
 [[tool.mypy.overrides]]
-module = ["environ", "allauth.*"]
+module = ["environ", "allauth.*", "pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true
 
 # Os testes são checados, sem exigir anotações.

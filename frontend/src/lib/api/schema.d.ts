@@ -595,6 +595,23 @@ export interface paths {
         patch: operations["health_exams_partial_update"];
         trace?: never;
     };
+    "/api/v1/health/exams/{id}/ai-read/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Lê o laudo com IA e devolve sugestões; nada é gravado (RF10.3). */
+        post: operations["health_exams_ai_read_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/exams/{id}/report/": {
         parameters: {
             query?: never;
@@ -1225,6 +1242,18 @@ export interface components {
          * @enum {string}
          */
         AccountTypeEnum: "BANK" | "CREDIT";
+        /** @description As sugestões de uma leitura. Nada disto foi gravado (CA-10.11). */
+        AiRead: {
+            /** Format: date */
+            readonly collected_on: string | null;
+            readonly name: string;
+            readonly lab: string;
+            readonly results: components["schemas"]["Suggestion"][];
+            /** @description Modelo do catálogo usado. */
+            readonly model: string;
+            /** @description Páginas enviadas. */
+            readonly pages: number;
+        };
         /** @description A fatia de um tipo ou indexador. */
         AllocationSlice: {
             /** @description Código do provedor. */
@@ -2754,6 +2783,17 @@ export interface components {
             password_confirm: string;
             accept_privacy: boolean;
         };
+        /** @description Um resultado sugerido. ``value`` e os limites podem vir como texto não numérico. */
+        Suggestion: {
+            readonly marker: string;
+            readonly value: string;
+            readonly unit: string;
+            readonly reference_min: string | null;
+            readonly reference_max: string | null;
+            readonly page: number | null;
+            readonly needs_review: boolean;
+            readonly review_reasons: string[];
+        };
         /** @description A Visão geral. */
         Summary: {
             readonly sync: components["schemas"]["SyncState"];
@@ -4127,6 +4167,77 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Exam"];
                 };
+            };
+        };
+    };
+    health_exams_ai_read_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Um valor inteiro único que identifica este exame. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRead"];
+                };
+            };
+            /** @description `ai_consent_required`: faltam os consentimentos. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Recurso desligado, ou exame que não é seu. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ai_report_unreadable`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ai_daily_limit`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Falha do provedor. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe`. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `ai_provider_timeout`. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

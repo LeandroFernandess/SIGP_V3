@@ -134,3 +134,44 @@ class HealthApiTestCase(TestCase):
     def bytes_of(self, exam: MedicalExam) -> bytes:
         with exam.report_file.storage.open(exam.report_file.name, "rb") as handle:
             return handle.read()
+
+
+def text_pdf(*pages: str) -> bytes:
+    """PDF mínimo e válido, uma página por texto (vazio: página sem texto, como um escaneado)."""
+    kids = " ".join(f"{4 + 2 * index} 0 R" for index in range(len(pages)))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    for index, text in enumerate(pages):
+        lines = " ".join(
+            "({}) Tj T*".format(line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)"))
+            for line in text.split("\n")
+            if line
+        )
+        stream = f"BT /F1 10 Tf 12 TL 40 800 Td {lines} ET".encode("cp1252")
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {5 + 2 * index} 0 R "
+            "/Resources << /Font << /F1 3 0 R >> >> >>".encode()
+        )
+        objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
+    content = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(content))
+        content += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    xref = len(content)
+    content += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    content += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    content += b"trailer\n<< /Size %d /Root 1 0 R >>\n" % (len(objects) + 1)
+    content += b"startxref\n%d\n%%%%EOF\n" % xref
+    return bytes(content)
+
+
+#: Um laudo com texto de sobra para não ser tratado como escaneado.
+REPORT_TEXT = (
+    "Laboratorio Ficticio - coleta em 10/03/2026\n"
+    "Glicose em jejum: 92 mg/dL (referencia 70 a 99)\n"
+    "Colesterol total: 210,5 mg/dL (referencia ate 190)"
+)

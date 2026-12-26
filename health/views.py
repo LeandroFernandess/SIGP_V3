@@ -2,6 +2,7 @@
 
 from typing import Any, cast
 
+from django.conf import settings
 from django.db.models import QuerySet
 from django.http import FileResponse, Http404
 from drf_spectacular.types import OpenApiTypes
@@ -13,17 +14,19 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers, status
 from rest_framework.decorators import action
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 from rest_framework.views import APIView
 
 from accounts.models import User
-from base.api import OwnedViewSet
+from base.api import OnboardingCompleted, OwnedViewSet, SectionEnabled
 from base.files import protected_file_response
-from health import services
+from health import ai, services
 from health.models import HealthMarker, MedicalExam
 from health.serializers import (
+    AiReadSerializer,
     CompareExamsParamsSerializer,
     ComparePeriodsParamsSerializer,
     ExamComparisonSerializer,
@@ -48,6 +51,26 @@ def _user(request: Request) -> User:
 
 def _period(filters: dict[str, Any]) -> services.Period:
     return services.Period(filters.get("from"), filters.get("to"))
+
+
+class HealthAIEnabled(BasePermission):
+    """Com a leitura por IA desligada, a rota não existe (CA-10.15)."""
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        """Os dois interruptores do servidor."""
+        if not (settings.AI_ENABLED and settings.HEALTH_AI_ENABLED):
+            raise Http404
+        return True
+
+
+class SectionFound(SectionEnabled):
+    """Como ``SectionEnabled``, mas com a seção inativa a rota responde 404."""
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        """Esconde em vez de recusar."""
+        if not super().has_permission(request, view):
+            raise Http404
+        return True
 
 
 @extend_schema_view(
@@ -112,6 +135,34 @@ class ExamViewSet(OwnedViewSet):
     def perform_destroy(self, instance: MedicalExam) -> None:
         """Exclui o exame, os resultados e o laudo."""
         services.delete_exam(_user(self.request), instance.pk)
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: AiReadSerializer,
+            403: OpenApiResponse(description="`ai_consent_required`: faltam os consentimentos."),
+            404: OpenApiResponse(description="Recurso desligado, ou exame que não é seu."),
+            422: OpenApiResponse(description="`ai_report_unreadable`."),
+            429: OpenApiResponse(description="`ai_daily_limit`."),
+            502: OpenApiResponse(description="Falha do provedor."),
+            503: OpenApiResponse(
+                description="`ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe`."
+            ),
+            504: OpenApiResponse(description="`ai_provider_timeout`."),
+        },
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="ai-read",
+        url_name="ai-read",
+        # A autenticação vem antes: sem sessão é 401, com o recurso ligado ou não.
+        permission_classes=[IsAuthenticated, HealthAIEnabled, OnboardingCompleted, SectionFound],
+    )
+    def ai_read(self, request: Request, pk: str | None = None) -> Response:
+        """Lê o laudo com IA e devolve sugestões; nada é gravado (RF10.3)."""
+        exam = cast(MedicalExam, self.get_object())
+        return Response(AiReadSerializer(ai.read_exam(_user(request), exam)).data)
 
     def _detail(self, exam: MedicalExam) -> Any:
         """O exame gravado, como o ``GET`` o devolve."""

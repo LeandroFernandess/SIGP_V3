@@ -5,6 +5,7 @@ escrita que falha é descartado; o substituído ou excluído só sai do disco de
 do commit. Nada daqui vai para logs: são dados de saúde (LGPD, PRD §15.5).
 """
 
+import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -37,6 +38,10 @@ MAX_RESULTS_PER_EXAM = 200
 
 _PERCENT_STEP = Decimal("0.1")
 _VALUE_STEP = Decimal("0.0001")
+#: Número de um laudo em pt-BR. Só ``[0-9]``: ``\d`` aceitaria dígitos de outras escritas.
+_COMMA_NUMBER = re.compile(r"-?([0-9]{1,3}(\.[0-9]{3})+|[0-9]+),[0-9]+")
+_THOUSANDS_NUMBER = re.compile(r"-?[1-9][0-9]{0,2}(\.[0-9]{3})+")
+_DOT_NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 #: Categorias Unicode que não aparecem na tela: formatação e controle.
 _INVISIBLE_CATEGORIES = ("Cf", "Cc")
 
@@ -125,6 +130,20 @@ def result_status(
     if reference_max is not None and value > reference_max:
         return ResultStatus.HIGH
     return ResultStatus.IN_RANGE
+
+
+def parse_number(text: str) -> Decimal | None:
+    """O número como um laudo o escreve, ou ``None`` se não for um.
+
+    ``"92"``, ``"15,2"`` e ``"15.2"`` são o que parecem; um ponto seguido de três dígitos é
+    milhar (``"6.500"`` é seis mil e quinhentos), menos depois de um zero (``"0.500"``).
+    """
+    text = text.strip()
+    if _COMMA_NUMBER.fullmatch(text):
+        return Decimal(text.replace(".", "").replace(",", "."))
+    if _THOUSANDS_NUMBER.fullmatch(text):
+        return Decimal(text.replace(".", ""))
+    return Decimal(text) if _DOT_NUMBER.fullmatch(text) else None
 
 
 # --- Consultas ---

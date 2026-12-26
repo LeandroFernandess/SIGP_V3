@@ -347,6 +347,8 @@ LOGGING = {
         # Em DEBUG o urllib3 escreve o caminho e a query de cada chamada, e a da Pluggy
         # leva o itemId.
         "urllib3": {"level": "WARNING"},
+        # Os avisos do pypdf podem citar pedaços de um laudo (CA-10.16).
+        "pypdf": {"level": "CRITICAL"},
     },
 }
 

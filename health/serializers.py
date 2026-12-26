@@ -2,6 +2,8 @@
 
 import json
 from collections.abc import Mapping
+from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from drf_spectacular.types import OpenApiTypes
@@ -524,3 +526,154 @@ class PeriodComparisonSerializer(serializers.Serializer[Any]):
     period1 = PeriodRangeSerializer(read_only=True)
     period2 = PeriodRangeSerializer(read_only=True)
     rows = PeriodRowSerializer(many=True, read_only=True)
+
+
+# --- Sugestões da leitura por IA ---
+
+#: Teto de qualquer texto vindo do modelo; acima do limite do campo, a linha pede conferência.
+_RAW_MAX_LENGTH = 200
+#: Fora desta ordem de grandeza, o número nem é expandido (``1e999999``).
+_MAX_EXPONENT = 20
+_MAX_PAGE = 10_000
+
+
+class _ReadValue(serializers.Field[Any, Any, Any, Any]):
+    """O que o modelo mandou, como veio: quem confere é o serializer da linha."""
+
+    def to_internal_value(self, data: Any) -> Any:
+        """Sem conversão."""
+        return data
+
+
+def _text(raw: object, limit: int = _RAW_MAX_LENGTH) -> str:
+    """Texto de uma linha, sem espaços sobrando; o que não for texto vira vazio."""
+    return " ".join(raw.split())[:limit] if isinstance(raw, str) else ""
+
+
+def _number(raw: object, name: str) -> tuple[str | None, str | None]:
+    """O decimal como a API o escreve e o motivo de conferência, se houver.
+
+    O que não é número volta como foi lido, para a pessoa corrigir. Um número JSON tem o
+    ponto como decimal; um texto segue o pt-BR (:func:`services.parse_number`).
+    """
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None, None
+    if isinstance(raw, str):
+        number = services.parse_number(raw)
+        unread = _text(raw)
+    elif isinstance(raw, (int, Decimal)) and not isinstance(raw, bool):
+        number = Decimal(raw)
+        unread = str(raw)[:_RAW_MAX_LENGTH]
+    else:
+        number, unread = None, ""
+    if number is None:
+        return unread, f"{name} não numéric{'a' if name.startswith('Referência') else 'o'}"
+    if not number.is_finite() or abs(number.adjusted()) > _MAX_EXPONENT:
+        return unread, f"{name} com dígitos demais"
+    whole, _, fraction = format(number, "f").partition(".")
+    fraction = fraction.rstrip("0")
+    canonical = f"{whole}.{fraction}" if fraction else whole
+    too_long = (
+        len(whole.lstrip("-").lstrip("0")) > VALUE_DIGITS - VALUE_DECIMALS
+        or len(fraction) > VALUE_DECIMALS
+    )
+    return canonical, f"{name} com dígitos demais" if too_long else None
+
+
+class SuggestionInputSerializer(serializers.Serializer[Any]):
+    """Uma linha lida pelo modelo, normalizada e com o que pede conferência (CA-10.12).
+
+    Nada é recusado: o que não serve fica à vista, com o motivo, para a pessoa corrigir.
+    """
+
+    marker = _ReadValue(required=False, allow_null=True)
+    value = _ReadValue(required=False, allow_null=True)
+    unit = _ReadValue(required=False, allow_null=True)
+    reference_min = _ReadValue(required=False, allow_null=True)
+    reference_max = _ReadValue(required=False, allow_null=True)
+    page = _ReadValue(required=False, allow_null=True)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        """Normaliza os campos e junta os motivos, na ordem das colunas."""
+        reasons: list[str] = []
+        marker = _text(attrs.get("marker"))
+        if not services.normalize_marker_name(marker):
+            reasons.append("Marcador vazio")
+        elif services.marker_name_problem(marker) or len(marker) > MARKER_NAME_MAX_LENGTH:
+            reasons.append("Marcador longo demais")
+        value, problem = _number(attrs.get("value"), "Valor")
+        if value is None:
+            value, problem = "", "Valor vazio"
+        if problem:
+            reasons.append(problem)
+        unit = services.clean_unit(_text(attrs.get("unit")))
+        if not unit:
+            reasons.append("Unidade vazia")
+        elif len(unit) > UNIT_MAX_LENGTH:
+            reasons.append("Unidade longa demais")
+        limits: dict[str, str | None] = {}
+        sound = True
+        for field, name in (
+            ("reference_min", "Referência mínima"),
+            ("reference_max", "Referência máxima"),
+        ):
+            limits[field], problem = _number(attrs.get(field), name)
+            if problem:
+                reasons.append(problem)
+                sound = False
+        low, high = limits["reference_min"], limits["reference_max"]
+        if sound and low is not None and high is not None and Decimal(low) > Decimal(high):
+            reasons.append("Faixa de referência invertida")
+        page = attrs.get("page")
+        if isinstance(page, str) and page.isascii() and page.isdigit() and len(page) < 6:
+            page = int(page)
+        return {
+            "marker": marker,
+            "value": value,
+            "unit": unit,
+            **limits,
+            "page": page if type(page) is int and 0 < page <= _MAX_PAGE else None,
+            "needs_review": bool(reasons),
+            "review_reasons": reasons,
+        }
+
+
+def read_date(raw: object) -> str | None:
+    """Aceita ``AAAA-MM-DD`` ou ``dd/mm/aaaa`` e devolve em ISO; outra coisa é ``None``."""
+    if not isinstance(raw, str):
+        return None
+    for pattern in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(raw.strip(), pattern).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def read_name(raw: object) -> str:
+    """Corta o nome do exame ou do laboratório no tamanho do campo."""
+    return _text(raw, TEXT_MAX_LENGTH)
+
+
+class SuggestionSerializer(serializers.Serializer[Any]):
+    """Um resultado sugerido. ``value`` e os limites podem vir como texto não numérico."""
+
+    marker = serializers.CharField(read_only=True, allow_blank=True)
+    value = serializers.CharField(read_only=True, allow_blank=True)
+    unit = serializers.CharField(read_only=True, allow_blank=True)
+    reference_min = serializers.CharField(read_only=True, allow_null=True)
+    reference_max = serializers.CharField(read_only=True, allow_null=True)
+    page = serializers.IntegerField(read_only=True, allow_null=True)
+    needs_review = serializers.BooleanField(read_only=True)
+    review_reasons = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+
+class AiReadSerializer(serializers.Serializer[Any]):
+    """As sugestões de uma leitura. Nada disto foi gravado (CA-10.11)."""
+
+    collected_on = serializers.DateField(read_only=True, allow_null=True)
+    name = serializers.CharField(read_only=True, allow_blank=True)
+    lab = serializers.CharField(read_only=True, allow_blank=True)
+    results = SuggestionSerializer(many=True, read_only=True)
+    model = serializers.CharField(read_only=True, help_text="Modelo do catálogo usado.")
+    pages = serializers.IntegerField(read_only=True, help_text="Páginas enviadas.")

@@ -46,3 +46,30 @@ class ReadFailed(APIException):
         """``code`` identifica a causa; a mensagem é sempre a mesma."""
         super().__init__(READ_FAILED_MESSAGE, code)
         self.status_code = status_code
+
+
+class ReportUnreadable(APIException):
+    """O arquivo não pôde ser preparado para o modelo (protegido por senha ou corrompido)."""
+
+    status_code = 422
+    default_code = "ai_report_unreadable"
+    default_detail = READ_FAILED_MESSAGE
+
+
+class AINotConfigured(APIException):
+    """Falta o endereço ou a chave do Hermes (ou do provisionador)."""
+
+    status_code = 503
+    default_code = "ai_not_configured"
+    default_detail = "A leitura por IA não está configurada; digite os valores manualmente."
+
+
+class UnsafeProfile(APIException):
+    """O Hermes de destino tem ferramenta ligada: o laudo não vai para lá (§15.10)."""
+
+    status_code = 503
+    default_code = "ai_profile_unsafe"
+    default_detail = (
+        "A leitura por IA está bloqueada até a configuração do Hermes ser corrigida; "
+        "digite os valores manualmente."
+    )

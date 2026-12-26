@@ -1228,6 +1228,42 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/health/exams/{id}/ai-read/:
+    post:
+      operationId: health_exams_ai_read_create
+      description: Lê o laudo com IA e devolve sugestões; nada é gravado (RF10.3).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Um valor inteiro único que identifica este exame.
+        required: true
+      tags:
+      - health
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiRead'
+          description: ''
+        '403':
+          description: '`ai_consent_required`: faltam os consentimentos.'
+        '404':
+          description: Recurso desligado, ou exame que não é seu.
+        '422':
+          description: '`ai_report_unreadable`.'
+        '429':
+          description: '`ai_daily_limit`.'
+        '502':
+          description: Falha do provedor.
+        '503':
+          description: '`ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe`.'
+        '504':
+          description: '`ai_provider_timeout`.'
   /api/v1/health/exams/{id}/report/:
     get:
       operationId: health_exams_report_retrieve
@@ -2668,6 +2704,41 @@ components:
       description: |-
         * `BANK` - Conta bancária
         * `CREDIT` - Cartão de crédito
+    AiRead:
+      type: object
+      description: As sugestões de uma leitura. Nada disto foi gravado (CA-10.11).
+      properties:
+        collected_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        name:
+          type: string
+          readOnly: true
+        lab:
+          type: string
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Suggestion'
+          readOnly: true
+        model:
+          type: string
+          readOnly: true
+          description: Modelo do catálogo usado.
+        pages:
+          type: integer
+          readOnly: true
+          description: Páginas enviadas.
+      required:
+      - collected_on
+      - lab
+      - model
+      - name
+      - pages
+      - results
     AllocationSlice:
       type: object
       description: A fatia de um tipo ou indexador.
@@ -5886,6 +5957,49 @@ components:
       - full_name
       - password
       - password_confirm
+    Suggestion:
+      type: object
+      description: Um resultado sugerido. ``value`` e os limites podem vir como texto
+        não numérico.
+      properties:
+        marker:
+          type: string
+          readOnly: true
+        value:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        reference_min:
+          type: string
+          readOnly: true
+          nullable: true
+        reference_max:
+          type: string
+          readOnly: true
+          nullable: true
+        page:
+          type: integer
+          readOnly: true
+          nullable: true
+        needs_review:
+          type: boolean
+          readOnly: true
+        review_reasons:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - marker
+      - needs_review
+      - page
+      - reference_max
+      - reference_min
+      - review_reasons
+      - unit
+      - value
     Summary:
       type: object
       description: A Visão geral.
