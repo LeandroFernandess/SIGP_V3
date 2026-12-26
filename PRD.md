@@ -3748,7 +3748,7 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 - Observações menores registradas sem mudança: o estado vazio de `/exames` tem dois botões "Novo exame"; na comparação de períodos a média usa as casas do mínimo e do máximo; o campo "Ano" mostra o ano em curso mesmo sem exame nele; o filtro de período de "Comparar exames" não vai para o endereço.
 - **Não verificado:** aparelho real, Firefox, Safari/iOS, Google Chrome (só o Chromium), leitor de tela e revisão visual do autor.
 
-**Entrega:** o usuário guarda os laudos, acompanha cada marcador ao longo do tempo e compara coletas e períodos. **Verificada localmente em 2026-12-26** (host, E2E com `testserver` e Vite em portas próprias) **e no CI** (run 51998607792, 7 jobs verdes depois da reexecução do E2E), com revisão independente em 2026-12-26. A validação visual do autor está pendente.
+**Entrega:** o usuário guarda os laudos, acompanha cada marcador ao longo do tempo e compara coletas e períodos. **Verificada localmente em 2026-12-26** (host, E2E com `testserver` e Vite em portas próprias) **e no CI** (run 51998607792, 7 jobs verdes depois da reexecução do E2E), com revisão independente em 2026-12-26. A validação visual do autor foi aprovada em 2026-12-26, junto das nove categorias do RF11.
 
 ---
 
@@ -3758,9 +3758,9 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 **Requisitos:** RF10.3, §15.9, §15.10.
 **Bloqueios:** nenhum (D-29, D-30, D-33, D-35 e D-36 decididas).
 
-- [ ] Serviço `hermes` em container no `docker-compose.yml` de desenvolvimento e no stack, só na rede interna, volume `hermes_data`, servidor de API habilitado por `API_SERVER_ENABLED` + `API_SERVER_KEY`, `API_SERVER_CORS_ORIGINS` vazio, provedor OpenCode Zen, ferramentas restritas (§15.10.4), `agent.max_turns` baixo e `gateway.api_server.max_concurrent_runs` definido; serviço de provisionamento de perfis
+- [x] Serviço `hermes` em container no `docker-compose.yml` de desenvolvimento e no stack, só na rede interna, volume `hermes_data`, servidor de API habilitado por `API_SERVER_ENABLED` + `API_SERVER_KEY`, `API_SERVER_CORS_ORIGINS` vazio, provedor OpenCode Zen, ferramentas restritas (§15.10.4), `agent.max_turns` baixo e `gateway.api_server.max_concurrent_runs` definido; serviço de provisionamento de perfis — os dois containers subiram no Compose em 2026-12-26 e criaram, usaram e apagaram perfis de verdade (ver *Decisões da execução*); `max_concurrent_runs` segue o padrão do Hermes (comando no README)
 - [x] Caminho até o Hermes pessoal do autor só para o `SIGP01` (§15.10.2), validado com um teste de que outro usuário nunca chega a ele — `ai/providers/destinations.py` e `ai/tests/test_providers.py`; o caminho de rede real até o host está pendente (ver *Decisões da execução*)
-- [ ] Validar com chamadas reais: criação, uso e exclusão de perfis por usuário, restrição de ferramentas, entrega das ferramentas do SIGP (MCP ou requisição), envio de PDF e imagem, saída em JSON e tempo de resposta; registrar em "Decisões da execução"
+- [ ] Validar com chamadas reais: criação, uso e exclusão de perfis por usuário, restrição de ferramentas, entrega das ferramentas do SIGP (MCP ou requisição), envio de PDF e imagem, saída em JSON e tempo de resposta; registrar em "Decisões da execução" — em 2026-12-26 foi validado o que não depende da chave Zen: perfis criados e apagados de verdade, restrição de ferramentas, imagem e texto (o PDF vai como texto ou imagens), JSON e tempo, com um modelo Go num perfil sem ferramentas; faltam as chamadas em modelos Zen e a entrega das ferramentas do SIGP (Sprint 11B)
 - [ ] Medir custo, tempo e precisão com 5 a 10 laudos reais em 2 ou 3 modelos Zen e registrar quais entram no catálogo inicial com `accepts_pdf`
 - [x] App `ai`: `ai/providers.py` (cliente do Hermes, destino escolhido pelo usuário autenticado, tempo limite, tratamento de erro e recusa, chaves lidas de secret), provisionamento e exclusão do perfil, `AIModelOption`, `AILimit`, `AIUsage`
 - [x] Consentimentos `ai_consented_at` e `health_ai_consented_at` (telas, endpoints, revogação em Configurações → Privacidade) e texto da política `[A VALIDAR jurídico]` — o texto segue `[A VALIDAR jurídico]`
@@ -3768,7 +3768,7 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 - [x] Endpoint `POST /api/v1/health/exams/<id>/ai-read/` com limite diário, `AI_ENABLED`/`HEALTH_AI_ENABLED` e consentimento de saúde
 - [x] Tela: botão "Ler valores com IA", progresso, sugestões na tabela de revisão da Sprint 9B
 - [x] Registro de uso (tokens por chamada) sem conteúdo
-- [x] **Testes:** CA-10.11 a CA-10.16, CA-16.9, CA-16.16 e CA-16.17 com o Hermes simulado; consultar `/v1/toolsets` e `/v1/skills`; E2E: enviar laudo → ler com IA (simulado) → corrigir uma linha → confirmar, com axe — `ai/tests/`, `health/tests/test_ai_*.py`, `tests/ai.test.tsx` e `e2e/ai.spec.ts`; `/v1/toolsets` e `/v1/skills` contra o simulador; a parte *Manual* de CA-16.9, 16.16 e 16.17 está pendente
+- [x] **Testes:** CA-10.11 a CA-10.16, CA-16.9, CA-16.16 e CA-16.17 com o Hermes simulado; consultar `/v1/toolsets` e `/v1/skills`; E2E: enviar laudo → ler com IA (simulado) → corrigir uma linha → confirmar, com axe — `ai/tests/`, `health/tests/test_ai_*.py`, `tests/ai.test.tsx` e `e2e/ai.spec.ts`; `/v1/toolsets` e `/v1/skills` contra o simulador; a parte *Manual* de CA-16.16 e CA-16.17 foi validada no Compose em 2026-12-26 (ver *Decisões da execução*); a de CA-16.9 segue pendente
 - [x] README: como ativar a leitura por IA, variáveis, limite diário e custo medido
 
 **Entrega:** a pessoa envia o laudo, recebe os valores sugeridos e confirma com poucos ajustes.
@@ -3811,14 +3811,23 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 - E2E no host (antes das correções da revisão; não repetido depois): **205 passaram, 2 pulados, 1 falhou e 1 não rodou** por causa da falha. A falha foi a J17 das Finanças (59 px de rolagem em 375 px, a instabilidade já registrada); J17 e J18 passaram ao repetir em banco novo. `e2e/ai.spec.ts`: 9 casos (3 × 375, 768 e 1280 px, com axe e tema escuro).
 - CI não executado (sem push).
 
+*Validação no container e chamadas reais (Hermes, 2026-12-26)*
+
+- `docker compose up -d --build` recriou o `app` com o `pypdfium2`, subiu `hermes` e `hermes-provisioner` e aplicou `accounts.0005` e `ai.0001`; o banco do host recebeu as mesmas migrações. `/health/` e o Vite respondem 200.
+- Provisionador real: `ensure_profile` criou `sigp-u-<uuid>` (primeira vez levou ~11 s, pelas chamadas ao CLI e pelo reinício do adaptador; depois 0,01 s), gravou `API_SERVER_KEY` derivada e `config.yaml` sem ferramentas; a chave derivada abriu `/p/<perfil>/v1/toolsets` (200, nenhuma ferramenta habilitada) e `/v1/skills` (só `hermes-agent`). `manage.py ai_check SIGP9988` contra o container real: "Ferramentas habilitadas: nenhuma; Skills: hermes-agent; Nenhum problema encontrado" (CA-16.17 manual).
+- `model_routes` no perfil não valiam em `/p/<perfil>/v1/models`; depois da correção (achado 1) o provisionador gravou as rotas no agente default via `hermes config set` (`/p/<perfil>/v1/models` passou a listar o apelido), com o estado em `/opt/data/.sigp-provisioner-state.json`; o agente default ficou com `platform_toolsets.api_server []`, `agent.max_turns 6` e o plugin do app móvel desligado. Arquivo de estado presente, segunda chamada sem novo `config set`.
+- Exclusão real pelo provisionador: 204 e `/p/<perfil>/` passou a 404; excluir de novo devolveu 404 tratado como ok. Na primeira tentativa logo depois do reinício do adaptador a exclusão falhou uma vez (o retry pelo `GET /ai/status/` cobre).
+- CA-16.16 no Compose: `hermes` sem portas publicadas, só nas redes `sigp_internal` (interna) e `hermes_egress`, sem `DATABASE_URL` nem qualquer variável do ERP (`DATABASE_URL`, `POSTGRES`, `PLUGGY`, `GOOGLE_OAUTH`, `DJANGO_SECRET`, `VAULT_ENCRYPTION`: zero), `API_SERVER_CORS_ORIGINS` ausente; o `db` não está em `sigp_internal` (o Compose de desenvolvimento mantém o `127.0.0.1:5433`, pré-existente). Com `ps` no container: o gateway roda como `hermes` (uid 10000); os processos root são só os supervisores do s6.
+- Chamadas reais num perfil sem ferramentas, com o modelo Go `deepseek-v4.1-flash` (não é Zen: a chave Zen não existe no host), usando o mesmo prompt e o mesmo parser do SIGP: **texto** 3,17 s, 1.188 tokens de entrada e 211 de saída, 5 resultados, nenhum para conferência; **imagem** (o PNG sintético do laudo) 3,56 s, 1.273 de entrada e 351 de saída, 3 resultados. O parser normalizou `15,2`, `6.500` e `13,0` corretamente. O Hermes pessoal do autor, com persona e ferramentas, gastou 18.483 e 38.007 tokens de entrada nos mesmos pedidos: o perfil restrito custa cerca de 15 vezes menos.
+- Continua **não validado**: chamadas em modelos Zen (5 a 10 laudos reais, custo, precisão e catálogo inicial), a entrega das ferramentas do SIGP (MCP ou requisição; Sprint 11B), o caminho de rede até o Hermes pessoal do autor (escuta só em `127.0.0.1` e tem ferramentas ligadas, então o `SIGP01` recebe 503 `ai_profile_unsafe` por desenho) e `max_concurrent_runs`.
+
 *Pendências*
 
 - Custo, tempo e precisão com 5 a 10 laudos reais em modelos Zen (não há `OPENCODE_ZEN_API_KEY` no host). Sem isso, não há catálogo inicial.
-- As correções do provisionador só foram testadas com dublês; falta validar no container: o `hermes config set` das rotas e do endurecimento, o tempo da primeira criação de perfil contra o prazo de 30 s do SIGP e a consulta de ferramentas logo depois de o adaptador reiniciar.
-- Caminho de rede até o Hermes pessoal do autor (o que só escuta no `127.0.0.1` do host não é alcançável do container) e a restrição de ferramentas dele.
+- Caminho de rede até o Hermes pessoal do autor (o que só escuta no `127.0.0.1` do host não é alcançável do container) e a restrição de ferramentas e skills dele (sem isso, o `ai-read` do `SIGP01` responde 503 `ai_profile_unsafe`).
 - `gateway.api_server.max_concurrent_runs`: comando no README, não automatizado nem testado.
 - Serviço no stack de produção (Sprint 13), exclusão do perfil junto com a conta (Sprint 11), admin de `AILimit` e do catálogo (Sprint 11F), revisão jurídica do texto.
-- Parte *Manual* de CA-16.9, CA-16.16 e CA-16.17, e validação visual do autor.
+- Parte *Manual* de CA-16.9 e validação visual do autor.
 
 *Achados de segurança e desempenho*
 
@@ -4288,6 +4297,7 @@ Resultado da revisão deste documento (versão 1.3, 2026-12-24):
 
 | Versão | Data | Mudanças |
 |---|---|---|
+| 1.8 | 2026-12-26 | Sprint 9C: base de IA (app `ai`: `AIModelOption`, `AILimit`, `AIUsage`, consentimentos com data e versão, limite diário, registro de uso, provisionador de perfis e cliente do Hermes) e **leitura de laudos por IA** com revisão na tela de exames (RF10.3, §15.9, §15.10); serviços `hermes` e `hermes-provisioner` no Compose, `.env.hermes`, CI. Validações de container e chamadas reais registradas no bloco da sprint; custo em modelos Zen e ferramentas do SIGP (Sprint 11B) pendentes. |
 | 1.7 | 2026-12-26 | Sprint 9B: seção **Exames médicos e controles** (RF10, D-11) — app `health` com laudo privado, resultados com marcador/valor/unidade/faixa e situação calculada, histórico de cada marcador em gráfico SVG com tabela e filtro de período (incluindo o modo ano), comparação entre dois exames e entre dois períodos, autocompletar e junção/renomeação de marcadores, purga da seção e cartão no Início. |
 | 1.6 | 2026-12-25 | Sprint 9: seção **Documentos** (RF11, §15.4) — app `documents` com arquivo privado, envio validado pelo conteúdo, metadados (`original_filename`, `content_type`, `size_bytes`), substituição, exclusão com remoção do arquivo, download protegido, purga da seção com arquivos e cartão no Início; tela `/documentos` com filtro por categoria, busca por nome e ícone por tipo; limite de corpo do Traefik documentado para a Sprint 13. |
 | 1.5 | 2026-12-25 | Sprint 8, ajuste pós-entrega: lembrete único (sem repetição e sem intervalo), por decisão do autor na validação visual (RF15, CA-15.4 a CA-15.6, D-42, entidade `Reminder` e Sprint 8). |
