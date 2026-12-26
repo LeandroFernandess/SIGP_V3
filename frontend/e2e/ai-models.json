@@ -1,0 +1,20 @@
+[
+  {
+    "model": "ai.aimodeloption",
+    "pk": 1,
+    "fields": {
+      "key": "modelo-e2e",
+      "label": "Modelo do E2E",
+      "plan": "zen",
+      "hermes_alias": "sigp-zen-e2e",
+      "accepts_pdf": true,
+      "accepts_image": true,
+      "zero_retention": true,
+      "retention_note": "Fictício: o E2E usa o Hermes simulado.",
+      "is_default": true,
+      "active": true,
+      "created_at": "2026-12-26T12:00:00-03:00",
+      "updated_at": "2026-12-26T12:00:00-03:00"
+    }
+  }
+]

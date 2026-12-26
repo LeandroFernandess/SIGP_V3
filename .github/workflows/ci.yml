@@ -158,18 +158,27 @@ jobs:
           GOOGLE_OAUTH_SIMULATED=true
           PLUGGY_SIMULATED=true
           FINANCES_OWNER_CODE=SIGP9999
+          HERMES_SIMULATED=true
+          AI_ENABLED=true
+          HEALTH_AI_ENABLED=true
+          HERMES_API_KEY=ci-only-not-a-secret
+          HERMES_PROVISION_KEY=ci-only-not-a-secret
           ENV
       # Antes do Compose: senão o Docker cria frontend/node_modules como root.
       - run: npm ci --prefix frontend
       # Também antes: o container "app" serve o frontend/dist pela spa_shell.
       - run: npm run build --prefix frontend
-      - run: docker compose up -d --build
+      # Sem o "hermes": o E2E usa o simulador e não precisa baixar a imagem dele.
+      - run: docker compose up -d --build app frontend db
       - name: Esperar a stack
         run: >-
           curl --fail --silent --show-error --retry 90 --retry-delay 2 --retry-all-errors
           http://127.0.0.1:5173/health/
-      - name: Conta do dono das Finanças (J17)
-        run: docker compose exec -T app python manage.py loaddata frontend/e2e/finances-owner.json
+      - name: Conta do dono das Finanças (J17) e modelo de IA simulado
+        run: >-
+          docker compose exec -T app sh -c
+          "python manage.py loaddata frontend/e2e/finances-owner.json &&
+          python manage.py loaddata frontend/e2e/ai-models.json"
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - run: npm run test:e2e --prefix frontend

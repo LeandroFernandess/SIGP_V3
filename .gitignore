@@ -32,6 +32,7 @@ frontend/blob-report/
 .env
 .env.*
 !.env.example
+!.env.hermes.example
 *.pem
 *.key
 

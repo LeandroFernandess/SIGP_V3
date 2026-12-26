@@ -20,6 +20,14 @@ services:
       # Finanças: Pluggy de mentira (só testes) e o código do dono.
       PLUGGY_SIMULATED: ${PLUGGY_SIMULATED:-false}
       FINANCES_OWNER_CODE: ${FINANCES_OWNER_CODE:-SIGP01}
+      # IA: o SIGP fala com o Hermes e com o provisionador pela rede interna.
+      HERMES_API_BASE_URL: ${HERMES_API_BASE_URL:-http://hermes:8642}
+      HERMES_PROVISION_URL: ${HERMES_PROVISION_URL:-http://hermes-provisioner:8643}
+      # Hermes de mentira, só para testes e E2E.
+      HERMES_SIMULATED: ${HERMES_SIMULATED:-false}
+    networks:
+      - default
+      - sigp_internal
     volumes:
       - .:/app
       - media_data:/app/media
@@ -63,7 +71,61 @@ services:
       timeout: 5s
       retries: 5
 
+  # Hermes dos usuários do SIGP (PRD §15.10): separado do Hermes pessoal do autor, sem porta
+  # no host e sem nenhuma credencial do ERP. A chave do modelo (OpenCode Zen) vem só do
+  # .env.hermes.
+  hermes:
+    restart: unless-stopped
+    image: nousresearch/hermes-agent@sha256:ddd4943cdf27b97202d3d045490bc4413cddfffd7d91ba7b04f06964b977ec6f
+    command: gateway run
+    environment:
+      API_SERVER_ENABLED: "true"
+      # Só dentro do container: nenhuma porta é publicada.
+      API_SERVER_HOST: 0.0.0.0
+      API_SERVER_KEY: ${HERMES_API_KEY:?defina HERMES_API_KEY no .env}
+    env_file:
+      - path: .env.hermes
+        required: false
+    volumes:
+      - hermes_data:/opt/data
+    networks:
+      - sigp_internal
+      # Só para alcançar o OpenCode Zen. Fora da "default", o banco não é visto daqui.
+      - hermes_egress
+
+  # Cria e apaga os perfis por usuário. Só ele e o "app" se falam, pela rede interna.
+  hermes-provisioner:
+    restart: unless-stopped
+    image: nousresearch/hermes-agent@sha256:ddd4943cdf27b97202d3d045490bc4413cddfffd7d91ba7b04f06964b977ec6f
+    user: "10000:10000"
+    entrypoint:
+      - /opt/hermes/.venv/bin/python
+      - /opt/sigp/hermes_provisioner.py
+    environment:
+      HOME: /opt/data
+      HERMES_PROVISION_KEY: ${HERMES_PROVISION_KEY:?defina HERMES_PROVISION_KEY no .env}
+      HERMES_API_KEY: ${HERMES_API_KEY:?defina HERMES_API_KEY no .env}
+      # Outro nome de propósito: "environment" vence o "env_file", e um valor vazio aqui
+      # apagaria o HERMES_DEFAULT_MODEL do .env.hermes.
+      SIGP_DEFAULT_MODEL: ${HERMES_DEFAULT_MODEL:-}
+    env_file:
+      - path: .env.hermes
+        required: false
+    volumes:
+      - hermes_data:/opt/data
+      - ./scripts/hermes_provisioner.py:/opt/sigp/hermes_provisioner.py:ro
+    networks:
+      - sigp_internal
+    depends_on:
+      - hermes
+
+networks:
+  sigp_internal:
+    internal: true
+  hermes_egress:
+
 volumes:
   pg_data:
   media_data:
   frontend_node_modules:
+  hermes_data:
