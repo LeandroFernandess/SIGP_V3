@@ -93,6 +93,9 @@ class UnitKeyTests(SimpleTestCase):
             with self.subTest(first=first, second=second):
                 self.assertEqual(services.unit_key(first), services.unit_key(second))
 
+    def test_invisible_characters_do_not_split_a_unit(self) -> None:
+        self.assertEqual(services.unit_key("\u200bmg/\ufeffdL"), services.unit_key("mg/dL"))
+
     def test_different_units_never_match(self) -> None:
         for first, second in (("mg/dL", "mmol/L"), ("mg", "Mg"), ("mm", "mM"), ("%", "‰")):
             with self.subTest(first=first, second=second):

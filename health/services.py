@@ -37,6 +37,8 @@ MAX_RESULTS_PER_EXAM = 200
 
 _PERCENT_STEP = Decimal("0.1")
 _VALUE_STEP = Decimal("0.0001")
+#: Categorias Unicode que não aparecem na tela: formatação e controle.
+_INVISIBLE_CATEGORIES = ("Cf", "Cc")
 
 
 class ResultStatus(models.TextChoices):
@@ -84,14 +86,28 @@ def _clean_text(text: str) -> str:
     return " ".join(text.split())
 
 
+def clean_unit(unit: str) -> str:
+    """Limpa a unidade: tira os caracteres invisíveis e arruma os espaços.
+
+    Vazia quando não sobra nada visível.
+    """
+    # Os espaços primeiro: a quebra de linha e a tabulação também são "Cc".
+    visible = "".join(
+        char
+        for char in _clean_text(unit)
+        if unicodedata.category(char) not in _INVISIBLE_CATEGORIES
+    )
+    return _clean_text(visible)
+
+
 def unit_key(unit: str) -> str:
     """Chave de comparação da unidade; só o que é a mesma unidade coincide.
 
-    Não diferencia espaços, as formas do ``µ`` nem ``l`` de ``L`` (os dois símbolos
-    do litro). Maiúsculas continuam contando no resto (``mg`` não é ``Mg``). Não há
-    conversão entre unidades (RF10.10).
+    Não diferencia espaços, caracteres invisíveis, as formas do ``µ`` nem ``l`` de
+    ``L`` (os dois símbolos do litro). Maiúsculas continuam contando no resto (``mg``
+    não é ``Mg``). Não há conversão entre unidades (RF10.10).
     """
-    compact = "".join(unicodedata.normalize("NFKC", unit).split())
+    compact = "".join(clean_unit(unicodedata.normalize("NFKC", unit)).split())
     return compact.replace("l", "L")
 
 
@@ -541,7 +557,7 @@ def build_result(
         exam=exam,
         marker=marker,
         value=data["value"],
-        unit=_clean_text(data["unit"]),
+        unit=clean_unit(data["unit"]),
         reference_min=data.get("reference_min"),
         reference_max=data.get("reference_max"),
         notes=data.get("notes", ""),

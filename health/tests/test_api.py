@@ -208,6 +208,34 @@ class CreateTests(HealthApiTestCase):
         self.assertFalse(HealthMarker.objects.exists())
         self.assertEqual(self.files(), [])
 
+    def test_a_unit_with_nothing_visible_is_refused(self) -> None:
+        """CA-10.3: a unidade é obrigatória e precisa aparecer na tela."""
+        for unit in ("\u200b", " \u200b\ufeff ", "\u2060\u00ad", "\x01"):
+            with self.subTest(unit=unit):
+                response = self.send(results=[result("X", "1", unit)])
+
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json()["fields"], {"results.0.unit": ["Informe a unidade."]}
+                )
+
+        self.assertFalse(MedicalExam.objects.exists())
+
+    def test_the_unit_is_stored_clean(self) -> None:
+        response = self.send(
+            results=[
+                result("Pontas", "1", " mg/dL "),
+                result("Invisíveis", "1", "\u200bmg/\ufeffdL\u200b"),
+                result("Espaços", "1", "mil  /\u200b mm³"),
+            ]
+        )
+
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            [item["unit"] for item in response.json()["results"]],
+            ["mg/dL", "mg/dL", "mil / mm³"],
+        )
+
     def test_missing_result_keys_answer_on_the_field(self) -> None:
         response = self.send(results=[{}])
 

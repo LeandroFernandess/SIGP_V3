@@ -67,6 +67,12 @@ class ResultInputSerializer(serializers.Serializer[Any]):
             raise serializers.ValidationError(problem)
         return name
 
+    def validate_unit(self, unit: str) -> str:
+        """Só com caracteres invisíveis é o mesmo que sem unidade (CA-10.3)."""
+        if not (cleaned := services.clean_unit(unit)):
+            raise serializers.ValidationError("Informe a unidade.")
+        return cleaned
+
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         """Recusa a faixa invertida (CA-10.3)."""
         low, high = attrs.get("reference_min"), attrs.get("reference_max")
