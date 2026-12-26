@@ -373,8 +373,11 @@ def read_exam(user: User, exam: MedicalExam) -> dict[str, Any]:
     try:
         content = _load(exam)
         pages = content.pages
+        # Um PDF escaneado vai como imagens: quem precisa ler PDF é só o que leva texto.
         option = ai_services.select_model(
-            user, needs_pdf=content.is_pdf, needs_image=bool(content.images)
+            user,
+            needs_pdf=content.is_pdf and not content.images,
+            needs_image=bool(content.images),
         )
         if option.key != candidate.key:
             usage.model = option.key

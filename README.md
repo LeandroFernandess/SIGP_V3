@@ -647,7 +647,8 @@ responde 503 `ai_profile_unsafe` e o laudo não sai (um PDF pode trazer instruç
    ```
 
    A leitura só usa modelo **ativo e de retenção zero**, do plano Zen (o `SIGP01` pode usar Go).
-   `--pdf` e `--image` dizem o que ele serve para ler; confirme a retenção na página do provedor.
+   `--pdf` marca quem lê laudo em PDF com texto; `--image`, quem lê foto e PDF escaneado (que vai
+   como imagens e não precisa de `--pdf`). Confirme a retenção na página do provedor.
 5. Confira o destino de alguém: `docker compose exec app python manage.py ai_check SIGP02`. Mostra
    as ferramentas e skills do perfil e sai com erro se houver ferramenta habilitada ou skill além da
    `hermes-agent`.

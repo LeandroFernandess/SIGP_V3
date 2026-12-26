@@ -94,6 +94,15 @@ class SuggestionTests(AiReadTestCase):
         part = self.hermes.calls[0]["messages"][1]["content"][1]
         self.assertTrue(part["image_url"]["url"].startswith("data:image/png;base64,"))
 
+    def test_a_scanned_pdf_only_needs_a_model_that_reads_images(self) -> None:
+        # O que vai para o modelo são as páginas em imagem, não o PDF.
+        self.model.accepts_pdf = False
+        self.model.save()
+        response = self.read(self.exam(content=text_pdf("")))
+        self.assertEqual(response.status_code, 200, response.content)
+        part = self.hermes.calls[0]["messages"][1]["content"][1]
+        self.assertTrue(part["image_url"]["url"].startswith("data:image/"))
+
     def test_problems_are_flagged_with_their_reasons(self) -> None:
         answer = {
             "results": [
