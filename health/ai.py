@@ -312,6 +312,24 @@ def _load(exam: MedicalExam) -> ReportContent:
     return read_report(data, extension_of(exam.report_file.name))
 
 
+def _confirm_consent(user: User) -> None:
+    """Confere o aceite de novo, na hora de enviar.
+
+    Preparar o laudo leva alguns segundos, e uma revogação feita nesse meio tempo vale. Se o
+    uso de IA foi retirado, o perfil que o preparo possa ter recriado é apagado outra vez.
+
+    Raises:
+        ConsentRequired: o aceite não está mais lá.
+
+    """
+    user.refresh_from_db(fields=["ai_consented_at", "health_ai_consented_at"])
+    if ai_services.has_health_ai_consent(user):
+        return
+    if user.ai_consented_at is None:
+        ai_services.revoke_ai(user)
+    raise ConsentRequired
+
+
 def read_exam(user: User, exam: MedicalExam) -> dict[str, Any]:
     """Lê o laudo de ``exam``, que já é de ``user``. Não grava resultado nenhum.
 
@@ -348,6 +366,7 @@ def read_exam(user: User, exam: MedicalExam) -> dict[str, Any]:
         _log(user, exam, pages, (0, 0), "erro")
         raise _refusal(error) from None
 
+    _confirm_consent(user)
     usage = ai_services.reserve_usage(user, AIUsage.Feature.HEALTH_READ, option.key)
     try:
         answer = client.chat(build_messages(content), option.alias, settings.AI_TIMEOUT_SECONDS)

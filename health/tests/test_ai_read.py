@@ -8,6 +8,7 @@ from unittest.mock import patch
 from django.test import override_settings
 from rest_framework.test import APIClient
 
+from accounts.models import User
 from ai.models import AILimit, AIUsage
 from ai.providers.simulated import SIMULATED_REPORT, SimulatedHermes
 from ai.tests.support import AI_SETTINGS, make_model
@@ -124,6 +125,26 @@ class RefusalTests(AiReadTestCase):
                 self.consent(ai=ai_consent, health=health)
                 self.assert_refused(403, "ai_consent_required")
         self.assertEqual(AIUsage.objects.count(), 0)
+
+    def test_consent_revoked_while_the_report_is_prepared(self) -> None:
+        def revoke(*args: Any, **kwargs: Any) -> None:
+            # Outro pedido da mesma pessoa, gravado enquanto este preparava o laudo.
+            User.objects.filter(pk=self.user.pk).update(
+                ai_consented_at=None, health_ai_consented_at=None
+            )
+
+        with (
+            patch("health.ai.ensure_profile", revoke),
+            patch("ai.services.profiles.delete_profile") as delete_profile,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.read()
+        found = (response.status_code, response.json()["code"])
+        self.assertEqual(found, (403, "ai_consent_required"))
+        self.assertEqual(self.hermes.calls, [])
+        self.assertFalse(AIUsage.objects.exists())
+        # O perfil que o preparo possa ter recriado é apagado de novo.
+        delete_profile.assert_called_once()
 
     @override_settings(HEALTH_AI_DAILY_LIMIT=2)
     def test_the_daily_limit_says_when_it_returns(self) -> None:
