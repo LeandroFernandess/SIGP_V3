@@ -250,13 +250,17 @@ export function ExamsView({
                 loading={list.isLoading}
                 empty={<p className="py-6 text-muted">Nenhum exame neste filtro.</p>}
                 actions={(exam) => (
-                  <div className="flex flex-wrap items-center justify-end gap-1">
+                  <div className="flex flex-wrap items-center justify-end gap-1 lg:flex-nowrap">
                     <a
                       href={openPath(exam.id)}
                       target="_blank"
                       rel="noopener"
                       aria-label={`Abrir laudo de ${exam.name}`}
-                      className={cx(BUTTON_BASE, BUTTON_VARIANTS.secondary, "px-3 text-sm")}
+                      className={cx(
+                        BUTTON_BASE,
+                        BUTTON_VARIANTS.secondary,
+                        "px-3 text-sm whitespace-nowrap",
+                      )}
                     >
                       <Icon name="external-link" size={16} />
                       Abrir laudo
@@ -265,26 +269,32 @@ export function ExamsView({
                       href={downloadPath(exam.id)}
                       download={exam.original_filename}
                       aria-label={`Baixar ${exam.name}`}
-                      className={cx(BUTTON_BASE, BUTTON_VARIANTS.secondary, "px-3 text-sm")}
+                      className={cx(
+                        BUTTON_BASE,
+                        BUTTON_VARIANTS.secondary,
+                        "px-3 text-sm whitespace-nowrap",
+                      )}
                     >
                       <Icon name="download" size={16} />
                       Baixar
                     </a>
-                    <IconButton
-                      icon="pencil"
-                      label={`Editar ${exam.name}`}
-                      onClick={() => {
-                        openForm(exam.id);
-                      }}
-                    />
-                    <IconButton
-                      icon="trash"
-                      label={`Excluir ${exam.name}`}
-                      onClick={() => {
-                        remove.reset();
-                        setDeleting(exam);
-                      }}
-                    />
+                    <div className="flex gap-1">
+                      <IconButton
+                        icon="pencil"
+                        label={`Editar ${exam.name}`}
+                        onClick={() => {
+                          openForm(exam.id);
+                        }}
+                      />
+                      <IconButton
+                        icon="trash"
+                        label={`Excluir ${exam.name}`}
+                        onClick={() => {
+                          remove.reset();
+                          setDeleting(exam);
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
               />

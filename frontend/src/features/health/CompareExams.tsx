@@ -19,8 +19,8 @@ function Side({ side }: { side: ComparisonSide | null }) {
   if (!side) return NONE;
   return (
     <div className="flex flex-col items-end gap-1 md:items-start">
-      <span className="whitespace-nowrap">
-        {decimal(side.value)} {side.unit}
+      <span>
+        <span className="whitespace-nowrap">{decimal(side.value)}</span> {side.unit}
       </span>
       <StatusBadge status={side.status} label={side.status_label} />
     </div>

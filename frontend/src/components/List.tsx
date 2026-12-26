@@ -52,9 +52,11 @@ export function List<Row>({
       <div
         role="region"
         aria-label={caption}
-        // Rolagem horizontal alcançável pelo teclado em telas estreitas.
+        // Rolagem horizontal alcançável pelo teclado em telas estreitas. `relative`
+        // prende os `sr-only` (absolutos) das colunas distantes à rolagem: soltos,
+        // alargariam a página.
         tabIndex={0}
-        className="hidden overflow-x-auto rounded-md border border-border bg-surface md:block"
+        className="relative hidden overflow-x-auto rounded-md border border-border bg-surface md:block"
       >
         <table className="w-full text-left">
           <caption className="sr-only">{caption}</caption>

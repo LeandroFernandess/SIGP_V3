@@ -97,6 +97,20 @@ describe("escala", () => {
     expect(trendScale([historyPoint(1, "2025-01-01", "0.2")], "0", "1", 640).domain[0]).toBe(0);
   });
 
+  it("a margem do eixo y cresce com o tamanho dos rótulos, para não cortá-los", () => {
+    const big = trendScale(
+      [historyPoint(1, "2025-01-01", "9999999999"), historyPoint(2, "2025-02-01", "1")],
+      null,
+      null,
+      320,
+    );
+
+    // "10.000.000.000" tem 14 caracteres, de uns 7 px cada.
+    expect(big.plot.left).toBeGreaterThanOrEqual(14 * 7);
+    expect(big.plot.right).toBeGreaterThan(big.plot.left);
+    expect(scale.plot.left).toBeLessThanOrEqual(64);
+  });
+
   it("um período estreito não repete o mesmo rótulo no eixo x", () => {
     const same = trendScale([nth(points, 0), nth(points, 0)], null, null, 640);
 
@@ -188,7 +202,7 @@ describe("gráfico", () => {
     expect(rows[1]?.textContent).toContain("Acima");
 
     await userEvent.click(
-      within(nth(rows, 2)).getByRole("button", { name: /^Abrir o exame de 01\/01\/2026/ }),
+      within(nth(rows, 2)).getByRole("button", { name: /^Abrir exame de 01\/01\/2026/ }),
     );
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(3);
   });

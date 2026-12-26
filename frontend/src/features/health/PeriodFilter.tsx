@@ -13,7 +13,7 @@ export function PeriodFields({
 }) {
   return (
     <>
-      <div className="min-w-0 flex-1 sm:max-w-48">
+      <div className="min-w-36 flex-1 sm:max-w-48">
         <Input
           type="date"
           label="De"
@@ -23,7 +23,7 @@ export function PeriodFields({
           }}
         />
       </div>
-      <div className="min-w-0 flex-1 sm:max-w-48">
+      <div className="min-w-36 flex-1 sm:max-w-48">
         <Input
           type="date"
           label="Até"

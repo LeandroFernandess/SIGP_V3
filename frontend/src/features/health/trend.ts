@@ -1,8 +1,12 @@
 /* Escala e eixos do gráfico de um marcador, calculados sem medir o SVG. */
+import { decimal } from "../../lib/format";
 
 /** Altura do desenho; a largura acompanha o espaço na tela (1 unidade = 1 px). */
 export const CHART_HEIGHT = 240;
-const MARGIN = { left: 64, right: 16, top: 12, bottom: 28 };
+const MARGIN = { right: 16, top: 12, bottom: 28 };
+/** Margem esquerda: a mínima e a largura aproximada de um dígito do rótulo. */
+const MIN_LEFT = 48;
+const CHAR_WIDTH = 7;
 /** Abaixo disso o eixo x mostra só a primeira e a última data. */
 const ROOM_FOR_MIDDLE = 480;
 /** Distância mínima entre dois rótulos de data. */
@@ -13,6 +17,9 @@ interface Sample {
   collected_on: string;
   value: string;
 }
+
+/** O rótulo de uma marca do eixo y. */
+export const tickLabel = (tick: number) => decimal(String(tick), 10);
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY;
 
@@ -41,12 +48,6 @@ export function trendScale(
   referenceMax: string | null,
   width: number,
 ) {
-  const plot = {
-    left: MARGIN.left,
-    right: width - MARGIN.right,
-    top: MARGIN.top,
-    bottom: CHART_HEIGHT - MARGIN.bottom,
-  };
   const dates = [...new Set(points.map((point) => point.collected_on))].sort();
   const first = dayNumber(dates[0] ?? "1970-01-01");
   const span = dayNumber(dates.at(-1) ?? "1970-01-01") - first;
@@ -54,18 +55,25 @@ export function trendScale(
   const domain = valueDomain([...points.map((point) => point.value), ...references].map(Number));
   const [low, high] = domain;
 
+  const step = niceStep((high - low) / 4);
+  const yTicks: number[] = [];
+  for (let index = Math.ceil(clean(low / step)); clean(index * step) <= high; index += 1) {
+    yTicks.push(clean(index * step));
+  }
+  const longest = Math.max(...yTicks.map((tick) => tickLabel(tick).length));
+  const plot = {
+    left: Math.max(MIN_LEFT, longest * CHAR_WIDTH + 12),
+    right: width - MARGIN.right,
+    top: MARGIN.top,
+    bottom: CHART_HEIGHT - MARGIN.bottom,
+  };
+
   const x = (date: string) =>
     span === 0
       ? (plot.left + plot.right) / 2
       : plot.left + ((dayNumber(date) - first) / span) * (plot.right - plot.left);
   const y = (value: number) =>
     plot.top + ((high - value) / (high - low)) * (plot.bottom - plot.top);
-
-  const step = niceStep((high - low) / 4);
-  const yTicks: number[] = [];
-  for (let index = Math.ceil(clean(low / step)); clean(index * step) <= high; index += 1) {
-    yTicks.push(clean(index * step));
-  }
 
   const ends = dates.length > 1 ? [dates[0], dates.at(-1)] : dates;
   const middle = dates[Math.floor((dates.length - 1) / 2)];

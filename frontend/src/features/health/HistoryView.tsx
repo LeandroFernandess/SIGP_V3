@@ -295,7 +295,7 @@ function MarkerDetail({
           )}
           {data.series.map((series) => (
             <section key={series.unit} aria-label={`Em ${series.unit}`} className="min-w-0">
-              <h3 className="mb-2 text-lg font-semibold">Em {series.unit}</h3>
+              <h3 className="mb-2 text-lg font-semibold wrap-anywhere">Em {series.unit}</h3>
               <HealthTrendChart
                 marker={data.marker.name}
                 unit={series.unit}

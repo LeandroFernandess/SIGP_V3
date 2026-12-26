@@ -114,6 +114,7 @@ export function ComparePeriods() {
               <Checkbox
                 key={id}
                 label={name}
+                className="min-w-0 wrap-anywhere"
                 checked={!off.has(id)}
                 onChange={(event) => {
                   toggle(id, event.target.checked);

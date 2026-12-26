@@ -616,7 +616,7 @@ describe("histórico", () => {
     const values = await screen.findByRole("table", { name: "Valores de Glicose em mg/dL" });
 
     await userEvent.click(
-      within(values).getByRole("button", { name: /^Abrir o exame de 10\/03\/2026/ }),
+      within(values).getByRole("button", { name: /^Abrir exame de 10\/03\/2026/ }),
     );
 
     expect((await field(/^Nome do exame/)).value).toBe("Check-up");

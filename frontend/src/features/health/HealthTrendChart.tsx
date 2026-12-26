@@ -7,7 +7,7 @@ import { day, decimal } from "../../lib/format";
 import type { HistoryPoint } from "./api";
 import { referenceText } from "./reference";
 import { StatusBadge } from "./StatusBadge";
-import { trendScale } from "./trend";
+import { tickLabel, trendScale } from "./trend";
 
 const outOfRange = (point: HistoryPoint) => point.status === "low" || point.status === "high";
 
@@ -104,7 +104,7 @@ export function HealthTrendChart({
                 y2={y(tick)}
               />
               <text className="fill-muted" x={plot.left - 6} y={y(tick) + 4} textAnchor="end">
-                {decimal(String(tick), 10)}
+                {tickLabel(tick)}
               </text>
             </g>
           ))}
@@ -210,7 +210,7 @@ export function HealthTrendChart({
             variant="ghost"
             size="sm"
             icon="file-text"
-            aria-label={`Abrir o exame de ${day(point.collected_on)} (${point.exam_name})`}
+            aria-label={`Abrir exame de ${day(point.collected_on)} (${point.exam_name})`}
             onClick={() => {
               onOpen(point.exam_id);
             }}
