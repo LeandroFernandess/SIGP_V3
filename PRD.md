@@ -3551,14 +3551,90 @@ Notas do revisor sem mudança: `PUT` parcial mantém os campos com default (como
 **Requisitos:** RF11.
 **Bloqueios:** nenhum (D-13 e D-14 decididas). Confirmar a lista final de categorias (RF11).
 
-- [ ] App `documents`: envio com os validadores da Sprint 5, metadados (`original_filename`, `content_type`, `size_bytes`), categorias do RF11, substituição, exclusão com remoção do arquivo, download protegido, rotina de exclusão da seção (com arquivos); tela `/documentos` com filtro por categoria e busca por nome
-- [ ] Ícone do tipo de arquivo (PDF, imagem, documento, planilha) com Lucide
-- [ ] Middleware `buffering` (limite de corpo) documentado para a Sprint 13
-- [ ] Cartão no Início
-- [ ] **Testes:** CA-SEC.1 a CA-SEC.6; CA-11.1, CA-11.2, CA-11.4, CA-11.5; sem sessão no download → 401; E2E da jornada J7
-- [ ] README atualizado (limites e tipos aceitos)
+- [x] App `documents`: envio com os validadores da Sprint 5, metadados (`original_filename`, `content_type`, `size_bytes`), categorias do RF11, substituição, exclusão com remoção do arquivo, download protegido, rotina de exclusão da seção (com arquivos); tela `/documentos` com filtro por categoria e busca por nome — `documents/` (migração `documents.0001_initial`, índice `(owner, category)`), `FileValidator("document")` e `protected_file_response` de `base/files.py`, `section_data.py`; `documents/tests/` (`test_api.py`, `test_access.py`, `test_services.py`, `test_section_data.py`). A tela ficou em `pages/DocumentsPage.tsx`, `features/documents/`, `components/FileUpload.tsx` e `tests/documents.test.tsx`.
+- [x] Ícone do tipo de arquivo (PDF, imagem, documento, planilha) com Lucide — `file_kind` na API (`documents/services.py`) e `KIND_ICONS` em `pages/DocumentsPage.tsx` (`file-text`, `image`, `file-spreadsheet`, `file`); `FileKindTests` em `documents/tests/test_services.py` e "cada tipo tem um desenho diferente" em `tests/documents.test.tsx`.
+- [x] Middleware `buffering` (limite de corpo) documentado para a Sprint 13 — seção "Limite de corpo no proxy (produção, Sprint 13)" do `README.md`. É só documentação: nenhum arquivo de stack mudou.
+- [x] Cartão no Início — "N documentos" / "1 documento" (`documents/cards.py`); `DocumentCardTests` em `dashboard/tests/test_api.py`, "enviar um documento noutra guia atualiza o cartão" no Vitest e o cartão no `e2e/documents.spec.ts`.
+- [x] **Testes:** CA-SEC.1 a CA-SEC.6; CA-11.1, CA-11.2, CA-11.4, CA-11.5; sem sessão no download → 401; E2E da jornada J7 — CA-SEC.1 em `test_access.py`; CA-SEC.2 em `test_api.py` e no Vitest; CA-SEC.3, 4, 5 e CA-02.6 em `test_api.py`; CA-SEC.6 e J7 em `e2e/documents.spec.ts` (375, 768 e 1280 px); CA-11.1 em `SizeTests` (11 MB → 400 no campo) e no Vitest (aviso antes do envio); CA-11.2 em `DeleteTests`; CA-11.4 em `AcceptedAndRefusedTypeTests`; CA-11.5 em `ListTests` e no Vitest; 401 sem sessão em `DownloadTests` (sem nenhum byte) e no E2E. Números em *Verificações*.
+- [x] README atualizado (limites e tipos aceitos) — estado, "Seções disponíveis", seção Documentos, API, limite no proxy, componentes e estrutura.
 
-**Entrega:** documentos de vários formatos guardados e baixados com segurança.
+**Decisões da execução (Sprint 9):** executada em 2026-12-25 na mesma VPS Linux das sprints anteriores, sem `sudo`. Ponto de partida `0a723fd`, com 936 testes Django e 833 do Vitest verdes. Commits: `0ff02f2` (backend), `cbefba9` (tela), `0c594e3` (mypy e cobertura), `df5e7d2` (ajuste de layout), `3f48f52` (E2E), `6693f79` (README) e o deste registro. **Sem push.**
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `requirements*.txt` não mudaram. |
+| Node.js / npm | 26.15.1 / 12.2.2 | Mantidos; `package.json` e `package-lock.json` não mudaram. |
+| PostgreSQL | 18.7 do sistema, em `127.0.0.1:5432` | `documents.0001_initial` aplicada no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
+| Docker + Compose | stack `sigp_homolog` no ar | **Não operada**, por instrução: nenhum comando `docker compose`, nada parado nem recriado, e a migração **não** foi aplicada no banco do Compose (ver *Riscos e pendências*). Houve um único `GET /health/` em `127.0.0.1:8000`, só leitura, depois do E2E (200), embora a instrução fosse não usar essa porta. |
+| Chromium (Playwright) | instalado | E2E local com `testserver` (18012) e Vite (15175) em portas próprias, `MEDIA_ROOT` numa pasta temporária. |
+
+*API*
+
+- **Rotas** (`/api/v1/documents/`): CRUD, `GET options/` (`{categories}`, na ordem do RF11) e `GET <id>/download/`.
+- **Corpo:** `{id, name, category, category_label, description, original_filename, content_type, size_bytes, file_kind, file_kind_label, created_at, updated_at}`. Nenhuma resposta traz URL do arquivo; `file` é só de entrada.
+- **Escrita:** `POST` em `multipart/form-data`, com `file` obrigatório. `PATCH` e `PUT` mudam os dados e, com `file`, substituem o arquivo; o antigo sai do disco depois do commit. Sem `file`, o atual fica. Se a gravação falhar, o arquivo novo é apagado.
+- **Lista:** `?category=` e `?search=` (parte do nome, sem diferenciar maiúsculas), documentados no OpenAPI; 20 por página, mais novos primeiro (`-created_at`, `-id`), com número de consultas constante.
+- **Download:** `attachment` com o nome original, `Content-Type` pela extensão gravada, `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`. Arquivo ausente do disco responde 404.
+- Todas as rotas exigem sessão, onboarding e seção ativa (inclusive o download); registro de outra pessoa responde 404; a gravação passa por `section_write`; CSRF exigido em todas as escritas.
+- **Desativação (D-09):** o impacto mostra "N documentos" e "N arquivos, X MB", sem nomes; a exclusão apaga registros e arquivos depois do commit. A CA-03.5 passou a usar Compras e Documentos reais (7 registros e 2 arquivos).
+
+*Frontend*
+
+- Tela `/documentos`: "Novo documento", filtro "Todas" + categorias da API, busca por nome com Enter ou "Buscar", lista com ícone do tipo, nome, nome original, descrição, categoria e tamanho, "Baixar" (link comum, da mesma origem, sem `window.open`), editar, excluir com confirmação ("… e o arquivo serão apagados"), paginação de 20 e estados vazio (ilustração `documents`), sem resultados, erro e carregando.
+- Formulário embutido com `useDirtyForm`; a edição envia só o que mudou (JSON, ou multipart quando há arquivo novo). Arquivo recusado na tela impede salvar, para não parecer que foi trocado.
+- `components/FileUpload.tsx` novo; a checagem de tipo e tamanho saiu do `ImageUpload` para `lib/files.ts`, usada pelos dois, sem mudar os testes da foto e do tema.
+- `lib/format.ts` ganhou `fileSize` (0 → "0 KB", menos de 1 KB → "1 KB", MB com uma casa); ícones `download`, `file`, `file-spreadsheet`, `file-text` e `image`; `design-system.html` regenerado com o `FileUpload`.
+
+*Arquivo e validação*
+
+- Validadores da Sprint 5 sem afrouxar: extensão, tamanho (10 MB) e conteúdo real; o `Content-Type` do navegador é ignorado. Entram PDF, JPEG, PNG, WebP, GIF, AVIF, HEIC/HEIF, DOCX, XLSX, XLS, ODS e CSV; DOCX com `vbaProject.bin`, `.docm`, SVG, texto com nome `.png` e executável com nome `.pdf` são recusados.
+- `original_filename` guarda só o nome (sem caminho, com `/` ou `\`, e sem caracteres não imprimíveis); sem nada antes da extensão vira `arquivo.<ext>`; acima de 255, é cortado preservando a extensão.
+- `content_type_for` (novo em `base/files.py`, usado também por `protected_file_response`) deriva o tipo da extensão gravada.
+- O arquivo é gravado em `users/<user_uuid>/documents/<uuid4>.<ext>`, fora de qualquer URL pública; não há rota `/media/` (CA-11.3, coberta também em `documents`).
+
+*Limite de corpo no proxy (Sprint 13)*
+
+- O README descreve o middleware `buffering` do Traefik com `maxRequestBodyBytes=12582912` (12 MB, o mesmo teto do `RequestSizeLimitMiddleware`, que responde 413 `request_too_large`). Levar o middleware para a stack é da Sprint 13 (se a Sprint 9D precisar de envio maior, a rota dos livros terá de ter o seu).
+
+*Verificações*
+
+- Backend: **1.009 testes** (antes, 936), 99% de cobertura no total e 99% em `documents` (falta um ramo de `original_name` para nome sem extensão, que o envio não alcança). `ruff check`, `ruff format --check`, `mypy` (277 arquivos), `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, `migrate`, `pip check`, `spectacular --validate --fail-on-warn` e `api:types` sem drift, `check_svg_only.py` e `pre-commit run --all-files` limpos; nenhum `.env` versionado. `pip-audit` não foi rodado (dependências inalteradas).
+- Frontend: **888 testes no Vitest** em 36 arquivos (antes, 833); cobertura 98,51% instruções, 90,63% ramos, 98,9% funções e 99,5% linhas (`features/documents` com 93,93% de ramos); ESLint, Prettier, `tsc`, `design:check`, `npm audit --omit=dev` (zero) e build com **158,75 kB** de JS inicial (gzip; antes, 156,38; teto de 200) e CSS 6,26 kB (gzip).
+- E2E: suíte completa local com **189 passaram e 2 pulados** (os de celular); `e2e/documents.spec.ts` são 12 deles (4 casos × 375, 768 e 1280 px, com axe, tema escuro, J7 e fechamento de guia suja).
+- Conferência por mutação: sem o `delete_on_commit`, sem o descarte do arquivo órfão, sem o filtro de dono no download ou sem os arquivos no `purge`, testes de `documents` falharam.
+- **CI:** o CI do GitHub ainda não rodou (não houve push); **fica pendente do autor**.
+- **Não verificado:** aparelho real (inclusive HEIC vindo de um iPhone), Firefox, Safari/iOS e leitor de tela.
+
+*Ambiguidades resolvidas*
+
+- **Categorias:** o bloqueio da sprint pede confirmar a lista final do RF11, e o autor ainda não confirmou. Ficaram as nove do RF11, na ordem: Pessoal, Profissional, Governo, Imóvel, Veículo, Financeiro, Saúde, Educação e Outros. Documento novo começa em Outros.
+- Busca enviada por Enter ou "Buscar" (esvaziar o campo limpa na hora); não diferencia maiúsculas, mas diferencia acentos.
+- Mudar o filtro ou a busca volta à página 1. Depois de enviar, o filtro e a busca continuam aplicados: um documento fora deles não aparece na lista, e o aviso "Documento enviado." confirma o envio.
+- A resposta informa a família do arquivo (`file_kind`: PDF, imagem, planilha ou documento), para a tela escolher o ícone sem interpretar extensão.
+
+*Dependências*
+
+- Nenhuma nova.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente, no escopo do `lf-code-review` e do `lf-security-review` (por inspeção), com conferência visual por capturas de tela. **Não houve revisão independente.** Nenhum achado crítico, alto ou médio; os pontos baixos estão em *Riscos e pendências*. Achados corrigidos durante a execução: `documents` faltava nas listas do `mypy` e da cobertura no `pyproject.toml`; "Baixar" quebrava de linha na tabela; a enumeração de categorias gerava aviso de colisão no OpenAPI (`ENUM_NAME_OVERRIDES`).
+
+*Riscos e pendências*
+
+- **Stack do Compose:** ela monta o repositório e recarrega o código sozinha, mas só aplica migrações quando o container sobe (`entrypoint.sh`). Pela configuração, até o autor reiniciar o `app` (ou rodar `migrate` nele), quem tiver Documentos ativa verá erro no Início e em `/documentos`. Não foi conferido na stack.
+- **Push e CI:** pendentes do autor.
+- **Categorias do RF11:** aguardam confirmação do autor.
+- **Validação visual do autor:** pendente para `/documentos`, cartão do Início e tema escuro.
+- Não há cota de armazenamento por pessoa: cada arquivo tem até 10 MB, sem limite de quantidade.
+- Apagar um `User` leva os registros em cascata, mas não os arquivos; a exclusão de conta (Sprint 11) precisa chamar a rotina de exclusão de cada seção.
+- Se as categorias não carregarem e não houver formulário aberto, o filtro mostra só "Todas", sem aviso.
+- CSV em Windows-1252 é baixado com `charset=utf-8` no `Content-Type` (mapa já existente); os bytes não mudam.
+- O limite do proxy só vale em produção depois da Sprint 13; até lá, o teto é o do Django.
+
+**Entrega:** documentos de vários formatos guardados e baixados com segurança. **Verificada localmente em 2026-12-25** (host, E2E com `testserver` e Vite em portas próprias). O CI do GitHub ainda não rodou (não houve push); **fica pendente do autor**, assim como a validação visual.
 
 ---
 
