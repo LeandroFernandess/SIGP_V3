@@ -220,6 +220,7 @@ export function ExamsView({
           <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start">
             <PeriodFilter
               value={period}
+              years={options?.years}
               onChange={(next) => {
                 setPeriod(next);
                 setPage(1);

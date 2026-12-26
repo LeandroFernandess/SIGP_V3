@@ -703,6 +703,7 @@ export function nth<Item>(items: readonly Item[], index: number): Item {
 export const HEALTH_OPTIONS = {
   specialties: [] as { value: string; label: string }[],
   exams: [] as { id: number; name: string; collected_on: string }[],
+  years: [] as number[],
 };
 
 /** Um ponto do histórico; o `id` vale para o resultado e para o exame. */

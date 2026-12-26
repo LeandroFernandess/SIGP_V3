@@ -45,6 +45,19 @@ export interface Period {
 
 export const NO_PERIOD: Period = { from: "", to: "" };
 
+/** O ano de calendário inteiro. */
+export const calendarYear = (year: number): Period => ({
+  from: `${year}-01-01`,
+  to: `${year}-12-31`,
+});
+
+/** O ano que o período cobre por inteiro, de 1º de janeiro a 31 de dezembro. */
+export function wholeYear({ from, to }: Period): number | undefined {
+  const year = Number(from.slice(0, 4));
+  const whole = calendarYear(year);
+  return from === whole.from && to === whole.to ? year : undefined;
+}
+
 /** Se o fim vem antes do começo. */
 export const periodInverted = ({ from, to }: Period) => from !== "" && to !== "" && to < from;
 

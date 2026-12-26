@@ -6,16 +6,14 @@ import { LoadError } from "../../components/LoadError";
 import { Spinner } from "../../components/Spinner";
 import { decimal, decimalPlaces, today } from "../../lib/format";
 import {
+  calendarYear,
   periodInverted,
+  useHealthOptions,
   usePeriodComparison,
-  type Period,
   type PeriodFigures,
   type PeriodRow,
 } from "./api";
 import { PeriodFields } from "./PeriodFilter";
-
-/** O ano de calendário inteiro. */
-const calendarYear = (year: number): Period => ({ from: `${year}-01-01`, to: `${year}-12-31` });
 
 function Figures({ figures }: { figures: PeriodFigures }) {
   if (figures.count === 0) return <span className="text-muted">Sem medições</span>;
@@ -63,6 +61,7 @@ export function ComparePeriods() {
   // Todos entram; aqui ficam os desmarcados, para um marcador novo já vir marcado.
   const [off, setOff] = useState<ReadonlySet<number>>(() => new Set());
   const comparison = usePeriodComparison(first, second);
+  const years = useHealthOptions().data?.years;
 
   const periods = [
     { label: "Período 1", value: first, set: setFirst },
@@ -85,11 +84,12 @@ export function ComparePeriods() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-2">
+      {/* Lado a lado só onde "Ano", "De" e "Até" cabem numa linha em cada coluna. */}
+      <div className="grid gap-4 xl:grid-cols-2">
         {periods.map(({ label, value, set }) => (
           <fieldset key={label} className="flex min-w-0 flex-wrap items-start gap-2">
             <legend className="mb-1 font-semibold">{label}</legend>
-            <PeriodFields value={value} onChange={set} />
+            <PeriodFields value={value} onChange={set} years={years} />
           </fieldset>
         ))}
       </div>

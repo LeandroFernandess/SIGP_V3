@@ -19,6 +19,7 @@ import { PAGE_SIZE, usePageRecovery } from "../sections/sectionData";
 import {
   markersQuery,
   NO_PERIOD,
+  useHealthOptions,
   useMarkerHistory,
   useMarkers,
   useMergeMarker,
@@ -256,6 +257,7 @@ function MarkerDetail({
 }) {
   const [period, setPeriod] = useState<Period>(NO_PERIOD);
   const history = useMarkerHistory(id, period);
+  const years = useHealthOptions().data?.years;
   const data = history.data;
   const filtered = period.from !== "" || period.to !== "";
 
@@ -268,7 +270,7 @@ function MarkerDetail({
         </Link>
         {data && <h2 className="text-xl font-semibold wrap-anywhere">{data.marker.name}</h2>}
       </div>
-      <PeriodFilter value={period} onChange={setPeriod} />
+      <PeriodFilter value={period} onChange={setPeriod} years={years} />
       {history.isError && !data ? (
         <LoadError
           message="Não foi possível carregar o histórico."

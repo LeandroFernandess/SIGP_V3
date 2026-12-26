@@ -65,6 +65,7 @@ const choices = [
   { id: 1, name: "Check-up", collected_on: "2026-03-10" },
   { id: 2, name: "Hemograma", collected_on: "2025-01-05" },
 ];
+const years = [2026, 2025];
 const markers = [
   { id: 5, name: "Glicose", results_count: 2 },
   { id: 6, name: "Creatinina", results_count: 1 },
@@ -76,7 +77,7 @@ function start(routes: Parameters<typeof fakeApi>[0] = {}, path = "/exames") {
     [SESSION]: json(200, signedIn),
     [SECTIONS]: json(200, sectionList(["health"])),
     [LIST]: json(200, page([checkup, bloodwork])),
-    [OPTIONS]: json(200, { specialties, exams: choices }),
+    [OPTIONS]: json(200, { specialties, exams: choices, years }),
     [MARKERS]: json(200, page(markers)),
     "GET /api/v1/health/exams/1/": json(200, checkup),
     ...routes,
@@ -272,6 +273,42 @@ describe("lista de exames", () => {
     expect(period.getByLabelText<HTMLInputElement>("De").value).toBe("");
     expect(period.getByLabelText<HTMLInputElement>("Até").value).toBe("");
     expect(await row("Hemograma")).toBeDefined();
+  });
+
+  it('o ano preenche o período inteiro, e "Todos os anos" o limpa', async () => {
+    const whole = `${LIST}?from=2025-01-01&to=2025-12-31`;
+    const { api } = start({
+      [whole]: json(200, page([bloodwork])),
+      [`${LIST}?from=2025-03-01&to=2025-12-31`]: json(200, page([])),
+    });
+    const period = within(await screen.findByRole("group", { name: "Período" }));
+    const year = await period.findByLabelText<HTMLSelectElement>("Ano");
+    const from = period.getByLabelText<HTMLInputElement>("De");
+    const to = period.getByLabelText<HTMLInputElement>("Até");
+    expect([...year.options].map((option) => option.text)).toEqual([
+      "Todos os anos",
+      "2026",
+      "2025",
+    ]);
+    expect(year.value).toBe("");
+
+    await userEvent.selectOptions(year, "2025");
+
+    expect([from.value, to.value]).toEqual(["2025-01-01", "2025-12-31"]);
+    expect(year.value).toBe("2025");
+    await waitFor(() => {
+      expect(api.last("GET", whole.slice("GET ".length))).toBeDefined();
+    });
+    // Um intervalo que não cobre o ano inteiro não é um ano.
+    fireEvent.change(from, { target: { value: "2025-03-01" } });
+    expect(year.value).toBe("");
+    fireEvent.change(from, { target: { value: "2025-01-01" } });
+    expect(year.value).toBe("2025");
+
+    await userEvent.selectOptions(year, "Todos os anos");
+
+    expect([from.value, to.value]).toEqual(["", ""]);
+    expect(await row("Check-up")).toBeDefined();
   });
 
   it("um período invertido é apontado sem consultar a API", async () => {
@@ -627,6 +664,19 @@ describe("histórico", () => {
     expect(screen.getByRole("table", { name: "Valores de Glicose em mmol/L" })).toBeDefined();
   });
 
+  it("filtra por ano", async () => {
+    const whole = `${HISTORY}?from=2025-01-01&to=2025-12-31`;
+    const { api } = atMarker({ [whole]: json(200, history) });
+    const view = within(await panel("Histórico"));
+    const period = within(await view.findByRole("group", { name: "Período" }));
+
+    await userEvent.selectOptions(await period.findByLabelText("Ano"), "2025");
+
+    await waitFor(() => {
+      expect(api.last("GET", whole.slice("GET ".length))).toBeDefined();
+    });
+  });
+
   it("filtra por período", async () => {
     const { api } = atMarker({
       [`${HISTORY}?from=2030-01-01`]: json(200, {
@@ -859,6 +909,56 @@ describe("comparar exames", () => {
     expect(screen.queryByLabelText("Exame A")).toBeNull();
   });
 
+  it("o período limita os exames oferecidos, e a escolha que sai deixa de valer", async () => {
+    const exams = [{ id: 3, name: "Lipídios", collected_on: "2026-06-01" }, ...choices];
+    const { api } = start(
+      { [OPTIONS]: json(200, { specialties, exams, years }), [COMPARE]: json(200, comparison) },
+      "/exames?ver=comparar",
+    );
+    await choose("Exame A", "2");
+    await choose("Exame B", "1");
+    await table("Comparação entre os exames");
+    const period = within(screen.getByRole("group", { name: "Período" }));
+    const offered = (label: string) =>
+      [...screen.getByLabelText<HTMLSelectElement>(label).options].map((option) => option.value);
+    const chosen = (label: string) => screen.getByLabelText<HTMLSelectElement>(label).value;
+    const compared = () => api.calls.filter((call) => call.path.includes("/compare/")).length;
+    const before = compared();
+
+    await userEvent.selectOptions(period.getByLabelText("Ano"), "2026");
+
+    expect(offered("Exame A")).toEqual(["", "3", "1"]);
+    expect([chosen("Exame A"), chosen("Exame B")]).toEqual(["", "1"]);
+    expect(screen.queryByRole("table", { name: "Comparação entre os exames" })).toBeNull();
+    expect(compared()).toBe(before);
+
+    // As pontas do intervalo entram.
+    fireEvent.change(period.getByLabelText("De"), { target: { value: "2026-03-10" } });
+    fireEvent.change(period.getByLabelText("Até"), { target: { value: "2026-06-01" } });
+    expect(offered("Exame A")).toEqual(["", "3", "1"]);
+
+    await userEvent.selectOptions(period.getByLabelText("Ano"), "2025");
+    expect(
+      screen.getByText("Registre pelo menos dois exames neste período para compará-los."),
+    ).toBeDefined();
+    expect(screen.queryByLabelText("Exame A")).toBeNull();
+
+    fireEvent.change(period.getByLabelText("De"), { target: { value: "2030-01-01" } });
+    fireEvent.change(period.getByLabelText("Até"), { target: { value: "" } });
+    expect(screen.getByText("Nenhum exame neste período.")).toBeDefined();
+
+    fireEvent.change(period.getByLabelText("Até"), { target: { value: "2029-01-01" } });
+    expect(describedBy(period.getByLabelText("Até"))).toContain(
+      "O fim não pode ser antes do começo.",
+    );
+    expect(screen.queryByText("Nenhum exame neste período.")).toBeNull();
+    expect(screen.queryByLabelText("Exame A")).toBeNull();
+    expect(compared()).toBe(before);
+
+    await userEvent.click(period.getByRole("button", { name: "Tudo" }));
+    expect(offered("Exame A")).toEqual(["", "3", "1", "2"]);
+  });
+
   it("um exame excluído deixa de estar escolhido e não é mais consultado", async () => {
     const { api, queryClient } = start(
       { [COMPARE]: json(200, comparison) },
@@ -945,6 +1045,51 @@ describe("comparar períodos", () => {
     expect(await row("Creatinina", name)).toBeDefined();
     await userEvent.click(choice.getByRole("checkbox", { name: "Creatinina" }));
     expect(screen.getByText("Marque ao menos um marcador.")).toBeDefined();
+  });
+
+  it("o ano preenche as datas de um dos períodos", async () => {
+    const chosen = PERIODS.replace(
+      `from2=${year}-01-01&to2=${year}-12-31`,
+      `from2=${year - 3}-01-01&to2=${year - 3}-12-31`,
+    );
+    const { api } = start(
+      {
+        [PERIODS]: json(200, periods),
+        [chosen]: json(200, periods),
+        [OPTIONS]: json(200, { specialties, exams: choices, years: [year - 1, year - 3] }),
+      },
+      "/exames?ver=periodos",
+    );
+    await row("Glicose", name);
+    const second = within(screen.getByRole("group", { name: "Período 2" }));
+    const select = await second.findByLabelText<HTMLSelectElement>("Ano");
+    // O ano inteiro já preenchido aparece, mesmo sem exame nele.
+    expect(select.value).toBe(String(year));
+
+    await userEvent.selectOptions(select, String(year - 3));
+
+    expect(second.getByLabelText<HTMLInputElement>("De").value).toBe(`${year - 3}-01-01`);
+    expect(second.getByLabelText<HTMLInputElement>("Até").value).toBe(`${year - 3}-12-31`);
+    await waitFor(() => {
+      expect(api.last("GET", chosen.slice("GET ".length))).toBeDefined();
+    });
+    const first = within(screen.getByRole("group", { name: "Período 1" }));
+    expect(first.getByLabelText<HTMLSelectElement>("Ano").value).toBe(String(year - 1));
+    await userEvent.selectOptions(select, "Todos os anos");
+    expect(screen.getByText("Preencha as datas dos dois períodos.")).toBeDefined();
+  });
+
+  it("sem anos com exame, o campo Ano não aparece", async () => {
+    start(
+      {
+        [PERIODS]: json(200, periods),
+        [OPTIONS]: json(200, { specialties: [], exams: [], years: [] }),
+      },
+      "/exames?ver=periodos",
+    );
+    await row("Glicose", name);
+
+    expect(screen.queryByLabelText("Ano")).toBeNull();
   });
 
   it("um período incompleto ou invertido não é consultado", async () => {

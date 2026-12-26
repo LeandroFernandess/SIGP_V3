@@ -6,11 +6,15 @@ import { Select } from "../../components/Select";
 import { Spinner } from "../../components/Spinner";
 import { day, decimal, signedDecimal, signedPercent } from "../../lib/format";
 import {
+  NO_PERIOD,
+  periodInverted,
   useExamComparison,
   useHealthOptions,
   type ComparisonRow,
   type ComparisonSide,
+  type Period,
 } from "./api";
+import { PeriodFilter } from "./PeriodFilter";
 import { StatusBadge } from "./StatusBadge";
 
 const NONE = "—";
@@ -56,12 +60,18 @@ export function CompareExams() {
   const options = useHealthOptions();
   const [a, setA] = useState("");
   const [b, setB] = useState("");
+  const [period, setPeriod] = useState<Period>(NO_PERIOD);
   const exams = options.data?.exams;
-  // Um exame excluído deixa de estar escolhido (e de ser consultado).
-  const chosen = (id: string) => (exams?.some((exam) => String(exam.id) === id) ? id : "");
+  // Datas ISO se comparam como texto; as pontas entram.
+  const inPeriod = exams?.filter(
+    ({ collected_on }) =>
+      (!period.from || collected_on >= period.from) && (!period.to || collected_on <= period.to),
+  );
+  // Um exame excluído ou fora do período deixa de estar escolhido (e de ser consultado).
+  const chosen = (id: string) => (inPeriod?.some((exam) => String(exam.id) === id) ? id : "");
   const comparison = useExamComparison(chosen(a), chosen(b));
 
-  if (!exams) {
+  if (!exams || !inPeriod) {
     return options.isError ? (
       <LoadError
         message="Não foi possível carregar os seus exames."
@@ -77,14 +87,14 @@ export function CompareExams() {
     return <p className="text-muted">Registre pelo menos dois exames para compará-los.</p>;
   }
 
-  const choices = exams.map((exam) => ({
+  const choices = inPeriod.map((exam) => ({
     value: String(exam.id),
     label: `${day(exam.collected_on)} · ${exam.name}`,
   }));
   const same = chosen(a) !== "" && a === b;
 
-  return (
-    <div className="flex flex-col gap-4">
+  const pickers = (
+    <>
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label="Exame A"
@@ -124,6 +134,21 @@ export function CompareExams() {
         />
       ) : (
         comparison.isLoading && <Spinner size={24} />
+      )}
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PeriodFilter value={period} onChange={setPeriod} years={options.data?.years} />
+      {periodInverted(period) ? null : inPeriod.length === 0 ? (
+        <p className="text-muted">Nenhum exame neste período.</p>
+      ) : inPeriod.length === 1 ? (
+        <p className="text-muted">
+          Registre pelo menos dois exames neste período para compará-los.
+        </p>
+      ) : (
+        pickers
       )}
     </div>
   );

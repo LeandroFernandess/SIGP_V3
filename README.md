@@ -323,7 +323,11 @@ A tela tem quatro visões: **Exames**, **Histórico**, **Comparar exames** e **C
   contam como dentro) e mostrada com texto e ícone. Não é diagnóstico.
 - **Lista:** o exame mais recente primeiro, 20 por página, com data, nome, especialidade,
   laboratório, quantos resultados e quantos fora da faixa; "Ver resultados" abre os valores.
-  Filtros por período (com os atalhos "Últimos 12 meses" e "Tudo") e especialidade.
+  Filtros por período e especialidade; uma especialidade que deixa de existir sai do filtro.
+- **Período:** por **ano** (só os que têm exame) ou por datas "De" e "Até", com as pontas
+  incluídas. Escolher um ano preenche 1º de janeiro a 31 de dezembro; "Todos os anos" limpa as
+  datas. Vale para a lista, o histórico e as duas comparações; na lista, no histórico e em
+  "Comparar exames" há ainda os atalhos "Últimos 12 meses" e "Tudo".
 - **Histórico:** escolhido o marcador, um gráfico de linha em SVG por unidade (a faixa de
   referência mais recente sombreada, pontos fora da faixa em losango) e a tabela com os mesmos
   dados; clicar num ponto, ou em "Abrir exame", abre o exame de origem. Unidades diferentes ficam em
@@ -332,7 +336,8 @@ A tela tem quatro visões: **Exames**, **Histórico**, **Comparar exames** e **C
   outro é apagado, com confirmação). Um marcador sem resultado continua na lista.
 - **Comparar exames:** dois exames lado a lado, marcador a marcador, com a diferença (B - A), a
   variação percentual e a situação de cada lado; "—" onde falta. Com unidades diferentes não há
-  diferença.
+  diferença. O filtro de período limita os exames oferecidos (pela data da coleta); um exame
+  escolhido que sai do período deixa de valer.
 - **Comparar períodos:** por marcador e unidade, quantas medições, média, mínimo e máximo em cada
   período (começa no ano passado contra o atual); dá para escolher os marcadores.
 - **Exclusão:** pede confirmação e apaga o exame, os resultados e o laudo. **Desativar a seção**
@@ -447,7 +452,7 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `GET /api/v1/health/markers/<id>/history/` | `{marker, series: [{unit, reference_min, reference_max, points}], has_multiple_units, warning}` (`?from`, `?to`) |
 | `GET /api/v1/health/compare/exams/?a=&b=` | `{a, b, rows}` com os dois lados, `difference`, `difference_percent` e `units_differ` |
 | `GET /api/v1/health/compare/periods/` | `?from1&to1&from2&to2` e `markers` opcional: `{period1, period2, rows}` com `count`, `mean`, `min`, `max` |
-| `GET /api/v1/health/options/` | `{specialties: [{value, label}], exams: [{id, name, collected_on}]}` |
+| `GET /api/v1/health/options/` | `{specialties: [{value, label}], exams: [{id, name, collected_on}], years: [2026, 2025]}` (anos com coleta, do mais recente ao mais antigo) |
 | `GET`, `POST /api/v1/documents/` | Lista paginada (`?category`, `?search` pelo nome, `page`) e envio em `multipart/form-data` (`name`, `category`, `description`, `file`) |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/documents/<id>/` | Um documento: `{id, name, category, category_label, description, original_filename, content_type, size_bytes, file_kind, file_kind_label, created_at, updated_at}`. Um `file` no `PUT`/`PATCH` substitui o arquivo; o caminho no disco nunca sai |
 | `GET /api/v1/documents/<id>/download/` | O arquivo, só para o dono: `attachment` com o nome original, `nosniff` e `private, no-store` (404 se o arquivo sumiu do disco) |
