@@ -3,13 +3,13 @@
 Backend em Django 6.1 + DRF, frontend em React 19 + TypeScript + Tailwind 4 e
 PostgreSQL 18. A especificação completa, sprint a sprint, está em [`PRD.md`](PRD.md).
 
-**Estado:** Sprint 8 (Renda mensal e Lembretes). Há cadastro, login pelo código SIGP ou pelo
+**Estado:** Sprint 9 (Documentos). Há cadastro, login pelo código SIGP ou pelo
 Google, logout, recuperação, definição e troca de senha, vínculo do Google, a política de
 privacidade, a escolha das seções, a sidebar que acompanha a escolha, o perfil com foto e tema, o
-Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e sete
-seções ([Lista de tarefas, Compras, Renda mensal, Links úteis, Lista de desejos, Lembretes e
-Finanças](#seções-disponíveis), esta só para o `SIGP01`). As telas das outras seções ainda são
-provisórias.
+Início com um cartão por seção, as guias internas, a infraestrutura de arquivos privados e oito
+seções ([Lista de tarefas, Compras, Renda mensal, Documentos, Links úteis, Lista de desejos,
+Lembretes e Finanças](#seções-disponíveis), esta só para o `SIGP01`). As telas das outras seções
+ainda são provisórias.
 
 ## Pré-requisitos
 
@@ -271,12 +271,13 @@ são ignoradas. Erros (400): `validation_error`, para chave inexistente ou indis
 | Lista de tarefas | `/tarefas` | "N pendentes" (singular: "1 pendente") |
 | Compras | `/compras` | "N itens a comprar" (singular: "1 item a comprar") |
 | Renda mensal | `/renda` | "salário mensal R$ 4.250,50" (ou "Sem salário cadastrado") |
+| Documentos | `/documentos` | "N documentos" (singular: "1 documento") |
 | Links úteis | `/links` | "N links" (singular: "1 link") |
 | Lista de desejos | `/desejos` | "N itens" (singular: "1 item") |
 | Lembretes | `/lembretes` | "N vencidos" e ", M próximos" quando houver |
 | Finanças (só `SIGP01`) | `/financas` | não tem |
 
-Em Tarefas, Compras, Renda, Links, Desejos e Lembretes, o formulário abre na própria tela (não em
+Em Tarefas, Compras, Renda, Documentos, Links, Desejos e Lembretes, o formulário abre na própria tela (não em
 um modal), então dá para trocar de guia com o texto a salvo, e fechar a guia com ele alterado pede
 confirmação. Excluir sempre pede confirmação. Marcar e desmarcar (Tarefas e Compras) valem na hora;
 se a API recusar, a marca volta e aparece o erro. A lista mostra 20 registros por página.
@@ -301,6 +302,27 @@ se a API recusar, a marca volta e aparece o erro. A lista mostra 20 registros po
 - **Agrupamento:** por categoria, na ordem acima; dentro dela, por nome. Uma categoria pode
   continuar na página seguinte.
 - **Contadores:** total, a comprar e comprados.
+
+### Documentos
+
+- **Campos:** nome (obrigatório, até 200), categoria (Pessoal, Profissional, Governo, Imóvel,
+  Veículo, Financeiro, Saúde, Educação ou Outros, que é a inicial), descrição (opcional, até 2.000)
+  e arquivo (obrigatório ao enviar).
+- **Arquivos aceitos:** PDF, imagens (JPEG, PNG, WebP, GIF, AVIF, HEIC/HEIF), DOCX, XLSX, XLS, ODS
+  e CSV, até **10 MB**, conferidos pelo conteúdo ([Arquivos privados](#arquivos-privados)). A tela
+  avisa sobre tipo e tamanho antes de enviar; quem decide é a API. Um arquivo recusado na tela não
+  deixa salvar (para não parecer que ele foi trocado); "Descartar" libera.
+- **Ações:** enviar, editar (nome, categoria e descrição), **substituir o arquivo** (o anterior sai
+  do disco), excluir com confirmação (apaga o registro e o arquivo) e **Baixar**, um link comum
+  para o endpoint protegido, com o nome original.
+- **Ícone por tipo:** PDF, imagem, planilha (XLSX, XLS, ODS, CSV) e documento (DOCX), calculado
+  pela API.
+- **Filtro e busca:** por categoria e por nome (sem diferenciar maiúsculas; acentos contam). A
+  busca vale com Enter ou "Buscar", e esvaziar o campo volta a tudo. Mudar o filtro ou a busca
+  volta à primeira página.
+- **Lista:** o mais novo primeiro, 20 por página, com nome, nome original, descrição, categoria e
+  tamanho em KB ou MB.
+- **Desativar a seção** apaga os registros e os arquivos; o aviso diz quantos são e quanto ocupam.
 
 ### Links úteis
 
@@ -381,6 +403,10 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `POST /api/v1/shopping/clear-purchased/` | Apaga os comprados do usuário; 200 `{"removed": n}` |
 | `GET /api/v1/shopping/counters/` | `{total, pending, purchased}` |
 | `GET /api/v1/shopping/options/` | `{categories: [{value, label}]}` |
+| `GET`, `POST /api/v1/documents/` | Lista paginada (`?category`, `?search` pelo nome, `page`) e envio em `multipart/form-data` (`name`, `category`, `description`, `file`) |
+| `GET`, `PUT`, `PATCH`, `DELETE /api/v1/documents/<id>/` | Um documento: `{id, name, category, category_label, description, original_filename, content_type, size_bytes, file_kind, file_kind_label, created_at, updated_at}`. Um `file` no `PUT`/`PATCH` substitui o arquivo; o caminho no disco nunca sai |
+| `GET /api/v1/documents/<id>/download/` | O arquivo, só para o dono: `attachment` com o nome original, `nosniff` e `private, no-store` (404 se o arquivo sumiu do disco) |
+| `GET /api/v1/documents/options/` | `{categories: [{value, label}]}`, na ordem da tela |
 | `GET`, `POST /api/v1/bookmarks/` | Lista paginada (`?category`, `page`) e criação |
 | `GET`, `PUT`, `PATCH`, `DELETE /api/v1/bookmarks/<id>/` | Um link: `{id, title, url, category, category_label, description, created_at, updated_at}` |
 | `GET /api/v1/bookmarks/options/` | `{categories: [{value, label}]}` |
@@ -394,8 +420,8 @@ Exigem sessão (401), onboarding concluído (403 `onboarding_required`) e a seç
 | `POST /api/v1/reminders/<id>/done/` | Feito hoje: nos que repetem grava a data de hoje em São Paulo; no único grava `done_on`, e devolve o lembrete recalculado |
 | `GET /api/v1/reminders/options/` | `{categories, units, statuses}`, cada uma `[{value, label}]` |
 
-Cada cartão do Início tem a forma `{key, label, icon, path, count, summary}`; em Links e Desejos,
-`count` é o total de registros e `summary` é "N links" ou "N itens"; em Renda, `count` é nulo e o
+Cada cartão do Início tem a forma `{key, label, icon, path, count, summary}`; em Documentos, Links
+e Desejos, `count` é o total de registros e `summary` é "N documentos", "N links" ou "N itens"; em Renda, `count` é nulo e o
 resumo é o salário; em Lembretes, `count` é o número de vencidos e o resumo cita os próximos quando
 há.
 
@@ -558,6 +584,24 @@ Todo arquivo enviado pelo usuário é privado (PRD §15.4).
 - **Exclusão:** trocar, remover ou excluir a conta apaga o arquivo depois do commit; um rollback o
   preserva. Cópias em backup expiram conforme a retenção.
 
+### Limite de corpo no proxy (produção, Sprint 13)
+
+O Django já recusa uma requisição maior que 12 MB (`UPLOAD_MAX_REQUEST_BYTES`) com 413
+`request_too_large`, sem ler o corpo. Em produção o Traefik precisa aplicar **o mesmo teto** antes,
+com o middleware [`buffering`](https://doc.traefik.io/traefik/middlewares/http/buffering/): um envio
+multipart de 10 MB com os campos do formulário cabe em 12 MB.
+
+```yaml
+# Labels do serviço do app no stack do Swarm (Sprint 13).
+- "traefik.http.middlewares.sigp-body.buffering.maxRequestBodyBytes=12582912"  # 12 MB
+- "traefik.http.routers.sigp.middlewares=sigp-body"
+```
+
+Acima disso quem responde é o Traefik (413 sem o corpo JSON da API); a tela já avisa sobre arquivos
+de mais de 10 MB antes de enviar. O middleware ainda **não** está em nenhum arquivo de stack: a
+Sprint 13 o leva para lá, e os livros da Sprint 9D, se passarem de 12 MB, precisam de rota própria
+com outro teto (no Traefik e no Django).
+
 ### Como as próximas apps usam `base/files.py`
 
 ```python
@@ -579,7 +623,10 @@ file = models.FileField(upload_to=UploadTo("documents"), max_length=150,
 4. **Testes:** `base.tests.utils.use_temporary_media` (nunca grave em `media/`) e os arquivos de
    exemplo de `base/tests/samples.py`.
 
-No frontend, `components/ImageUpload.tsx` cuida da prévia e do aviso de tipo e tamanho.
+No frontend, `components/ImageUpload.tsx` cuida da prévia de imagens e `components/FileUpload.tsx`,
+dos demais arquivos (nome, tamanho e substituição); os dois avisam sobre tipo e tamanho com as
+mesmas regras (`lib/files.ts`). A app `documents/` é o exemplo completo: envio, substituição,
+download protegido e purga.
 
 ## Guias internas
 
@@ -858,7 +905,8 @@ As cores de estado (`danger`, `success`, `warning`) vão sempre com ícone e tex
 Ficam em `frontend/src/components/`, um por arquivo, com TSDoc: `Button`, `IconButton`, `Input`,
 `Textarea`, `Select`, `Checkbox`, `Switch`, `Card`, `List` (tabela que vira cartões abaixo de
 768 px), `Badge`, `Modal`, `ConfirmModal`, `Toast` (`ToastProvider` e `useToast`), `EmptyState`,
-`Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar`, `ImageUpload`, `Spinner` e `LoadError`. O layout interno é o
+`Pagination`, `Sidebar`, `Topbar`, `TabBar`, `Avatar`, `ImageUpload`, `FileUpload`, `Spinner` e
+`LoadError`. O layout interno é o
 `app/AppShell.tsx`: sidebar fixa a partir de 1024 px e gaveta abaixo disso; a `TabBar` fica na topbar.
 
 Camada modal nova usa o hook `hooks/useDialog.ts` (foco preso, Esc e devolução do foco). Cada tela
@@ -903,6 +951,7 @@ dashboard/ cartões do Início e o contrato que cada seção registra, /api/v1/d
 todos/     lista de tarefas, /api/v1/todos/
 shopping/  lista de compras, /api/v1/shopping/
 income/    renda mensal (salário), /api/v1/income/
+documents/ documentos privados (envio, download protegido), /api/v1/documents/
 bookmarks/ links úteis, /api/v1/bookmarks/
 wishlist/  lista de desejos, /api/v1/wishlist/
 reminders/ lembretes (vencimento e situação), /api/v1/reminders/
@@ -914,7 +963,8 @@ frontend/  SPA (Vite)
   src/icons/          Icon e registro de ícones
   src/illustrations/  logo e ilustrações em SVG
   src/features/       sessão, Google, catálogo e dados de seção, perfil, foto, tema,
-                      cartões do Início, tarefas, compras, renda, links, desejos, lembretes e finanças
+                      cartões do Início, tarefas, compras, renda, documentos, links, desejos,
+                      lembretes e finanças
   src/pages/          telas
   src/styles/         tokens.css e estilos base
   src/lib/            cliente da API, tema, contraste e format.ts (moeda e datas em pt-BR)
