@@ -63,6 +63,11 @@ _HIDDEN_FROM_CLI = ("HERMES_PROVISION_KEY", "HERMES_API_KEY", "OPENCODE_ZEN_API_
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
+def _configured(value: str) -> str:
+    """O valor, ou vazio se for o placeholder do arquivo de exemplo."""
+    return "" if "<" in value else value
+
+
 @dataclass(frozen=True)
 class Settings:
     """O que o ambiente do container informa."""
@@ -77,18 +82,20 @@ class Settings:
     def from_env(cls, env: Mapping[str, str]) -> Settings:
         """Lê o ambiente; sem as duas chaves o serviço não sobe.
 
+        Um ``<...>`` copiado do arquivo de exemplo não é chave: seria pública.
+
         ``SIGP_DEFAULT_MODEL`` vem do ``.env`` pelo Compose e ``HERMES_DEFAULT_MODEL`` do
         ``.env.hermes``: nomes diferentes porque ``environment`` vazio apagaria o ``env_file``.
         """
-        provision_key = env.get("HERMES_PROVISION_KEY", "")
-        api_key = env.get("HERMES_API_KEY", "")
+        provision_key = _configured(env.get("HERMES_PROVISION_KEY", ""))
+        api_key = _configured(env.get("HERMES_API_KEY", ""))
         if not provision_key or not api_key:
             raise SystemExit("Defina HERMES_PROVISION_KEY e HERMES_API_KEY.")
         return cls(
             provision_key=provision_key,
             api_key=api_key,
             data_dir=Path(env.get("HERMES_HOME") or "/opt/data"),
-            zen_key=env.get("OPENCODE_ZEN_API_KEY", "").strip(),
+            zen_key=_configured(env.get("OPENCODE_ZEN_API_KEY", "").strip()),
             default_model=env.get("SIGP_DEFAULT_MODEL") or env.get("HERMES_DEFAULT_MODEL", ""),
         )
 

@@ -365,6 +365,15 @@ class StartupTests(SimpleTestCase):
             with self.subTest(missing=missing), self.assertRaises(SystemExit):
                 provisioner.Settings.from_env({**env, missing: ""})
 
+    def test_a_placeholder_from_the_example_is_not_a_key(self) -> None:
+        env = {"HERMES_PROVISION_KEY": "a", "HERMES_API_KEY": "b"}
+        for name in env:
+            with self.subTest(name=name), self.assertRaises(SystemExit):
+                provisioner.Settings.from_env({**env, name: f"<{name}>"})
+        # A do modelo é opcional: o placeholder só não vai para o perfil.
+        placeholder = {**env, "OPENCODE_ZEN_API_KEY": "<OPENCODE_ZEN_API_KEY>"}
+        self.assertEqual(provisioner.Settings.from_env(placeholder).zen_key, "")
+
     def test_the_default_model_from_either_variable(self) -> None:
         env = {"HERMES_PROVISION_KEY": "a", "HERMES_API_KEY": "b"}
         for extra, expected in (
