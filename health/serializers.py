@@ -25,6 +25,9 @@ from health.models import (
 
 #: Maior chave primária do banco (``bigint``).
 MAX_ID = 2**63 - 1
+#: Dígitos de ``MAX_ID``: um texto mais longo nem chega ao ``int()``, que levanta
+#: ``ValueError`` acima de ``sys.int_max_str_digits``.
+_MAX_ID_DIGITS = len(str(MAX_ID))
 #: Uma diferença entre dois valores pode ter mais dígitos que o próprio valor.
 _DIFFERENCE_DIGITS = 20
 _PERCENT_DIGITS = 30
@@ -425,7 +428,11 @@ class MarkerIdsField(serializers.Field[Any, Any, Any, Any]):
         """Os ids, sem repetição."""
         parts = [part.strip() for item in data for part in item.split(",") if part.strip()]
         valid = len(parts) <= services.MAX_RESULTS_PER_EXAM and all(
-            part.isascii() and part.isdigit() and 0 < int(part) <= MAX_ID for part in parts
+            len(part) <= _MAX_ID_DIGITS
+            and part.isascii()
+            and part.isdigit()
+            and 0 < int(part) <= MAX_ID
+            for part in parts
         )
         if not valid:
             raise serializers.ValidationError("Informe os marcadores pelos números deles.")

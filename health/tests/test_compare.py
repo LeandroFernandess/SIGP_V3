@@ -124,6 +124,20 @@ class ComparePeriodsApiTests(HealthApiTestCase):
 
         self.assertEqual(self.get({**params, "to2": "2001-02-01"}).json()["rows"], [])
 
+    def test_a_marker_id_too_long_to_convert_answers_400(self) -> None:
+        """Acima de ``sys.int_max_str_digits``, ``int()`` levanta ``ValueError``."""
+        glucose = self.marker("Glicose").pk
+        for label, markers in (
+            ("só ele", "9" * 5000),
+            ("com um válido", f"{glucose},{'1' * 4301}"),
+            ("zeros à esquerda", "0" * 5000 + str(glucose)),
+        ):
+            with self.subTest(label):
+                response = self.get({**YEARS, "markers": markers})
+
+                self.assertEqual(response.status_code, 400, response.content[:300])
+                self.assertEqual(set(response.json()["fields"]), {"markers"})
+
     def test_invalid_parameters(self) -> None:
         other = make_person("bruno@example.com")
         self.exam(results=[result("Alheio", "1")], owner=other)
@@ -134,6 +148,8 @@ class ComparePeriodsApiTests(HealthApiTestCase):
             ({**YEARS, "from2": "2027-01-01"}, 400, {"to2"}),
             ({**YEARS, "markers": "a,b"}, 400, {"markers"}),
             ({**YEARS, "markers": str(10**30)}, 400, {"markers"}),
+            ({**YEARS, "markers": str(2**63)}, 400, {"markers"}),
+            ({**YEARS, "markers": str(2**63 - 1)}, 404, set()),
             ({**YEARS, "markers": str(foreign)}, 404, set()),
             ({**YEARS, "markers": "999999"}, 404, set()),
         ):
