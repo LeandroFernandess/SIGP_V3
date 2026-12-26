@@ -3773,7 +3773,7 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 
 **Entrega:** a pessoa envia o laudo, recebe os valores sugeridos e confirma com poucos ajustes.
 
-**Decisões da execução (Sprint 9C):** executada em 2026-12-26 na mesma VPS, sem `sudo`, a partir de `0aa6ba2` (1.132 testes Django e 1.018 no Vitest verdes). Sem `git push`. Commits: `ecd64c4`, `2c7fa41`, `0b74ae0`, `6df8423`, `f9f5a49`, `94beced`, `0e06dc7`, `19b0874` e o deste registro. Os fatos sobre o Hermes 1.1.1 (imagem fixada por digest no Compose) vieram dos testes do autor antes da sprint e **não** foram repetidos aqui.
+**Decisões da execução (Sprint 9C):** executada em 2026-12-26 na mesma VPS, sem `sudo`, a partir de `0aa6ba2` (1.132 testes Django e 1.018 no Vitest verdes). Sem `git push`. Commits: `ecd64c4`, `2c7fa41`, `0b74ae0`, `6df8423`, `f9f5a49`, `94beced`, `0e06dc7`, `19b0874` e `b87275a` (registro); depois da revisão independente, `47fa9bb`, `409bcdf`, `ccec70b`, `7ee093f`, `aed34f1`, `adf4475`, `59097fb`, `fbd1f3b` e o desta atualização. Os fatos sobre o Hermes 1.1.1 (imagem fixada por digest no Compose) vieram dos testes do autor antes da sprint e **não** foram repetidos aqui.
 
 *Ambiente*
 
@@ -3785,11 +3785,16 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 
 - **Retenção zero:** `AIModelOption.zero_retention`; a leitura de laudos só usa modelo com essa marca (§15.10.3). Quem cadastra responde por ela.
 - **Data e versão do aceite** (§15.10.5): `User.ai_consent_version` e `health_ai_consent_version`.
-- **Ferramentas conferidas antes de cada envio:** com qualquer toolset ligado no destino, 503 `ai_profile_unsafe` e o laudo não sai. Vale para o Hermes pessoal do autor, que só passa a ler laudos com o servidor de API sem ferramentas (§15.10.2).
+- **Ferramentas e skills conferidas antes de cada envio:** com qualquer toolset ligado ou skill além da `hermes-agent` no destino, 503 `ai_profile_unsafe` e o laudo não sai; o `ai_check` sai com erro em qualquer problema. Custa uma chamada a mais (`/v1/skills`). Vale para o Hermes pessoal do autor, que só passa a ler laudos com o servidor de API sem ferramentas **e sem skills** (§15.10.2).
 - **Consentimento conferido duas vezes:** na entrada e de novo antes do envio.
-- **Limite diário:** conta a chamada que chegou ao modelo, mesmo com falha; recusa e falta de conexão não contam. A desativação da seção IA mantém o uso do dia, para não zerar o limite.
-- **Modelo:** o SIGP envia o apelido e também grava o modelo escolhido como padrão do perfil. Não confirmei que o Hermes aplica `model_routes` definidas no perfil.
-- **Revogar com o recurso desligado** continua possível (LGPD, art. 8º, §5º); só ligar fica bloqueado.
+- **Limite diário:** a leitura é reservada **antes** de o arquivo ser preparado, porque converter um PDF custa servidor: um laudo ilegível também conta, assim como a chamada que falhou no modelo. O lugar volta quando a falha é do serviço (sem modelo ou configuração), quando o consentimento é retirado no meio ou quando o provedor falha sem cobrar. Destino, perfil, ferramentas e skills são conferidos antes da reserva, sem abrir o arquivo. A desativação da seção IA mantém o uso do dia, para não zerar o limite.
+- **Modelo:** o SIGP envia o apelido e também grava o modelo escolhido como padrão do perfil. As `model_routes` de um perfil **não** valem em `/p/<perfil>/` (verificado em container real na revisão); o provisionador as aplica no agente default com `hermes config set`, que reinicia o adaptador da API, e por isso só quando o conjunto muda (estado em `/opt/data/.sigp-provisioner-state.json`). Falha no CLI responde 500 e é tentada de novo no próximo pedido.
+- **Agente default:** o provisionador tira as ferramentas dele, fixa `max_turns` 6 e desliga o plugin do app móvel na primeira criação de perfil; o passo manual saiu do README.
+- **PDF escaneado** vai como imagens: exige um modelo que leia imagem, não PDF.
+- **Recurso desligado:** `PUT /ai/consents/` recusa o aceite com 400 `ai_disabled`, sem gravar nada; revogar continua possível (LGPD, art. 8º, §5º).
+- **Exclusão do perfil repetida:** `GET /ai/status/` de quem não tem o aceite da IA (fora o dono e o modo simulado) agenda outra vez a exclusão. Um perfil que sobrou de uma falha fica retido até a próxima consulta de estado ou revogação; a exclusão de conta (Sprint 11) precisa forçar a limpeza.
+- **Provisionador:** recusa subir com chave vazia ou com `<...>` do arquivo de exemplo, confere a chave antes de ler o corpo e valida o `Content-Length`.
+- **PID 1 do container `hermes` como root:** verificado na revisão com `ps`: o gateway roda como `hermes` (uid 10000) e os processos root são só os supervisores do s6. Sem mudança no Compose.
 - **Seção inativa:** o `ai-read` responde 404, como no enunciado; o RF03.7 pede 403 `section_inactive` nos demais endpoints.
 - **Código novo de erro:** 422 `ai_report_unreadable` para arquivo protegido ou corrompido.
 - **Tela:** o laboratório lido só preenche o campo vazio; uma data de coleta diferente é apontada, sem sobrescrever. A leitura vale para o laudo salvo.
@@ -3800,24 +3805,26 @@ Revisão somente leitura sobre `git diff befe1f8..173de11` (67 arquivos, fora `P
 
 *Verificações*
 
-- Backend: **1.266 testes** (antes, 1.132), cobertura 99% no total e 98% em `ai`, `health` e `scripts`. `ruff check`, `ruff format --check`, `mypy` (338 arquivos), `check`, `makemigrations --check`, `spectacular --validate --fail-on-warn`, `api:types` sem drift, `pip-audit` do `requirements.txt` (só a exceção já registrada), `check_svg_only.py` e `docker compose config -q` limpos.
+- Backend: **1.293 testes** (antes da sprint, 1.132), cobertura 99% no total. Depois das correções da revisão, repetidos `ruff check`, `ruff format --check`, `mypy` (338 arquivos), `check`, `makemigrations --check`, `spectacular --validate --fail-on-warn` e `api:types` sem drift.
+- `pip-audit` do `requirements.txt` (só a exceção já registrada), `check_svg_only.py` e `docker compose config -q` limpos na entrega; dependências e Compose não mudaram nas correções.
 - Frontend: **1.040 no Vitest** (antes, 1.018); 97,92% instruções, 91,16% ramos, 98,2% funções, 99,02% linhas. ESLint, Prettier, `tsc`, `design:check`, `npm audit --omit=dev` (zero) e build com 170,69 kB de JS inicial (gzip; teto de 200).
-- E2E no host: **205 passaram, 2 pulados, 1 falhou e 1 não rodou** por causa da falha. A falha foi a J17 das Finanças (59 px de rolagem em 375 px, a instabilidade já registrada); J17 e J18 passaram ao repetir em banco novo. `e2e/ai.spec.ts`: 9 casos (3 × 375, 768 e 1280 px, com axe e tema escuro).
+- E2E no host (antes das correções da revisão; não repetido depois): **205 passaram, 2 pulados, 1 falhou e 1 não rodou** por causa da falha. A falha foi a J17 das Finanças (59 px de rolagem em 375 px, a instabilidade já registrada); J17 e J18 passaram ao repetir em banco novo. `e2e/ai.spec.ts`: 9 casos (3 × 375, 768 e 1280 px, com axe e tema escuro).
 - CI não executado (sem push).
 
 *Pendências*
 
 - Custo, tempo e precisão com 5 a 10 laudos reais em modelos Zen (não há `OPENCODE_ZEN_API_KEY` no host). Sem isso, não há catálogo inicial.
-- Containers `hermes` e `hermes-provisioner` nunca subiram juntos por este código: criação de perfil, derivação da chave e `model_routes` só foram testadas com dublês.
+- As correções do provisionador só foram testadas com dublês; falta validar no container: o `hermes config set` das rotas e do endurecimento, o tempo da primeira criação de perfil contra o prazo de 30 s do SIGP e a consulta de ferramentas logo depois de o adaptador reiniciar.
 - Caminho de rede até o Hermes pessoal do autor (o que só escuta no `127.0.0.1` do host não é alcançável do container) e a restrição de ferramentas dele.
-- Perfil padrão do container e `gateway.api_server.max_concurrent_runs`: comandos no README, não automatizados.
+- `gateway.api_server.max_concurrent_runs`: comando no README, não automatizado nem testado.
 - Serviço no stack de produção (Sprint 13), exclusão do perfil junto com a conta (Sprint 11), admin de `AILimit` e do catálogo (Sprint 11F), revisão jurídica do texto.
 - Parte *Manual* de CA-16.9, CA-16.16 e CA-16.17, e validação visual do autor.
 
 *Achados de segurança e desempenho*
 
 - A leitura é síncrona e o gunicorn tem 3 processos × 2 threads: seis leituras lentas ao mesmo tempo ocupam o app inteiro.
-- O que falha antes da chamada (arquivo ilegível, Hermes fora do ar) não conta no limite; uma conta pode repetir a conversão de um PDF de 10 páginas sem teto.
+- Ainda há duas repetições sem teto do preparo de um PDF, nos casos em que o lugar volta: não haver modelo que leia imagem para um PDF escaneado, e o provedor recusar o pedido sem cobrar.
+- O `GET /ai/status/` de quem não tem o aceite chama o provisionador no próprio pedido: com ele preso, a resposta pode levar até 30 s, e sem provisionador configurado fica um aviso no log a cada consulta.
 
 ---
 
