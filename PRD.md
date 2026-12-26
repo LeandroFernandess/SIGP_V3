@@ -3650,17 +3650,91 @@ Revisão somente leitura sobre `git diff 0a723fd..9e65b6c` (45 arquivos, fora `P
 **Requisitos:** RF10, RF06 (cartão).
 **Bloqueios:** nenhum. A digitação e a revisão de resultados feitas aqui são a mesma tela que a Sprint 9C usa para revisar as sugestões da IA.
 
-- [ ] App `health`: models `MedicalExam`, `HealthMarker` e `ExamResult`; serializers; `OwnedViewSet` de exames com resultados aninhados; rotina de exclusão da seção (com arquivos)
-- [ ] `health/services.py`: `normalize_marker_name()`, `result_status()`, `marker_history(user, marker, period)`, `compare_exams(a, b)`, `compare_periods(marker_ids, p1, p2)` e junção/renomeação de marcadores
-- [ ] Endpoints: `/api/v1/health/exams/`, `/exams/<id>/report/` (download e "Abrir laudo"), `/markers/` (autocompletar só do próprio usuário), `/markers/<id>/history/?from=&to=`, `/compare/exams/?a=&b=`, `/compare/periods/?…`
-- [ ] Tela `/exames`: lista com filtro por período e especialidade; formulário do exame com envio do laudo e tabela editável de resultados (autocompletar de marcador, unidade, faixa)
-- [ ] Tela de histórico do marcador: componente `HealthTrendChart` (SVG próprio, tokens de cor, faixa sombreada, pontos fora da faixa com ícone), tabela equivalente e filtro de período
-- [ ] Telas de comparação entre dois exames e entre dois períodos
-- [ ] Cartão no Início: resultados fora da faixa no último exame
-- [ ] **Testes:** CA-SEC.1 a CA-SEC.6; CA-10.1 a CA-10.10; Vitest do `HealthTrendChart` (escala, faixa, pontos, tabela, `aria`); E2E: enviar laudo → digitar resultados → ver histórico → comparar, com axe
-- [ ] README: como registrar exames e ler o histórico
+- [x] App `health`: models `MedicalExam`, `HealthMarker` e `ExamResult`; serializers; `OwnedViewSet` de exames com resultados aninhados; rotina de exclusão da seção (com arquivos) — `health/models.py`, `serializers.py`, `views.py` e `section_data.py`, migração `health.0001_initial`; `test_models.py`, `test_api.py` e `test_section_data.py` (purga com arquivos e CA-03.5).
+- [x] `health/services.py`: `normalize_marker_name()`, `result_status()`, `marker_history(user, marker, period)`, `compare_exams(a, b)`, `compare_periods(marker_ids, p1, p2)` e junção/renomeação de marcadores — `test_services.py`, `test_markers.py` e `test_compare.py`; `compare_periods` recebe também `user` (ver *Ambiguidades resolvidas*).
+- [x] Endpoints: `/api/v1/health/exams/`, `/exams/<id>/report/` (download e "Abrir laudo"), `/markers/` (autocompletar só do próprio usuário), `/markers/<id>/history/?from=&to=`, `/compare/exams/?a=&b=`, `/compare/periods/?…` — `health/urls.py`; `test_api.py`, `test_report.py`, `test_markers.py`, `test_compare.py` e `test_access.py`.
+- [x] Tela `/exames`: lista com filtro por período e especialidade; formulário do exame com envio do laudo e tabela editável de resultados (autocompletar de marcador, unidade, faixa) — `pages/HealthPage.tsx` e `features/health/` (`ResultsEditor` próprio, para a 9C); `tests/health.test.tsx` e `e2e/health.spec.ts`.
+- [x] Tela de histórico do marcador: componente `HealthTrendChart` (SVG próprio, tokens de cor, faixa sombreada, pontos fora da faixa com ícone), tabela equivalente e filtro de período — `HealthTrendChart.tsx`, `trend.ts` e `HistoryView.tsx`; `tests/health-chart.test.tsx`, o bloco "histórico" de `tests/health.test.tsx` e `e2e/health.spec.ts`.
+- [x] Telas de comparação entre dois exames e entre dois períodos — `CompareExams.tsx` e `ComparePeriods.tsx`; blocos "comparar exames" e "comparar períodos" de `tests/health.test.tsx` e `e2e/health.spec.ts`.
+- [x] Cartão no Início: resultados fora da faixa no último exame — `health/cards.py`; `test_card.py`, `tests/dashboard.test.tsx` e `e2e/health.spec.ts`.
+- [x] **Testes:** CA-SEC.1 a CA-SEC.6; CA-10.1 a CA-10.10; Vitest do `HealthTrendChart` (escala, faixa, pontos, tabela, `aria`); E2E: enviar laudo → digitar resultados → ver histórico → comparar, com axe — CA-SEC.1 em `test_access.py`; CA-SEC.2 em `test_api.py` e no Vitest; CA-SEC.3, 4 e 5 em `test_api.py`; CA-02.6 em `test_models.py`; CA-SEC.6 em `e2e/health.spec.ts` (375, 768 e 1280 px); CA-10.1 em `test_report.py`; CA-10.2 e 10.3 em `test_api.py`; CA-10.4 em `test_services.py` e `test_api.py`; CA-10.5 em `test_services.py`, `test_markers.py`, Vitest e E2E; CA-10.6 em `test_services.py`, `test_compare.py`, Vitest e E2E; CA-10.7 em `test_compare.py`; CA-10.8 em `test_markers.py`, Vitest e E2E; CA-10.9 em `test_models.py`, `test_markers.py` e `test_api.py`; CA-10.10 em `test_services.py` e `test_api.py`; Vitest do gráfico em `tests/health-chart.test.tsx`. Números em *Verificações*.
+- [x] README: como registrar exames e ler o histórico — seção "Exames médicos e controles" em *Seções disponíveis*, a linha da tabela-resumo e os endpoints na tabela da API.
 
-**Entrega:** o usuário guarda os laudos, acompanha cada marcador ao longo do tempo e compara coletas e períodos.
+**Decisões da execução (Sprint 9B):** executada em 2026-12-26 na mesma VPS Linux das sprints anteriores, sem `sudo`. Ponto de partida `befe1f8`, com 1.009 testes Django e 888 do Vitest verdes. Commits: `4e8cafa` (arquivos compartilhados em `base`), `47c54a9` (backend), `b70a1ff` (tela), `ad20c0c` (ajustes achados no E2E), `60e032a` (auxiliares de guias do E2E), `e000d8f` (README) e o deste registro. **Não houve `git push`.**
+
+*Ambiente (seção 0)*
+
+| Ferramenta | Encontrado | Ação |
+|---|---|---|
+| Python | 3.15.3 na `.venv` | Nada instalado; `requirements*.txt` não mudaram. |
+| Node.js / npm | 26.15.1 / 12.2.2 | Mantidos; `package.json` e `package-lock.json` não mudaram. |
+| PostgreSQL | 18 do sistema, em `127.0.0.1:5432` | `health.0001_initial` aplicada no banco `sigp`. Testes em `test_sigp` e `test_sigp_e2e`. |
+| Docker + Compose | stack `sigp_homolog` no ar | **Não operada**, por instrução: nenhum comando `docker compose`, nada parado nem recriado. A migração **não** foi aplicada no banco do Compose. |
+| Chromium (Playwright) | instalado | E2E local com `testserver` (18013) e Vite (15176) em portas próprias, `MEDIA_ROOT` numa pasta temporária. |
+
+*API*
+
+- **Rotas** (`/api/v1/health/`): CRUD de `exams/`; `GET exams/<id>/report/` (`?inline=1`); `GET markers/` (`?search`, paginado), `PATCH markers/<id>/`, `POST markers/<id>/merge/` (`{target}`), `GET markers/<id>/history/` (`?from`, `?to`); `GET compare/exams/` (`?a`, `?b`); `GET compare/periods/` (`?from1&to1&from2&to2`, `markers` opcional); `GET options/` (`{specialties, exams}`). Não há `POST /markers/` nem exclusão de marcador: ele nasce do resultado digitado.
+- **Exame:** `{id, collected_on, name, specialty, lab, doctor, notes, original_filename, content_type, size_bytes, results, results_count, out_of_range_count, created_at, updated_at}`; a lista já traz os resultados, com número de consultas constante, por coleta mais recente (`-collected_on`, `-id`), 20 por página, filtros `specialty`, `from` e `to`. Decimais vão como texto.
+- **Escrita:** `multipart/form-data` ou JSON; `results` como lista ou texto JSON, até 200; o marcador vai pelo nome, nunca por id. `results` ausente ou em branco mantém os gravados; uma lista substitui todos (`[]` apaga). Erros em `results.<índice>.<campo>`; faixa invertida no `reference_max`.
+- **Laudo:** `attachment` com o nome original; `?inline=1` responde `inline` com `Content-Security-Policy: sandbox`; `nosniff` e `private, no-store`. Todas as rotas exigem sessão, onboarding e seção ativa; registro de outra pessoa responde 404; a gravação passa por `section_write`; CSRF em todas as escritas.
+- **Desativação (D-09):** o impacto mostra exames, resultados, marcadores e arquivos com o tamanho, sem nomes; a exclusão apaga tudo e os arquivos depois do commit.
+
+*Frontend*
+
+- `/exames` tem quatro guias internas, comandadas pelo endereço (`?ver=historico&marcador=<id>`, `?ver=comparar`, `?ver=periodos`), então o voltar do navegador funciona. `features/finances/Views.tsx` passou para `components/Views.tsx`, com a opção de ser controlada.
+- **Lista:** os resultados ficam recolhidos em "Ver resultados de …" (um exame pode ter dezenas); a contagem e quantos estão fora da faixa ficam sempre à vista.
+- **Formulário:** embutido, com `useDirtyForm`; conferência local de marcador, valor, unidade e faixa, foco no primeiro campo errado; linha totalmente em branco é ignorada. A edição manda só o que mudou. `ResultsEditor` é controlado e separado do formulário, para a 9C.
+- **Números digitados:** `92`, `92,5`, `0,85`, `0.85` e `1.234,5`; um único ponto seguido de três dígitos (`7.500`) é recusado como ambíguo. Até 10 dígitos inteiros e 4 casas, como a coluna.
+- **Autocompletar:** `<input list>` com `<datalist>`, consultando `/markers/?search=` com 200 ms de espera.
+- **Gráfico:** SVG próprio; largura do `viewBox` igual à do espaço (texto de 12 px legível no celular); pontos fora da faixa em losango; dica com data, valor e situação; faixa e limites só dos tokens. Faixa e tabela usam a referência do resultado mais recente de cada unidade; a tabela mostra a de cada exame.
+- **Comparar períodos:** começa no ano passado contra o atual; a média aparece com as casas dos valores medidos e no mínimo 2; a escolha de marcadores é feita na tela, sobre a resposta.
+- `lib/format.ts` ganhou `decimal`, `decimalPlaces`, `signedDecimal`, `signedPercent`, `parseDecimal`, `decimalInput` e `oneYearBefore`; ícones `arrow-up` e `arrow-down`; `design-system.html` regenerado.
+- **Componente compartilhado alterado:** `List` ganhou `relative` no contêiner com rolagem. Os textos `sr-only` das colunas distantes escapavam dele e criavam rolagem horizontal na página (achado no E2E com nomes longos).
+
+*Arquivo e validação*
+
+- Laudo: os validadores `EXAM` da Sprint 5 sem afrouxar (PDF, JPEG, PNG, WebP, GIF, AVIF, HEIC/HEIF, até 10 MB, conteúdo real); gravado em `users/<user_uuid>/health/<uuid4>.<ext>`; sem rota `/media/`. A troca apaga o antigo depois do commit e uma gravação que falha descarta o novo (`original_name` e `discarding_new_file` foram para `base/files.py`, usados também por Documentos).
+- **PDF com `sandbox` (conferido):** no Chromium do Playwright (canal `chromium`), o leitor de PDF exibiu o laudo com o cabeçalho, igual ao controle sem ele.
+
+*Verificações*
+
+- Backend: **1.126 testes** (antes, 1.009), 99% de cobertura no total e 99% em `health`. `ruff check`, `ruff format --check`, `mypy` (299 arquivos), `check`, `check --deploy` com `DEBUG=False`, `makemigrations --check`, `migrate`, `pip check`, `spectacular --validate --fail-on-warn` e `api:types` sem drift, `check_svg_only.py` e `pre-commit run --all-files` limpos; nenhum `.env` versionado.
+- Frontend: **1.011 testes no Vitest** (antes, 888); cobertura 97,91% instruções, 91,03% ramos, 98,11% funções, 98,97% linhas (antes, 98,51% instruções, 90,63% ramos, 98,9% funções, 99,5% linhas), `features/health` com 90,59% de ramos; ESLint, Prettier, `tsc`, `design:check`, `npm audit --omit=dev` (zero) e build com **167,77 kB** de JS inicial (gzip; antes, 158,75; teto de 200) e CSS 6,53 kB (antes, 6,26).
+- E2E: suíte completa local com **198 passaram e 2 pulados (o caso só de celular em 768 e 1280 px), 13,3 min**; `e2e/health.spec.ts` são 9 deles (3 casos × 375, 768 e 1280 px, com axe, tema escuro e textos longos).
+- Conferência por mutação (backend): sem o `delete_on_commit`, sem o descarte do arquivo órfão, sem a trava da seção, sem a conferência de dono do resultado, com a unificação de unidades quebrada, sem os arquivos no `purge`, sem o `sandbox` ou com o cartão ignorando os valores abaixo, testes de `health` falharam.
+
+*Ambiguidades resolvidas*
+
+- **Unidades:** só se unificam espaços, o `l` de litro e as duas letras µ; `mg` e `Mg`, `mm` e `mM` são diferentes. Nada é convertido (CA-10.8).
+- **Marcadores:** o nome é comparado sem acento, caixa e espaços repetidos; vale a primeira grafia. Marcador que ficou sem resultado é mantido (dá para juntá-lo) e sai na desativação da seção.
+- **Situação:** os limites contam como dentro; com um só limite, compara com ele; sem nenhum, "Sem referência".
+- **Comparação:** diferença = B - A; variação = (B - A) / A, com uma casa, vazia se A = 0 ou se as unidades diferem. Marcador repetido no mesmo exame é pareado por unidade e o que sobrar aparece ao lado.
+- **Assinatura:** `compare_periods(marker_ids, p1, p2, *, user)` recebe `user` além do que a sprint lista, para o isolamento por dono.
+- **`options/`** devolve também os exames, para os seletores da comparação terem todos, e não só a primeira página.
+- **Cartão:** "último exame" é o de coleta mais recente; `count` é o número de resultados fora da faixa.
+
+*Dependências*
+
+- Nenhuma nova.
+
+*Revisão da sprint*
+
+Auto-revisão pelo próprio agente, no escopo do `lf-code-review` e do `lf-security-review` (por inspeção), com conferência visual por capturas em 375, 768 e 1280 px. **Não houve revisão independente.** Achados corrigidos durante a execução: rolagem horizontal com nomes longos (tabela, unidade no título e caixas de marcação), rótulos do eixo y cortados com valores grandes, nome acessível do botão "Abrir exame" diferente do texto, campos de data espremidos no celular, lixeira quebrando de linha e comparação ainda consultando um exame excluído.
+
+*Riscos e pendências*
+
+- **Push e CI:** o CI do GitHub **não rodou** nesta sprint; push e conferência do CI ficam com o autor.
+- **Stack do Compose:** falta reiniciar o `app` e aplicar `health.0001_initial` no banco dela.
+- **Exclusão de conta (Sprint 11):** `ExamResult.marker` é `PROTECT`, então `User.delete()` de quem tem resultados levanta `ProtectedError` (há teste que documenta). A exclusão de conta precisa rodar a purga de cada seção antes. Nada apaga usuários hoje.
+- **Variação percentual com valor negativo:** a fórmula do requisito, seguida à risca, inverte o sinal quando A é negativo.
+- **HEIC em "Abrir laudo":** navegadores, em geral, não exibem HEIC; resta "Baixar".
+- Abrir outro exame (pela lista ou por um ponto do histórico) com um formulário alterado troca o formulário sem perguntar, como nas outras seções; numa tabela de resultados longa, a perda pesa mais.
+- A busca de marcador e o filtro de especialidade vão na URL; um log de acesso no proxy (Sprint 13) registraria nomes de marcadores, embora nunca valores.
+- Não há cota de armazenamento por pessoa.
+- **Não verificado:** aparelho real, Firefox, Safari/iOS, Google Chrome (só o Chromium), leitor de tela e revisão visual do autor.
+
+**Entrega:** o usuário guarda os laudos, acompanha cada marcador ao longo do tempo e compara coletas e períodos. **Verificada localmente em 2026-12-26** (host, E2E com `testserver` e Vite em portas próprias); o **CI do GitHub não rodou** (sem push), pendente do autor, e a validação visual também.
 
 ---
 
