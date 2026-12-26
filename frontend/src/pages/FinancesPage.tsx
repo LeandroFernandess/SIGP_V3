@@ -10,7 +10,7 @@ import { InvestmentsTab } from "../features/finances/InvestmentsTab";
 import { LoansTab } from "../features/finances/LoansTab";
 import { OverviewTab } from "../features/finances/OverviewTab";
 import { StatementTab } from "../features/finances/StatementTab";
-import { Views } from "../features/finances/Views";
+import { Views } from "../components/Views";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { ApiError } from "../lib/api";
 

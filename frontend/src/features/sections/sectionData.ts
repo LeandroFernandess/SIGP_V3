@@ -17,6 +17,7 @@ export type DataSectionKey =
   | "bookmarks"
   | "documents"
   | "finances"
+  | "health"
   | "income"
   | "reminders"
   | "shopping"

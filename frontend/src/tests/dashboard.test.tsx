@@ -116,6 +116,13 @@ describe("cartões do Início", () => {
   it.each([
     ["bookmarks", "Links úteis", "link", "/links", "3 links"],
     ["wishlist", "Lista de desejos", "heart", "/desejos", "2 itens"],
+    [
+      "health",
+      "Exames médicos e controles",
+      "stethoscope",
+      "/exames",
+      "1 resultado fora da faixa no último exame",
+    ],
     ["income", "Renda mensal", "wallet", "/renda", "salário mensal R$ 4.250,50"],
     ["reminders", "Lembretes", "bell", "/lembretes", "2 vencidos, 1 próximo"],
   ])("o cartão de %s mostra o resumo da API e leva à seção", async (...seed) => {

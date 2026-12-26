@@ -1,0 +1,129 @@
+import { useState } from "react";
+
+import { List, type ListColumn } from "../../components/List";
+import { LoadError } from "../../components/LoadError";
+import { Select } from "../../components/Select";
+import { Spinner } from "../../components/Spinner";
+import { day, decimal, signedDecimal, signedPercent } from "../../lib/format";
+import {
+  useExamComparison,
+  useHealthOptions,
+  type ComparisonRow,
+  type ComparisonSide,
+} from "./api";
+import { StatusBadge } from "./StatusBadge";
+
+const NONE = "—";
+
+function Side({ side }: { side: ComparisonSide | null }) {
+  if (!side) return NONE;
+  return (
+    <div className="flex flex-col items-end gap-1 md:items-start">
+      <span className="whitespace-nowrap">
+        {decimal(side.value)} {side.unit}
+      </span>
+      <StatusBadge status={side.status} label={side.status_label} />
+    </div>
+  );
+}
+
+const columns: ListColumn<ComparisonRow>[] = [
+  {
+    key: "marker",
+    header: "Marcador",
+    stacked: true,
+    render: (row) => <span className="font-semibold wrap-anywhere">{row.marker}</span>,
+  },
+  { key: "a", header: "Exame A", render: (row) => <Side side={row.a} /> },
+  { key: "b", header: "Exame B", render: (row) => <Side side={row.b} /> },
+  {
+    key: "difference",
+    header: "Diferença (B - A)",
+    render: (row) => {
+      if (row.units_differ) return "Unidades diferentes: sem diferença";
+      return row.difference === null ? NONE : `${signedDecimal(row.difference)} ${row.b?.unit}`;
+    },
+  },
+  {
+    key: "percent",
+    header: "Variação",
+    render: (row) => signedPercent(row.difference_percent),
+  },
+];
+
+/** A visão "Comparar exames": marcador a marcador (RF10.7). */
+export function CompareExams() {
+  const options = useHealthOptions();
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const exams = options.data?.exams;
+  // Um exame excluído deixa de estar escolhido (e de ser consultado).
+  const chosen = (id: string) => (exams?.some((exam) => String(exam.id) === id) ? id : "");
+  const comparison = useExamComparison(chosen(a), chosen(b));
+
+  if (!exams) {
+    return options.isError ? (
+      <LoadError
+        message="Não foi possível carregar os seus exames."
+        onRetry={() => {
+          void options.refetch();
+        }}
+      />
+    ) : (
+      <Spinner size={24} />
+    );
+  }
+  if (exams.length < 2) {
+    return <p className="text-muted">Registre pelo menos dois exames para compará-los.</p>;
+  }
+
+  const choices = exams.map((exam) => ({
+    value: String(exam.id),
+    label: `${day(exam.collected_on)} · ${exam.name}`,
+  }));
+  const same = chosen(a) !== "" && a === b;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Select
+          label="Exame A"
+          placeholder="Escolha um exame"
+          options={choices}
+          value={chosen(a)}
+          onChange={(event) => {
+            setA(event.target.value);
+          }}
+        />
+        <Select
+          label="Exame B"
+          placeholder="Escolha um exame"
+          options={choices}
+          value={chosen(b)}
+          onChange={(event) => {
+            setB(event.target.value);
+          }}
+          error={same ? "Escolha dois exames diferentes." : undefined}
+        />
+      </div>
+      {comparison.isError ? (
+        <LoadError
+          message="Não foi possível comparar os exames."
+          onRetry={() => {
+            void comparison.refetch();
+          }}
+        />
+      ) : comparison.data ? (
+        <List
+          caption="Comparação entre os exames"
+          columns={columns}
+          rows={comparison.data.rows}
+          rowKey={(row) => `${row.marker_id}-${row.a?.unit ?? ""}-${row.b?.unit ?? ""}`}
+          empty={<p className="text-muted">Nenhum dos dois exames tem resultados.</p>}
+        />
+      ) : (
+        comparison.isLoading && <Spinner size={24} />
+      )}
+    </div>
+  );
+}

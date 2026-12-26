@@ -652,6 +652,80 @@ export function installmentGroup(id: number, description: string) {
   };
 }
 
+/** Um resultado como o exame o devolve. */
+export function examResult(id: number, marker: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    marker_id: id,
+    marker,
+    value: "92.0000",
+    unit: "mg/dL",
+    reference_min: "70.0000" as string | null,
+    reference_max: "99.0000" as string | null,
+    notes: "",
+    status: "in_range",
+    status_label: "Dentro",
+    ...extra,
+  };
+}
+
+/** Um exame como `GET /api/v1/health/exams/` o devolve. */
+export function healthExam(id: number, name: string, extra: Record<string, unknown> = {}) {
+  const results = (extra.results as readonly { status: string }[] | undefined) ?? [];
+  return {
+    id,
+    collected_on: "2026-03-10",
+    name,
+    specialty: "",
+    lab: "",
+    doctor: "",
+    notes: "",
+    original_filename: `${name}.pdf`,
+    content_type: "application/pdf",
+    size_bytes: 2048,
+    results,
+    results_count: results.length,
+    out_of_range_count: results.filter((item) => ["low", "high"].includes(item.status)).length,
+    created_at: CREATED,
+    updated_at: CREATED,
+    ...extra,
+  };
+}
+
+/** O item `index` de uma lista que o teste sabe que o tem. */
+export function nth<Item>(items: readonly Item[], index: number): Item {
+  const item = items[index];
+  if (item === undefined) throw new Error(`a lista não tem o item ${index}`);
+  return item;
+}
+
+/** `GET /api/v1/health/options/` sem exames. */
+export const HEALTH_OPTIONS = {
+  specialties: [] as { value: string; label: string }[],
+  exams: [] as { id: number; name: string; collected_on: string }[],
+};
+
+/** Um ponto do histórico; o `id` vale para o resultado e para o exame. */
+export function historyPoint(
+  id: number,
+  collectedOn: string,
+  value: string,
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    result_id: id,
+    exam_id: id,
+    exam_name: `Exame ${id}`,
+    collected_on: collectedOn,
+    value,
+    reference_min: "70.0000" as string | null,
+    reference_max: "99.0000" as string | null,
+    status: "in_range" as const,
+    status_label: "Dentro",
+    ...extra,
+  };
+}
+
 export interface Call {
   method: string;
   path: string;
@@ -697,6 +771,9 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     "GET /api/v1/shopping/options/": json(200, SHOPPING_OPTIONS),
     "GET /api/v1/documents/": json(200, page([])),
     "GET /api/v1/documents/options/": json(200, DOCUMENT_OPTIONS),
+    "GET /api/v1/health/exams/": json(200, page([])),
+    "GET /api/v1/health/options/": json(200, HEALTH_OPTIONS),
+    "GET /api/v1/health/markers/": json(200, page([])),
     "GET /api/v1/bookmarks/": json(200, page([])),
     "GET /api/v1/bookmarks/options/": json(200, BOOKMARK_OPTIONS),
     "GET /api/v1/wishlist/": json(200, page([])),

@@ -6,6 +6,8 @@
  * de 2 px, cantos arredondados) e registrado aqui.
  */
 import {
+  ArrowDown,
+  ArrowUp,
   Bell,
   BookOpen,
   Check,
@@ -52,6 +54,8 @@ import { Google } from "./google";
 export const ICONS = {
   "alert-circle": CircleAlert,
   "alert-triangle": TriangleAlert,
+  "arrow-down": ArrowDown,
+  "arrow-up": ArrowUp,
   bell: Bell,
   "book-open": BookOpen,
   cart: ShoppingCart,

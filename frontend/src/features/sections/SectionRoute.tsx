@@ -7,6 +7,7 @@ import { Spinner } from "../../components/Spinner";
 import { BookmarksPage } from "../../pages/BookmarksPage";
 import { DocumentsPage } from "../../pages/DocumentsPage";
 import { FinancesPage } from "../../pages/FinancesPage";
+import { HealthPage } from "../../pages/HealthPage";
 import { IncomePage } from "../../pages/IncomePage";
 import { NotFoundContent } from "../../pages/NotFoundPage";
 import { RemindersPage } from "../../pages/RemindersPage";
@@ -22,6 +23,7 @@ const PAGES: Partial<Record<SectionKey, (props: { label: string }) => ReactNode>
   bookmarks: BookmarksPage,
   documents: DocumentsPage,
   finances: FinancesPage,
+  health: HealthPage,
   income: IncomePage,
   reminders: RemindersPage,
   shopping: ShoppingPage,

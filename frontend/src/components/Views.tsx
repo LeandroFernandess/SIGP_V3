@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { cx } from "../../lib/cx";
+import { cx } from "../lib/cx";
 
 /** Uma das visões da tela. */
 export interface View {
@@ -12,17 +12,30 @@ export interface View {
 /**
  * As guias de dentro da tela (WAI-ARIA tabs): setas, Home e End trocam de guia.
  * O conteúdo é montado na primeira visita e fica montado, para guardar filtros e
- * páginas.
+ * páginas. Com `active` e `onSelect`, quem escolhe a guia é a tela (pelo endereço).
  */
-export function Views({ label, views }: { label: string; views: readonly View[] }) {
+export function Views({
+  label,
+  views,
+  active: controlled,
+  onSelect,
+}: {
+  label: string;
+  views: readonly View[];
+  active?: string | undefined;
+  onSelect?: ((id: string) => void) | undefined;
+}) {
   const prefix = useId();
-  const [active, setActive] = useState(views[0]?.id);
-  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([views[0]?.id ?? ""]));
+  const [own, setOwn] = useState(views[0]?.id);
+  const active = controlled ?? own;
+  const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // Ajuste durante o render: a guia aberta por fora também conta como visitada.
+  if (active !== undefined && !visited.has(active)) setVisited(new Set(visited).add(active));
 
   const select = (id: string) => {
-    setActive(id);
-    setVisited((current) => new Set(current).add(id));
+    setOwn(id);
+    onSelect?.(id);
   };
   const move = (event: KeyboardEvent, index: number) => {
     const targets: Partial<Record<string, number>> = {

@@ -142,3 +142,81 @@ export function quantity(value: string | null | undefined): string {
   if (!value || !Number.isFinite(number)) return EMPTY;
   return QUANTITY.format(number === 0 ? 0 : number);
 }
+
+/** Até quantas casas um valor de exame tem (`Decimal(14,4)` na API). */
+const VALUE_DIGITS = 4;
+/** Dígitos inteiros que cabem na coluna. */
+const VALUE_INTEGER_DIGITS = 10;
+
+const numberText = (value: string | null | undefined, options: Intl.NumberFormatOptions) => {
+  const number = Number(value);
+  if (!value || !Number.isFinite(number)) return EMPTY;
+  // "-0" é zero.
+  return new Intl.NumberFormat("pt-BR", options).format(number === 0 ? 0 : number);
+};
+
+/** Um valor de exame sem zeros sobrando: `"92.5000"` → `92,5`. */
+export const decimal = (value: string | null | undefined, maximumFractionDigits = VALUE_DIGITS) =>
+  numberText(value, { maximumFractionDigits });
+
+/** Quantas casas úteis o decimal da API tem: `"5.2000"` → 1. */
+export function decimalPlaces(value: string | null | undefined): number {
+  return (value?.split(".")[1] ?? "").replace(/0+$/, "").length;
+}
+
+/** Uma diferença, sempre com o sinal: `"18.0000"` → `+18`. */
+export const signedDecimal = (value: string | null | undefined) =>
+  numberText(value, { maximumFractionDigits: VALUE_DIGITS, signDisplay: "exceptZero" });
+
+/** Uma variação percentual com uma casa e sinal: `"19.6"` → `+19,6%`. */
+export function signedPercent(value: string | null | undefined): string {
+  const text = numberText(value, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    signDisplay: "exceptZero",
+  });
+  return text === EMPTY ? text : `${text}%`;
+}
+
+/**
+ * O valor digitado num campo, em pt-BR ou com ponto, como o texto decimal da API:
+ * `"92,5"` e `"92.5"` → `"92.5"`, `"1.234,5"` → `"1234.5"`.
+ *
+ * Um único ponto seguido de três dígitos (`"7.500"`) é recusado: num laudo pode ser
+ * sete mil e quinhentos ou sete e meio, e adivinhar erraria por mil vezes.
+ *
+ * @returns o decimal, `null` para campo vazio e `undefined` para o que não serve
+ */
+export function parseDecimal(text: string): string | null | undefined {
+  const typed = text.trim();
+  if (typed === "") return null;
+  const withComma = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+),(\d+)$/.exec(typed);
+  const thousands = /^(-?)(\d{1,3}(?:\.\d{3}){2,})$/.exec(typed);
+  const withDot = /^(-?)(\d+)\.(\d+)$/.exec(typed);
+  const match = withComma ?? thousands ?? withDot ?? /^(-?)(\d+)$/.exec(typed);
+  if (!match) return undefined;
+  const [, sign = "", whole = "", fraction = ""] = match;
+  if (match === withDot && fraction.length === 3 && /^[1-9]\d{0,2}$/.test(whole)) return undefined;
+  const digits = whole.replaceAll(".", "").replace(/^0+(?=\d)/, "");
+  if (digits.length > VALUE_INTEGER_DIGITS || fraction.length > VALUE_DIGITS) return undefined;
+  return `${sign}${digits}${fraction ? `.${fraction}` : ""}`;
+}
+
+/** O decimal da API como o texto do campo, sem milhar: `"0.8500"` → `"0,85"`. */
+export function decimalInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const [whole = "", fraction = ""] = value.split(".");
+  const useful = fraction.replace(/0+$/, "");
+  return useful ? `${whole},${useful}` : whole;
+}
+
+/** O mesmo dia um ano antes: `"2028-02-29"` → `"2027-02-28"`. */
+export function oneYearBefore(value: string): string {
+  const [year = 0, month = 0, dayOfMonth = 0] = value.split("-").map(Number);
+  const last = new Date(Date.UTC(year - 1, month, 0)).getUTCDate();
+  return [
+    String(year - 1).padStart(4, "0"),
+    String(month).padStart(2, "0"),
+    String(Math.min(dayOfMonth, last)).padStart(2, "0"),
+  ].join("-");
+}
