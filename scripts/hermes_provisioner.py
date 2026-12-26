@@ -19,6 +19,7 @@ para o 3.11 (ver ``per-file-target-version`` no ``pyproject.toml``).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -41,6 +42,10 @@ CLI = "hermes"
 CLI_TIMEOUT = 60
 #: Folga para as rotas de um catálogo grande.
 MAX_BODY = 256 * 1024
+#: Um ``Content-Length`` maior que isto não é convertido em número.
+MAX_LENGTH_DIGITS = 10
+#: Segundos esperando o corpo de um pedido já recusado.
+DISCARD_TIMEOUT = 1
 MAX_ROUTES = 100
 #: Loop de agente curto: cada volta é uma chamada paga ao modelo (§15.10.7).
 MAX_TURNS = 6
@@ -288,12 +293,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
-    def _body(self) -> bytes:
-        """O corpo do pedido; vazio se faltar o tamanho ou ele passar do teto."""
-        length = self.headers.get("Content-Length", "")
-        if not length.isascii() or not length.isdigit() or int(length) > MAX_BODY:
-            return b""
-        return self.rfile.read(int(length))
+    def _length(self) -> int:
+        """O tamanho declarado do corpo; sem cabeçalho, zero.
+
+        Raises:
+            ValueError: não é um número curto, só de dígitos.
+
+        """
+        text = self.headers.get("Content-Length", "0")
+        if len(text) > MAX_LENGTH_DIGITS or not (text.isascii() and text.isdigit()):
+            raise ValueError
+        return int(text)
+
+    def _refuse(self, status: int, error: str) -> None:
+        """Responde sem usar o corpo e joga fora o que vier dele.
+
+        A resposta sai antes. A leitura, curta e limitada, evita que fechar a conexão com
+        bytes pendentes a derrube no outro lado.
+        """
+        self._reply(status, {"error": error})
+        with contextlib.suppress(OSError, ValueError):
+            self.connection.settimeout(DISCARD_TIMEOUT)
+            self.rfile.read(min(self._length(), MAX_BODY))
 
     def _authorized(self) -> bool:
         sent = self.headers.get("Authorization", "").encode("latin-1", "replace")
@@ -308,14 +329,25 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(404 if self._authorized() else 401)
 
     def do_POST(self) -> None:
-        """Cria ou atualiza um perfil; a chave dele nunca é devolvida."""
-        content = self._body()
+        """Cria ou atualiza um perfil; a chave dele nunca é devolvida.
+
+        A chave é conferida antes de qualquer leitura do corpo.
+        """
         if not self._authorized():
-            self._reply(401, {"error": "unauthorized"})
+            self._refuse(401, "unauthorized")
             return
         if self.path != "/profiles":
-            self._reply(404, {"error": "not_found"})
+            self._refuse(404, "not_found")
             return
+        try:
+            length = self._length()
+        except ValueError:
+            self._refuse(400, "invalid_length")
+            return
+        if length > MAX_BODY:
+            self._refuse(413, "body_too_large")
+            return
+        content = self.rfile.read(length)
         try:
             data = json.loads(content)
         except (ValueError, RecursionError):

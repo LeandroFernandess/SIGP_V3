@@ -10,6 +10,7 @@ import hmac
 import io
 import json
 import shutil
+import socket
 import stat
 import subprocess
 import tempfile
@@ -185,6 +186,33 @@ class ServerTests(ProvisionerTestCase):
                 self.assertEqual(self.request("POST", "/profiles", {"name": NAME}, key=key)[0], 401)
                 self.assertEqual(self.request("DELETE", f"/profiles/{NAME}", key=key)[0], 401)
         self.assertEqual(self.cli.calls, [])
+
+    def raw_post(self, *headers: str, key: str = PROVISION_KEY) -> str:
+        """Um POST montado à mão, que declara um corpo e não o manda; devolve o status."""
+        lines = ["POST /profiles HTTP/1.1", "Host: x", f"Authorization: Bearer {key}", *headers]
+        with (
+            redirect_stdout(io.StringIO()),
+            socket.create_connection(("127.0.0.1", self.port), timeout=3) as connection,
+        ):
+            connection.sendall("\r\n".join([*lines, "", ""]).encode())
+            status = connection.makefile("rb").readline().decode()
+        return status.split(" ")[1] if status else "sem resposta"
+
+    def test_without_the_key_the_body_is_not_waited_for(self) -> None:
+        self.assertEqual(self.raw_post("Content-Length: 100", key="errada"), "401")
+
+    def test_a_length_that_is_not_a_short_number_is_refused(self) -> None:
+        for length in ("9" * 5000, "1" * 11, "abc", "-1"):
+            with self.subTest(length=length[:12]):
+                self.assertEqual(self.raw_post(f"Content-Length: {length}"), "400")
+        limit = f"Content-Length: {provisioner.MAX_BODY + 1}"
+        self.assertEqual(self.raw_post(limit), "413")
+        self.assertEqual(self.cli.calls, [])
+
+    def test_a_refused_body_does_not_cut_the_answer(self) -> None:
+        body = b"x" * provisioner.MAX_BODY
+        for _ in range(5):
+            self.assertEqual(self.request("POST", "/profiles", body, key="errada")[0], 401)
 
     def test_create_writes_the_profile_and_never_returns_the_key(self) -> None:
         status, body = self.create(default_model="zen-a", model_routes=ROUTES)
