@@ -51,6 +51,11 @@ class User(AbstractUser, BaseModel):
     health_ai_consented_at = models.DateTimeField(
         "consentimento de leitura de laudos em", null=True, blank=True
     )
+    # Versão da política em vigor no aceite (§15.10.5); vazia sem aceite.
+    ai_consent_version = models.CharField("versão no aceite de IA", max_length=20, blank=True)
+    health_ai_consent_version = models.CharField(
+        "versão no aceite de laudos", max_length=20, blank=True
+    )
 
     USERNAME_FIELD = "code"
     REQUIRED_FIELDS = ["email", "full_name"]
