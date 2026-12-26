@@ -1,10 +1,11 @@
 """``/api/v1/ai/``: estado, consentimentos e revogação (PRD §15.10.5)."""
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.test import override_settings
 from rest_framework.test import APIClient
 
+from accounts.models import User
 from ai.providers import errors
 from ai.tests.support import AI_SETTINGS, AITestCase, consenting, make_person
 
@@ -40,6 +41,44 @@ class StatusTests(AITestCase):
         newcomer.force_authenticate(make_person("novo@example.com", onboarding_completed_at=None))
         self.assertEqual(newcomer.get(STATUS).json()["code"], "onboarding_required")
         self.assertEqual(newcomer.put(CONSENTS, {"ai": True}).status_code, 403)
+
+    def status_calls(self, person: User) -> MagicMock:
+        """Os pedidos de exclusão de perfil que uma consulta de estado dispara."""
+        self.api.force_authenticate(person)
+        with (
+            patch("ai.services.profiles.delete_profile") as delete,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.assertEqual(self.api.get(STATUS).status_code, 200)
+        return delete
+
+    @override_settings(HERMES_SIMULATED=False)
+    def test_a_status_without_ai_consent_tries_the_deletion_again(self) -> None:
+        self.status_calls(self.user).assert_called_once_with(self.user)
+
+    @override_settings(HERMES_SIMULATED=False)
+    def test_the_deletion_is_not_tried_for_who_uses_ai_or_has_no_profile(self) -> None:
+        owner = make_person("dono@example.com", is_superuser=True)
+        with override_settings(FINANCES_OWNER_CODE=owner.code):
+            for person in (consenting("bia@example.com"), owner):
+                with self.subTest(person=person.email):
+                    self.status_calls(person).assert_not_called()
+        with override_settings(HERMES_SIMULATED=True):
+            self.status_calls(self.user).assert_not_called()
+
+    @override_settings(HERMES_SIMULATED=False)
+    def test_a_failed_deletion_does_not_break_the_status(self) -> None:
+        with (
+            patch(
+                "ai.services.profiles.delete_profile",
+                side_effect=errors.ProviderUnavailable(),
+            ),
+            self.assertLogs("ai", "WARNING") as logs,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.api.get(STATUS)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(f"ai.profile_failed user={self.user.pk} action=delete", logs.output[0])
 
 
 class ConsentTests(AITestCase):

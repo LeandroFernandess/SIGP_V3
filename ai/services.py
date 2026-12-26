@@ -73,6 +73,16 @@ def revoke_ai(user: User) -> None:
     transaction.on_commit(partial(_profile_task, user, "delete"), robust=True)
 
 
+def retry_profile_deletion(user: User) -> None:
+    """Tenta de novo apagar o perfil de quem não usa a IA: uma revogação pode ter falhado.
+
+    Chamada quando a pessoa consulta o estado. Apagar um perfil que não existe não é erro.
+    """
+    if user.ai_consented_at is not None or is_section_owner(user) or settings.HERMES_SIMULATED:
+        return
+    transaction.on_commit(partial(_profile_task, user, "delete"), robust=True)
+
+
 def grant_health_ai(user: User) -> None:
     """Aceite do envio de dados de saúde. Exige o da IA (conferido por quem chama)."""
     _set_consent(user, "health_ai", True)

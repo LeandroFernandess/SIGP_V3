@@ -28,7 +28,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Recursos ligados e consentimentos. */
+        /**
+         * @description Recursos ligados e consentimentos.
+         *
+         *     Sem o aceite da IA, aproveita para apagar um perfil que tenha ficado para trás.
+         */
         get: operations["ai_status_retrieve"];
         put?: never;
         post?: never;

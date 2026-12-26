@@ -661,10 +661,11 @@ forçar). O limite de chamadas simultâneas segue o padrão do Hermes; para muda
 `docker compose exec -u 10000 hermes hermes config set gateway.api_server.max_concurrent_runs 4`.
 
 **Quem vai para onde.** Cada pessoa tem um perfil `sigp-u-<uuid>`, com chave própria derivada da
-`HERMES_API_KEY`, criado na primeira leitura e apagado ao revogar o uso de IA. Só o `SIGP01` usa o
-Hermes pessoal (`HERMES_OWNER_API_*`), que precisa ser alcançável **de dentro do container** (um
-Hermes que só escuta no `127.0.0.1` do host não é) e precisa ter as ferramentas do servidor de API
-desligadas. O destino é decidido no servidor, nunca pelo navegador.
+`HERMES_API_KEY`, criado na primeira leitura e apagado ao revogar o uso de IA (se a exclusão
+falhar, é tentada de novo quando a pessoa revoga outra vez ou abre uma tela que consulta o estado
+da IA). Só o `SIGP01` usa o Hermes pessoal (`HERMES_OWNER_API_*`), que precisa ser alcançável **de
+dentro do container** (um Hermes que só escuta no `127.0.0.1` do host não é) e precisa ter as
+ferramentas do servidor de API desligadas. O destino é decidido no servidor, nunca pelo navegador.
 
 ### Limites e custo
 

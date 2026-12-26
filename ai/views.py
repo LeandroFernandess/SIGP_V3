@@ -32,8 +32,13 @@ class AIStatusView(APIView):
 
     @extend_schema(operation_id="ai_status_retrieve", responses=AIStatusSerializer)
     def get(self, request: Request) -> Response:
-        """Recursos ligados e consentimentos."""
-        return Response(_status(cast(User, request.user)))
+        """Recursos ligados e consentimentos.
+
+        Sem o aceite da IA, aproveita para apagar um perfil que tenha ficado para trás.
+        """
+        user = cast(User, request.user)
+        services.retry_profile_deletion(user)
+        return Response(_status(user))
 
 
 class AIConsentsView(APIView):
