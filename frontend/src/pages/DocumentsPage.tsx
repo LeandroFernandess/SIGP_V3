@@ -218,7 +218,7 @@ export function DocumentsPage({ label }: { label: string }) {
                 loading={!list.data}
                 empty={<p className="py-6 text-muted">Nenhum documento encontrado.</p>}
                 actions={(stored) => (
-                  <div className="flex flex-wrap items-center justify-end gap-1">
+                  <div className="flex items-center justify-end gap-1">
                     <a
                       href={downloadPath(stored.id)}
                       download={stored.original_filename}
