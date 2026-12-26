@@ -213,6 +213,40 @@ describe("lista de exames", () => {
     });
   });
 
+  it("a especialidade que sumiu das opções deixa de filtrar a lista", async () => {
+    const filtered = `${LIST}?specialty=Cardiologia`;
+    const { api, queryClient } = start({ [filtered]: json(200, page([checkup])) });
+    const select = await screen.findByLabelText<HTMLSelectElement>("Especialidade");
+    await waitFor(() => {
+      expect(select.options.length).toBe(2);
+    });
+    await userEvent.selectOptions(select, "Cardiologia");
+    await waitFor(() => {
+      expect(api.last("GET", filtered.slice("GET ".length))).toBeDefined();
+    });
+
+    // O último exame de Cardiologia foi excluído ou mudou de especialidade.
+    api.on(filtered, json(200, page([])));
+    api.on(OPTIONS, json(200, { specialties: [], exams: choices }));
+    await queryClient.invalidateQueries({ queryKey: ["health"] });
+
+    const lists = () => api.calls.filter((call) => call.path.startsWith("/api/v1/health/exams/"));
+    await waitFor(() => {
+      expect(lists().at(-1)?.path).toBe("/api/v1/health/exams/");
+    });
+    expect(await row("Hemograma")).toBeDefined();
+    expect(screen.getByLabelText<HTMLSelectElement>("Especialidade").value).toBe("");
+
+    // Se a especialidade voltar a existir, o filtro não se religa sozinho.
+    api.on(OPTIONS, json(200, { specialties, exams: choices }));
+    await queryClient.invalidateQueries({ queryKey: ["health"] });
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLSelectElement>("Especialidade").options.length).toBe(2);
+    });
+    expect(screen.getByLabelText<HTMLSelectElement>("Especialidade").value).toBe("");
+    expect(lists().at(-1)?.path).toBe("/api/v1/health/exams/");
+  });
+
   it("filtra por período, com o atalho dos últimos 12 meses e o de tudo", async () => {
     const year = `${LIST}?from=${oneYearBefore(today())}&to=${today()}`;
     const { api } = start({

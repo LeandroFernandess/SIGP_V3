@@ -131,8 +131,14 @@ export function ExamsView({
   const [period, setPeriod] = useState<Period>(NO_PERIOD);
   const [specialty, setSpecialty] = useState("");
   const [page, setPage] = useState(1);
-  const list = useExams(period, specialty, page);
   const options = useHealthOptions().data;
+  // A especialidade escolhida pode sumir (exame excluído ou editado). Sem a opção, o
+  // seletor mostraria "Todas" enquanto a consulta continuaria filtrando.
+  if (specialty && options && !options.specialties.some((item) => item.value === specialty)) {
+    setSpecialty("");
+    setPage(1);
+  }
+  const list = useExams(period, specialty, page);
   usePageRecovery(list, page, setPage);
   const stored = useExam(typeof editing === "number" ? editing : undefined);
   const remove = useDeleteExam();
