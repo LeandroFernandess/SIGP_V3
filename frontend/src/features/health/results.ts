@@ -5,7 +5,7 @@
  */
 import { ApiError } from "../../lib/api";
 import { decimalInput, parseDecimal } from "../../lib/format";
-import type { ExamResult, ResultInput } from "./api";
+import type { ExamResult, ResultInput, Suggestion } from "./api";
 
 /** Uma linha em edição: o que está escrito nos campos. */
 export interface ResultDraft {
@@ -17,6 +17,8 @@ export interface ResultDraft {
   referenceMin: string;
   referenceMax: string;
   notes: string;
+  /** Por que a sugestão da IA pede conferência; some quando a linha é mexida. */
+  reviewReasons?: readonly string[] | undefined;
 }
 
 export type ResultField = "marker" | "value" | "unit" | "reference_min" | "reference_max" | "notes";
@@ -56,6 +58,23 @@ export const draftsFrom = (results: readonly ExamResult[]): ResultDraft[] =>
     referenceMin: decimalInput(result.reference_min),
     referenceMax: decimalInput(result.reference_max),
     notes: result.notes,
+  }));
+
+/** O número que a API devolveu; o que ela não entendeu vem como estava no laudo. */
+const suggested = (value: string | null) =>
+  value && /^-?\d+(\.\d+)?$/.test(value) ? decimalInput(value) : (value ?? "");
+
+/** As sugestões da leitura por IA como linhas da tabela, para a pessoa conferir. */
+export const draftsFromSuggestions = (suggestions: readonly Suggestion[]): ResultDraft[] =>
+  suggestions.map((item) => ({
+    key: nextKey(),
+    marker: item.marker,
+    value: suggested(item.value),
+    unit: item.unit,
+    referenceMin: suggested(item.reference_min),
+    referenceMax: suggested(item.reference_max),
+    notes: "",
+    reviewReasons: item.needs_review ? item.review_reasons : undefined,
   }));
 
 const texts = (draft: ResultDraft) => [

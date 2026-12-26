@@ -7,9 +7,10 @@ const PAGES = [
   { to: "/configuracoes/foto-e-tema", title: "Foto e tema", summary: "A sua foto e as cores." },
   { to: "/configuracoes/secoes", title: "Seções", summary: "O que aparece no seu SIGP." },
   { to: "/configuracoes/seguranca", title: "Segurança", summary: "Senha e conta Google." },
+  { to: "/configuracoes/privacidade", title: "Privacidade", summary: "Uso de IA nos seus dados." },
 ] as const;
 
-/** Configurações. A Privacidade (RF05.5) chega em sprint própria. */
+/** Configurações (RF05). */
 export function SettingsPage() {
   const user = useCurrentUser();
   useDocumentTitle("Configurações");

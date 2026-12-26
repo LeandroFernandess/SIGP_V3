@@ -8,6 +8,7 @@ const SETTINGS_PAGES: Readonly<Record<string, string>> = {
   "/configuracoes/foto-e-tema": "Foto e tema",
   "/configuracoes/secoes": "Seções",
   "/configuracoes/seguranca": "Segurança",
+  "/configuracoes/privacidade": "Privacidade",
 };
 
 /**

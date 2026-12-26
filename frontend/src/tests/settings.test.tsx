@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe("/configuracoes", () => {
-  it("leva a Perfil, Foto e tema, Seções e Segurança, com o código", async () => {
+  it("leva a Perfil, Foto e tema, Seções, Segurança e Privacidade, com o código", async () => {
     fakeApi({ [SESSION]: json(200, signedIn) });
     renderAt("/configuracoes");
 
@@ -52,6 +52,7 @@ describe("/configuracoes", () => {
       [/^Foto e tema/, "/configuracoes/foto-e-tema"],
       [/^Seções/, "/configuracoes/secoes"],
       [/^Segurança/, "/configuracoes/seguranca"],
+      [/^Privacidade/, "/configuracoes/privacidade"],
     ] as const) {
       expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(path);
     }

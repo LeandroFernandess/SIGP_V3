@@ -1,5 +1,5 @@
 /* Exames médicos e controles: `/api/v1/health/` (RF10). */
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 
 import { api } from "../../lib/api";
 import type { components } from "../../lib/api/schema";
@@ -20,6 +20,8 @@ export type ComparisonSide = components["schemas"]["ComparisonSide"];
 export type ComparisonRow = components["schemas"]["ComparisonRow"];
 export type PeriodRow = components["schemas"]["PeriodRow"];
 export type PeriodFigures = components["schemas"]["PeriodFigures"];
+export type AiRead = components["schemas"]["AiRead"];
+export type Suggestion = components["schemas"]["Suggestion"];
 
 /** O que o laudo pode ser, para avisar antes do envio (PRD §15.4, D-14). */
 export const EXAM_RULES: FileRules = {
@@ -192,6 +194,13 @@ export function useDeleteExam() {
   return useSectionWrite("health", (id: number) =>
     api.delete("/api/v1/health/exams/{id}/", { path: { id } }),
   );
+}
+
+/** Pede à IA as sugestões de um laudo gravado. Nada é salvo (RF10.3). */
+export function useAiRead() {
+  return useMutation({
+    mutationFn: (id: number) => api.post("/api/v1/health/exams/{id}/ai-read/", { path: { id } }),
+  });
 }
 
 export function useRenameMarker() {

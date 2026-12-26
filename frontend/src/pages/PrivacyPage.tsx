@@ -1,13 +1,16 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { PublicLayout } from "./PublicLayout";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{title}</h2>
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="text-xl font-semibold">
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -51,9 +54,37 @@ export function PrivacyPage() {
             Só para o SIGP funcionar para você. Ninguém mais vê os seus registros pela aplicação. A
             base legal proposta é o seu consentimento (LGPD, art. 11, I).
           </p>
+        </Section>
+
+        <Section title="Inteligência artificial">
           <p>
-            Recursos de inteligência artificial, quando existirem, terão um aceite próprio antes de
-            qualquer envio de dados.
+            A leitura de laudos por IA é opcional, vem desligada e depende de dois aceites seus: um
+            para usar a IA e outro, separado, para dados de saúde. Sem eles, nada é enviado, e você
+            continua digitando os valores.
+          </p>
+          <ul className={LIST}>
+            <li>
+              <strong>O que é enviado:</strong> o texto ou as imagens das páginas do laudo que você
+              pedir para ler. São dados de saúde.
+            </li>
+            <li>
+              <strong>Para quem:</strong> o Hermes, agente de IA operado pelo autor do SIGP no mesmo
+              servidor, que repassa o pedido ao OpenCode Zen e ao fornecedor do modelo usado.
+            </li>
+            <li>
+              <strong>Para quê:</strong> só para sugerir os valores, que você confere antes de
+              salvar.
+            </li>
+            <li>
+              <strong>Transferência internacional:</strong> o OpenCode Zen informa hospedagem nos
+              Estados Unidos e na União Europeia, fora do Brasil (LGPD, art. 33). A leitura de
+              laudos usa só modelos cadastrados como de retenção zero.
+            </li>
+          </ul>
+          <p>
+            O seu perfil no Hermes, separado do das outras pessoas, pode guardar registros do que
+            foi lido. Revogar o uso de IA em Configurações → Privacidade vale na hora, e o SIGP pede
+            a exclusão desse perfil.
           </p>
         </Section>
 

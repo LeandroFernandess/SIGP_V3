@@ -71,6 +71,9 @@ function Confirmation({
         id={formId}
         onSubmit={(event) => {
           event.preventDefault();
+          // O portal não isola o evento no React: sem isto, confirmar também enviaria o
+          // formulário de onde o diálogo foi aberto.
+          event.stopPropagation();
           if (allowed && !loading) onConfirm();
         }}
       >

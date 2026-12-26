@@ -727,6 +727,29 @@ export function historyPoint(
   };
 }
 
+/** `GET /api/v1/ai/status/` com tudo desligado, o padrão dos testes. */
+export const AI_OFF = {
+  ai_enabled: false,
+  health_ai_enabled: false,
+  ai_consented: false,
+  health_ai_consented: false,
+};
+
+/** Uma linha sugerida pela leitura de um laudo. */
+export function suggestion(marker: string, value: string, extra: Record<string, unknown> = {}) {
+  return {
+    marker,
+    value,
+    unit: "mg/dL",
+    reference_min: "70" as string | null,
+    reference_max: "99" as string | null,
+    page: 1 as number | null,
+    needs_review: false,
+    review_reasons: [] as string[],
+    ...extra,
+  };
+}
+
 export interface Call {
   method: string;
   path: string;
@@ -786,6 +809,7 @@ export function fakeApi(routes: Record<string, Handler> = {}) {
     "GET /api/v1/finances/summary/": json(200, EMPTY_SUMMARY),
     "GET /api/v1/finances/transactions/": json(200, page([])),
     "GET /api/v1/finances/installments/": json(200, page([])),
+    "GET /api/v1/ai/status/": json(200, AI_OFF),
     ...routes,
   };
   vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {

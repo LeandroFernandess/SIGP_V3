@@ -12,7 +12,7 @@ const python = process.env.E2E_PYTHON ?? fromHere("../.venv/bin/python");
 // O `testserver` cria um banco descartável: as contas dos testes não entram no banco de
 // desenvolvimento, onde cada cadastro consumiria um código SIGP. A fixture traz a única
 // conta pronta, a do dono das Finanças. Os e-mails vão para .mail/, de onde o teste lê o
-// link de recuperação.
+// link de recuperação. A segunda fixture é o catálogo de modelos de IA.
 const djangoEnv = {
   ...(process.env as Record<string, string>),
   DEBUG: "True",
@@ -27,6 +27,10 @@ const djangoEnv = {
   // Pluggy de mentira e o dono das Finanças é a conta da fixture (J17).
   PLUGGY_SIMULATED: "true",
   FINANCES_OWNER_CODE: "SIGP9999",
+  // Hermes de mentira: a leitura de laudos responde sem rede e sem custo (ai.spec.ts).
+  AI_ENABLED: "true",
+  HEALTH_AI_ENABLED: "true",
+  HERMES_SIMULATED: "true",
 };
 
 // A conta do dono e o espelho dela são um só: a J17 roda uma vez e troca de largura.
@@ -60,7 +64,7 @@ export default defineConfig({
     : [
         {
           // O build vem antes: a `spa_shell` serve o frontend/dist.
-          command: `npm run build && ${python} ${fromHere("../manage.py")} testserver ${fromHere("e2e/finances-owner.json")} --addrport 127.0.0.1:8000 --noinput`,
+          command: `npm run build && ${python} ${fromHere("../manage.py")} testserver ${fromHere("e2e/finances-owner.json")} ${fromHere("e2e/ai-models.json")} --addrport 127.0.0.1:8000 --noinput`,
           url: "http://127.0.0.1:8000/health/",
           env: djangoEnv,
           reuseExistingServer: false,

@@ -6,13 +6,23 @@ import { Textarea } from "../../components/Textarea";
 import { useDirtyForm } from "../../tabs/useDirtyForm";
 import { fieldError } from "../auth/forms";
 import { changedFields, SectionForm } from "../sections/SectionForm";
-import { EXAM_ACCEPT, EXAM_RULES, useSaveExam, type Exam, type ExamValues } from "./api";
+import { AiReading } from "./AiReading";
+import {
+  EXAM_ACCEPT,
+  EXAM_RULES,
+  useSaveExam,
+  type AiRead,
+  type Exam,
+  type ExamValues,
+} from "./api";
 import { ResultsEditor } from "./ResultsEditor";
 import {
   apiResultErrors,
   checkDrafts,
   draftsFrom,
+  draftsFromSuggestions,
   fingerprint,
+  isBlank,
   type ResultErrors,
 } from "./results";
 
@@ -74,6 +84,14 @@ export function ExamForm({ exam, onSaved, onCancel }: ExamFormProps) {
 
   const set = (name: keyof ExamValues, value: string) => {
     setValues((current) => ({ ...current, [name]: value }));
+  };
+  // Chega depois da espera: só atualizações a partir do estado de agora.
+  const suggest = (reading: AiRead) => {
+    setRows(draftsFromSuggestions(reading.results));
+    setLocalErrors({});
+    setSentKeys([]);
+    save.reset();
+    setValues((current) => (current.lab ? current : { ...current, lab: reading.lab }));
   };
   const submit = () => {
     if (refused) {
@@ -181,6 +199,12 @@ export function ExamForm({ exam, onSaved, onCancel }: ExamFormProps) {
             setRefused(message !== undefined);
           }}
           error={fieldError(save.error, "report_file")}
+        />
+        <AiReading
+          exam={exam}
+          newFile={file !== null}
+          hasRows={rows.some((row) => !isBlank(row))}
+          onSuggestions={suggest}
         />
         <ResultsEditor rows={rows} onChange={setRows} errors={errors} />
         {fieldError(save.error, "results") && (
