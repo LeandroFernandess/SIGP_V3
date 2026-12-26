@@ -29,30 +29,44 @@ PROVISION_KEY = "chave-do-provisionador"
 API_KEY = "chave-do-container"
 NAME = f"sigp-u-{uuid.UUID(int=1)}"
 ROUTES = {"sigp-zen-a": {"model": "zen-a", "provider": "opencode-zen"}}
+TWO_ROUTES = {**ROUTES, "sigp-zen-b": {"model": "zen-b", "provider": "opencode-zen"}}
+ROUTES_KEY = "platforms.api_server.extra.model_routes"
+#: O que o agente default recebe uma vez.
+HARDENING = [
+    ["hermes", "config", "set", "platform_toolsets.api_server", "[]"],
+    ["hermes", "config", "set", "agent.max_turns", "6"],
+    ["hermes", "config", "set", "plugins.disabled", '["hermes-mobile-app-connector"]'],
+]
 
 
 class FakeCLI:
-    """O ``hermes profile create|delete`` do container."""
+    """O ``hermes profile create|delete`` e ``hermes config set`` do container."""
 
     def __init__(self, data: Path) -> None:
         self.data = data
         self.calls: list[list[str]] = []
         self.returncode = 0
         self.timeout = False
+        #: Só o comando que tiver este argumento falha.
+        self.failing = ""
 
     def __call__(self, args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         self.calls.append(args)
         self.options = kwargs
         if self.timeout:
             raise subprocess.TimeoutExpired(args, kwargs["timeout"])
-        if self.returncode == 0:
-            if args[1:3] == ["profile", "create"]:
+        returncode = 1 if self.failing in args else self.returncode
+        if returncode == 0 and args[1] == "profile":
+            if args[2] == "create":
                 folder = self.data / "profiles" / args[3]
                 folder.mkdir(parents=True)
                 (folder / ".env").write_text("# criado pelo Hermes\nOUTRA=1\n", encoding="utf-8")
             else:
                 shutil.rmtree(self.data / "profiles" / args[-1])
-        return subprocess.CompletedProcess(args, self.returncode, "", "")
+        return subprocess.CompletedProcess(args, returncode, "", "")
+
+    def config_sets(self) -> list[list[str]]:
+        return [call for call in self.calls if call[1:3] == ["config", "set"]]
 
 
 class ProvisionerTestCase(SimpleTestCase):
@@ -138,18 +152,18 @@ class PureFunctionTests(SimpleTestCase):
         self.assertEqual(destinations.profile_key(NAME), expected)
 
     def test_the_configuration_has_no_tools(self) -> None:
-        config = json.loads(provisioner.profile_config("zen-a", ROUTES))
+        config = json.loads(provisioner.profile_config("zen-a"))
         self.assertEqual(config["_config_version"], 61)
         self.assertEqual(config["model"], {"default": "zen-a", "provider": "opencode-zen"})
         self.assertEqual(config["agent"], {"max_turns": 6, "disabled_toolsets": ["mobile_device"]})
         self.assertEqual(config["platform_toolsets"], {"api_server": []})
         self.assertEqual(config["plugins"], {"disabled": ["hermes-mobile-app-connector"]})
-        self.assertEqual(config["platforms"]["api_server"]["extra"]["model_routes"], ROUTES)
+        # As rotas do perfil não valem em /p/<perfil>/: são do agente default.
+        self.assertNotIn("platforms", config)
 
     def test_without_a_model_the_provider_stays(self) -> None:
-        config = json.loads(provisioner.profile_config("", {}))
+        config = json.loads(provisioner.profile_config(""))
         self.assertEqual(config["model"], {"provider": "opencode-zen"})
-        self.assertNotIn("platforms", config)
 
 
 class CompatibilityTests(SimpleTestCase):
@@ -176,8 +190,8 @@ class ServerTests(ProvisionerTestCase):
         status, body = self.create(default_model="zen-a", model_routes=ROUTES)
         self.assertEqual((status, body), (201, {"name": NAME, "status": "created"}))
         self.assertEqual(
-            self.cli.calls,
-            [["hermes", "profile", "create", NAME, "--no-skills", "--no-credentials"]],
+            self.cli.calls[0],
+            ["hermes", "profile", "create", NAME, "--no-skills", "--no-credentials"],
         )
         derived = provisioner.profile_key(API_KEY, NAME)
         self.assertEqual(
@@ -201,7 +215,7 @@ class ServerTests(ProvisionerTestCase):
         self.create(default_model="zen-a")
         status, body = self.create(default_model="zen-b")
         self.assertEqual((status, body["status"]), (200, "updated"))
-        self.assertEqual(len(self.cli.calls), 1)
+        self.assertEqual([call[2] for call in self.cli.calls if call[1] == "profile"], ["create"])
         self.assertEqual(self.config()["model"]["default"], "zen-b")
         env = (self.folder() / ".env").read_text(encoding="utf-8")
         self.assertEqual(env.count("API_SERVER_KEY="), 1)
@@ -253,11 +267,94 @@ class ServerTests(ProvisionerTestCase):
         for name in ("default", "..%2F..", f"{NAME}/x"):
             with self.subTest(name=name):
                 self.assertEqual(self.request("DELETE", f"/profiles/{name}")[0], 404)
-        self.assertEqual(len(self.cli.calls), 2)
+        deletions = [call for call in self.cli.calls if call[1:3] == ["profile", "delete"]]
+        self.assertEqual(len(deletions), 1)
 
     def test_unknown_routes(self) -> None:
         self.assertEqual(self.request("GET", "/profiles")[0], 404)
         self.assertEqual(self.request("POST", "/outra", {})[0], 404)
+
+
+class DefaultAgentTests(ProvisionerTestCase):
+    """As rotas e o endurecimento vão para o agente default, pelo CLI."""
+
+    def state_file(self) -> Path:
+        return self.data / ".sigp-provisioner-state.json"
+
+    def routes_set(self) -> list[dict[str, Any]]:
+        return [json.loads(call[4]) for call in self.cli.config_sets() if call[3] == ROUTES_KEY]
+
+    def test_the_first_use_hardens_and_sets_the_routes(self) -> None:
+        self.assertEqual(self.create(model_routes=ROUTES)[0], 201)
+        self.assertEqual(self.cli.config_sets()[:3], HARDENING)
+        self.assertEqual(self.routes_set(), [ROUTES])
+        self.assertEqual(len(self.cli.config_sets()), 4)
+        # Sem os segredos do serviço, com tempo limite, sem shell.
+        self.assertNotIn("HERMES_API_KEY", self.cli.options["env"])
+        self.assertNotIn("HERMES_PROVISION_KEY", self.cli.options["env"])
+        self.assertTrue(self.cli.options["timeout"])
+        self.assertNotIn("shell", self.cli.options)
+        self.assertNotIn("platforms", self.config())
+        self.assertEqual(stat.S_IMODE(self.state_file().stat().st_mode), 0o600)
+
+    def test_the_same_routes_in_any_order_are_not_applied_again(self) -> None:
+        self.create(model_routes=TWO_ROUTES)
+        self.cli.calls.clear()
+        self.create(model_routes=dict(reversed(TWO_ROUTES.items())))
+        self.assertEqual(self.cli.calls, [])
+
+    def test_changed_routes_are_applied_without_hardening_again(self) -> None:
+        self.create(model_routes=ROUTES)
+        self.cli.calls.clear()
+        self.create(model_routes=TWO_ROUTES)
+        self.assertEqual(self.routes_set(), [TWO_ROUTES])
+        self.assertEqual(len(self.cli.calls), 1)
+
+    def test_an_emptied_catalog_empties_the_routes(self) -> None:
+        self.create(model_routes=ROUTES)
+        self.cli.calls.clear()
+        self.create(model_routes={})
+        self.assertEqual(self.routes_set(), [{}])
+
+    def test_a_request_without_routes_leaves_them_alone(self) -> None:
+        self.create()
+        self.assertEqual(self.cli.config_sets(), HARDENING)
+
+    def test_the_state_survives_a_restart(self) -> None:
+        self.create(model_routes=ROUTES)
+        self.cli.calls.clear()
+        self.start()
+        self.create(model_routes=ROUTES)
+        self.assertEqual(self.cli.calls, [])
+
+    def test_a_lost_or_broken_state_is_applied_again(self) -> None:
+        self.create(model_routes=ROUTES)
+        for content in ("{quebrado", "[1]"):
+            with self.subTest(content=content):
+                self.state_file().write_text(content, encoding="utf-8")
+                self.cli.calls.clear()
+                self.create(model_routes=ROUTES)
+                self.assertEqual(len(self.cli.config_sets()), 4)
+
+    def test_a_failure_to_set_the_routes_is_tried_again(self) -> None:
+        self.cli.failing = ROUTES_KEY
+        status, body = self.create(model_routes=ROUTES)
+        self.assertEqual((status, body), (500, {"error": "profile_failed"}))
+        self.cli.failing = ""
+        self.cli.calls.clear()
+        self.assertEqual(self.create(model_routes=ROUTES)[0], 200)
+        # O endurecimento, que tinha dado certo, não se repete.
+        self.assertEqual(self.routes_set(), [ROUTES])
+        self.assertEqual(len(self.cli.config_sets()), 1)
+
+    def test_a_failure_to_harden_is_tried_again(self) -> None:
+        self.cli.failing = "agent.max_turns"
+        self.assertEqual(self.create(model_routes=ROUTES)[0], 500)
+        self.cli.failing = ""
+        self.cli.calls.clear()
+        self.assertEqual(self.create(model_routes=ROUTES)[0], 200)
+        self.assertEqual(self.cli.config_sets()[:3], HARDENING)
+        self.assertEqual(self.routes_set(), [ROUTES])
 
 
 class StartupTests(SimpleTestCase):

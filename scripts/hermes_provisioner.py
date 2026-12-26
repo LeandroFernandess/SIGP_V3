@@ -4,6 +4,11 @@ Roda no container ``hermes-provisioner``, com o Python da imagem do Hermes e só
 padrão. Faz duas coisas, com chave própria: cria (ou atualiza) e apaga perfis
 ``sigp-u-<uuid>``. O SIGP não ganha shell no container.
 
+No agente default, o ouvinte compartilhado, faz duas coisas pelo ``hermes config set``:
+tira as ferramentas (uma vez) e mantém as ``model_routes`` do catálogo, que só valem ali,
+para todos os prefixos ``/p/<perfil>/``. Cada ``config set`` reinicia o adaptador da API, então
+o que já foi aplicado fica num arquivo de estado no volume.
+
 Cada perfil nasce sem ferramentas, sem skills e sem credenciais copiadas; a chave de API
 dele é derivada da ``HERMES_API_KEY`` (o SIGP chega à mesma, sem guardá-la). Nenhuma chave,
 cabeçalho ou corpo de pedido vai para o log: só o evento, o nome do perfil e o resultado.
@@ -40,6 +45,16 @@ MAX_ROUTES = 100
 #: Loop de agente curto: cada volta é uma chamada paga ao modelo (§15.10.7).
 MAX_TURNS = 6
 ZEN_PROVIDER = "opencode-zen"
+DISABLED_PLUGINS = ["hermes-mobile-app-connector"]
+#: O que foi aplicado no agente default, no volume de dados.
+STATE_FILE = ".sigp-provisioner-state.json"
+ROUTES_KEY = "platforms.api_server.extra.model_routes"
+#: Endurecimento do agente default, caso alguém use a chave dele.
+DEFAULT_HARDENING = (
+    ("platform_toolsets.api_server", "[]"),
+    ("agent.max_turns", str(MAX_TURNS)),
+    ("plugins.disabled", json.dumps(DISABLED_PLUGINS)),
+)
 NAME_PATTERN = re.compile(r"sigp-u-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 MODEL_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}")
 #: Segredos que o CLI do Hermes não precisa ver.
@@ -107,7 +122,7 @@ def profile_key(api_key: str, name: str) -> str:
     return hmac.new(api_key.encode(), f"sigp-profile:{name}".encode(), hashlib.sha256).hexdigest()
 
 
-def profile_config(model: str, routes: Mapping[str, Any]) -> str:
+def profile_config(model: str) -> str:
     """O ``config.yaml`` do perfil: sem ferramentas e com o loop curto.
 
     Escrito como JSON, que é YAML válido: assim não há dependência de uma biblioteca de YAML.
@@ -117,12 +132,10 @@ def profile_config(model: str, routes: Mapping[str, Any]) -> str:
         "model": {"provider": ZEN_PROVIDER},
         "agent": {"max_turns": MAX_TURNS, "disabled_toolsets": ["mobile_device"]},
         "platform_toolsets": {"api_server": []},
-        "plugins": {"disabled": ["hermes-mobile-app-connector"]},
+        "plugins": {"disabled": DISABLED_PLUGINS},
     }
     if model:
         config["model"] = {"default": model, "provider": ZEN_PROVIDER}
-    if routes:
-        config["platforms"] = {"api_server": {"extra": {"model_routes": dict(routes)}}}
     return json.dumps(config, indent=2, sort_keys=True) + "\n"
 
 
@@ -168,7 +181,7 @@ class Profiles:
         env["HOME"] = str(self.settings.data_dir)
         try:
             result = self.run(
-                [CLI, "profile", *args],
+                [CLI, *args],
                 env=env,
                 capture_output=True,
                 text=True,
@@ -180,23 +193,61 @@ class Profiles:
             return False
         return result.returncode == 0
 
-    def ensure(self, name: str, model: str, routes: Mapping[str, Any]) -> str:
-        """Cria o perfil se faltar e grava configuração e chaves. Devolve o que fez."""
+    def _state(self) -> dict[str, Any]:
+        """O que já foi aplicado no agente default; ilegível conta como nada."""
+        try:
+            state = json.loads(_read(self.settings.data_dir / STATE_FILE) or "{}")
+        except (ValueError, RecursionError):
+            return {}
+        return state if isinstance(state, dict) else {}
+
+    def _save_state(self, state: Mapping[str, Any]) -> None:
+        _write(self.settings.data_dir / STATE_FILE, json.dumps(state, sort_keys=True) + "\n")
+
+    def _configure_default(self, routes: Mapping[str, Any] | None) -> bool:
+        """Endurece o agente default uma vez e mantém nele as rotas do catálogo.
+
+        ``routes`` ``None`` não mexe nas rotas. O que falhar não entra no estado, e o
+        próximo pedido tenta de novo.
+        """
+        state = self._state()
+        if state.get("hardened") is not True:
+            for key, value in DEFAULT_HARDENING:
+                if not self._cli("config", "set", key, value):
+                    return False
+            state["hardened"] = True
+            self._save_state(state)
+        if routes is None:
+            return True
+        wanted = json.dumps(routes, sort_keys=True, separators=(",", ":"))
+        if state.get("model_routes") != wanted:
+            if not self._cli("config", "set", ROUTES_KEY, wanted):
+                return False
+            state["model_routes"] = wanted
+            self._save_state(state)
+        return True
+
+    def ensure(self, name: str, model: str, routes: Mapping[str, Any] | None) -> str:
+        """Cria o perfil se faltar, grava configuração e chaves e acerta o agente default.
+
+        Devolve o que fez com o perfil, ou ``failed``.
+        """
         with self.lock:
             folder = self.folder(name)
             existed = folder.is_dir()
-            if not existed and not self._cli("create", name, "--no-skills", "--no-credentials"):
+            flags = ("--no-skills", "--no-credentials")
+            if not existed and not self._cli("profile", "create", name, *flags):
                 return "failed"
             values = {"API_SERVER_KEY": profile_key(self.settings.api_key, name)}
             if self.settings.zen_key:
                 # Um perfil só lê a chave do modelo do próprio ``.env``.
                 values["OPENCODE_ZEN_API_KEY"] = self.settings.zen_key
             try:
-                _write(
-                    folder / "config.yaml",
-                    profile_config(model or self.settings.default_model, routes),
-                )
+                config = profile_config(model or self.settings.default_model)
+                _write(folder / "config.yaml", config)
                 _write(folder / ".env", _merged_env(_read(folder / ".env"), values))
+                if not self._configure_default(routes):
+                    return "failed"
             except OSError:
                 return "failed"
             return "updated" if existed else "created"
@@ -206,7 +257,7 @@ class Profiles:
         with self.lock:
             if not self.folder(name).is_dir():
                 return "missing"
-            return "deleted" if self._cli("delete", "-y", name) else "failed"
+            return "deleted" if self._cli("profile", "delete", "-y", name) else "failed"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -267,11 +318,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         name = data.get("name")
         model = data.get("default_model") or ""
-        routes = data.get("model_routes") or {}
+        routes = data.get("model_routes")
         if not (isinstance(name, str) and valid_name(name)):
             self._reply(400, {"error": "invalid_name"})
             return
-        if (model and not valid_model(model)) or not valid_routes(routes):
+        if (model and not valid_model(model)) or not (routes is None or valid_routes(routes)):
             self._reply(400, {"error": "invalid_model"})
             return
         outcome = self.server.profiles.ensure(name, model, routes)

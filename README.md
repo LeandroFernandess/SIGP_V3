@@ -638,17 +638,7 @@ destino **não tem nenhuma ferramenta ligada**; se tiver, a leitura responde 503
    `OPENCODE_ZEN_API_KEY`. Essa chave fica **só** nesse arquivo, lido pelo `hermes` e pelo
    provisionador; o container do SIGP nunca a vê. Não use chave do plano Go.
 3. `docker compose up -d --build`.
-4. Tire as ferramentas do perfil padrão do container, que o SIGP não usa:
-
-   ```bash
-   docker compose exec -u 10000 hermes hermes config set platform_toolsets.api_server '[]'
-   docker compose exec -u 10000 hermes hermes config set agent.max_turns 6
-   docker compose exec -u 10000 hermes hermes config set plugins.disabled '["hermes-mobile-app-connector"]'
-   docker compose exec -u 10000 hermes hermes config set gateway.api_server.max_concurrent_runs 4
-   ```
-
-   Os perfis por usuário já nascem sem ferramentas. A última linha não foi testada contra o Hermes.
-5. Cadastre um modelo (não há admin ainda):
+4. Cadastre um modelo (não há admin ainda):
 
    ```bash
    docker compose exec app python manage.py ai_model add <id-no-zen> --pdf --image \
@@ -658,8 +648,17 @@ destino **não tem nenhuma ferramenta ligada**; se tiver, a leitura responde 503
 
    A leitura só usa modelo **ativo e de retenção zero**, do plano Zen (o `SIGP01` pode usar Go).
    `--pdf` e `--image` dizem o que ele serve para ler; confirme a retenção na página do provedor.
-6. Confira o destino de alguém: `docker compose exec app python manage.py ai_check SIGP02`. Mostra
+5. Confira o destino de alguém: `docker compose exec app python manage.py ai_check SIGP02`. Mostra
    as ferramentas e skills do perfil e sai com erro se houver ferramenta habilitada.
+
+**O perfil padrão do container.** O SIGP não conversa com ele, mas o provisionador o ajusta na
+primeira vez que cria um perfil: sem ferramentas, `agent.max_turns` 6 e o plugin do app móvel
+desligado. É nele também que ficam as `model_routes` do catálogo, porque as gravadas na
+configuração de um perfil não valem em `/p/<perfil>/`. Cada `hermes config set` reinicia o
+adaptador da API, então o provisionador guarda o que aplicou em
+`/opt/data/.sigp-provisioner-state.json` e só repete quando o catálogo muda (apague o arquivo para
+forçar). O limite de chamadas simultâneas segue o padrão do Hermes; para mudar (não testado):
+`docker compose exec -u 10000 hermes hermes config set gateway.api_server.max_concurrent_runs 4`.
 
 **Quem vai para onde.** Cada pessoa tem um perfil `sigp-u-<uuid>`, com chave própria derivada da
 `HERMES_API_KEY`, criado na primeira leitura e apagado ao revogar o uso de IA. Só o `SIGP01` usa o
