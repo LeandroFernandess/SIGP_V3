@@ -61,6 +61,20 @@ class ModelCommandTests(AITestCase):
         run("ai_model", "add", "m")
         self.assertEqual(AIModelOption.objects.get().plan, "go")
 
+    def test_set_default_does_not_revive_an_old_shared_model_over_the_active_one(self) -> None:
+        run("ai_model", "add", "go-a", "--for-users")
+        AIModelOption.objects.filter(key="go-a").update(active=False)
+        run("ai_model", "add", "go-b", "--for-users")
+        with self.assertRaises(CommandError) as caught:
+            run("ai_model", "set-default", "go-a")
+        self.assertIn("go-b", str(caught.exception))
+        self.assertFalse(AIModelOption.objects.get(key="go-a").active)
+        self.assertTrue(AIModelOption.objects.get(key="go-b").active)
+        # Um modelo que não é liberado para todos continua podendo ser o padrão.
+        run("ai_model", "add", "go-c")
+        run("ai_model", "set-default", "go-c")
+        self.assertEqual([m.key for m in AIModelOption.objects.filter(is_default=True)], ["go-c"])
+
     def test_a_new_default_replaces_the_old_one(self) -> None:
         run("ai_model", "add", "a", "--default")
         run("ai_model", "add", "b", "--default")

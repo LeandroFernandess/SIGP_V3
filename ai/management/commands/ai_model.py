@@ -85,6 +85,17 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def _set_default(self, option: AIModelOption) -> None:
+        if option.available_to_users and not option.active:
+            other = (
+                AIModelOption.objects.filter(available_to_users=True, active=True)
+                .exclude(pk=option.pk)
+                .first()
+            )
+            if other is not None:
+                raise CommandError(
+                    f"Já existe um modelo liberado para todos ativo: {other.key}. "
+                    "Desative-o antes de reativar este."
+                )
         AIModelOption.objects.filter(is_default=True).update(is_default=False)
         option.is_default = True
         option.active = True
