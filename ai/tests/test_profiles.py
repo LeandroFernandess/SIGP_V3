@@ -48,6 +48,14 @@ class ProfileTests(AITestCase):
         profiles.ensure_profile(self.user, transport=transport)
         self.assertEqual(transport.requests[0]["json"]["reasoning_effort"], "high")
 
+    def test_an_unexpected_stored_effort_is_sent_as_medium(self) -> None:
+        self.user.__class__.objects.filter(pk=self.user.pk).update(ai_reasoning_effort="max")
+        self.user.refresh_from_db()
+        make_model("go-a", available_to_users=True)
+        transport = FakeTransport(FakeResponse(200, {"status": "updated"}))
+        profiles.ensure_profile(self.user, transport=transport)
+        self.assertEqual(transport.requests[0]["json"]["reasoning_effort"], "medium")
+
     @override_settings(HERMES_SHARED_GO_ENABLED=False, HERMES_SIMULATED=False)
     def test_with_the_shared_plan_off_no_profile_is_created(self) -> None:
         make_model("go-a", available_to_users=True)

@@ -59,11 +59,14 @@ def ensure_profile(
             zero_retention=True,
         ).first()
         default_model = default.key if default else ""
+    effort = getattr(user, "ai_reasoning_effort", "")
+    if effort not in User.AIReasoningEffort.values:
+        effort = "medium"
     body: dict[str, Any] = {
         "name": profile_name(user),
         "default_model": default_model,
         "model_routes": model_routes(),
-        "reasoning_effort": getattr(user, "ai_reasoning_effort", "") or "medium",
+        "reasoning_effort": effort,
     }
     _call("POST", "/profiles", (200, 201), transport, json=body)
 

@@ -5,24 +5,32 @@ Os consentimentos, o perfil no Hermes (com a memória dele) e o registro de uso 
 ele é o que sustenta os limites, e desativar e reativar não pode zerá-los.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.utils import timezone
 
 from accounts.models import User
 from ai import services
-from ai.models import AIUsage
+from ai.models import AIQuotaWindow, AIUsage
 from sections.purge import Impact, PurgeResult
 
+_FIVE_HOURS = timedelta(hours=5)
 
-def _keep_since() -> datetime:
-    """O começo do dia ou da semana de cota, o que for mais antigo (D-44)."""
+
+def _keep_since(user: User) -> datetime:
+    """O começo do que a cota ainda usa: dia, semana ou janela de 5h aberta (D-44)."""
     day = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    return min(day, services.weekly_window_start())
+    now = timezone.now()
+    starts = [day, services.weekly_window_start(now)]
+    for row in AIQuotaWindow.objects.filter(user=user, five_hour_started_at__isnull=False):
+        start = row.five_hour_started_at
+        if start is not None and now < start + _FIVE_HOURS:
+            starts.append(start)
+    return min(starts)
 
 
 def _old_usage(user: User):  # noqa: ANN202 - queryset do dono
-    return AIUsage.objects.for_user(user).filter(created_at__lt=_keep_since())
+    return AIUsage.objects.for_user(user).filter(created_at__lt=_keep_since(user))
 
 
 class AIData:

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from django.test import override_settings
 
+from accounts.models import User
 from ai import exceptions, services
 from ai.models import AILimit, AIModelOption, AIQuotaWindow, AIUsage
 from ai.providers.simulated import SimulatedHermes
@@ -136,6 +137,12 @@ class ModelSelectionTests(AITestCase):
         self.user.ai_reasoning_effort = "high"
         self.user.save()
         self.assertEqual(services.reasoning_effort(self.user), "high")
+
+    def test_an_unexpected_stored_effort_falls_back_to_medium(self) -> None:
+        for value in ("low", "max"):
+            with self.subTest(value=value):
+                User.objects.filter(pk=self.user.pk).update(ai_reasoning_effort=value)
+                self.assertEqual(services.reasoning_effort(self.user), "medium")
 
     @override_settings(HERMES_SHARED_GO_ENABLED=False, HERMES_SIMULATED=False)
     def test_the_shared_go_plan_is_off_by_default_for_other_people(self) -> None:

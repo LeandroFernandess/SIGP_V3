@@ -143,10 +143,15 @@ class ExamViewSet(OwnedViewSet):
             403: OpenApiResponse(description="`ai_consent_required`: faltam os consentimentos."),
             404: OpenApiResponse(description="Recurso desligado, ou exame que não é seu."),
             422: OpenApiResponse(description="`ai_report_unreadable`."),
-            429: OpenApiResponse(description="`ai_daily_limit`."),
+            429: OpenApiResponse(
+                description="`ai_daily_limit`, `ai_five_hour_limit` ou `ai_weekly_limit`."
+            ),
             502: OpenApiResponse(description="Falha do provedor."),
             503: OpenApiResponse(
-                description="`ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe`."
+                description=(
+                    "`ai_model_unavailable`, `ai_not_configured`, `ai_shared_go_disabled` "
+                    "ou `ai_profile_unsafe`."
+                )
             ),
             504: OpenApiResponse(description="`ai_provider_timeout`."),
         },

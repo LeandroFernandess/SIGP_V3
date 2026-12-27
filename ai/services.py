@@ -24,7 +24,7 @@ from ai.exceptions import (
 from ai.models import AILimit, AIModelOption, AIQuotaWindow, AIUsage
 from ai.providers import client_for, profiles
 from ai.providers.errors import AIError
-from ai.providers.hermes import DEFAULT_REASONING_EFFORT, REASONING_EFFORTS
+from ai.providers.hermes import DEFAULT_REASONING_EFFORT
 from sections.registry import is_section_owner
 
 logger = logging.getLogger("ai")
@@ -340,20 +340,24 @@ def release_usage(usage: AIUsage) -> None:
     """Desfaz a reserva de uma chamada que não chegou ao modelo.
 
     Se ela era a única da janela de 5 horas, a janela também é desfeita: um pedido que
-    não chegou a ser cobrado não conta como primeiro uso.
+    não chegou a ser cobrado não conta como primeiro uso. A pessoa é travada como em
+    ``reserve_usage``: sem isto, uma reserva concorrente ainda não commitada ficaria
+    invisível e a janela seria zerada por engano.
     """
-    owner, feature = usage.owner, usage.feature
-    usage.delete()
-    if is_section_owner(owner):
-        return
-    now = timezone.now()
-    window = five_hour_window(owner, feature, now)
-    if window is None:
-        return
-    if _usage_between(owner, feature, *window) == 0:
-        AIQuotaWindow.objects.filter(
-            user=owner, feature=feature_group(feature), five_hour_started_at=window[0]
-        ).update(five_hour_started_at=None, updated_at=now)
+    owner_id, feature = usage.owner_id, usage.feature
+    with transaction.atomic():
+        owner = User.objects.select_for_update(no_key=True).filter(pk=owner_id).first()
+        usage.delete()
+        if owner is None or is_section_owner(owner):
+            return
+        now = timezone.now()
+        window = five_hour_window(owner, feature, now)
+        if window is None:
+            return
+        if _usage_between(owner, feature, *window) == 0:
+            AIQuotaWindow.objects.filter(
+                user=owner, feature=feature_group(feature), five_hour_started_at=window[0]
+            ).update(five_hour_started_at=None, updated_at=now)
 
 
 # --- Modelos e perfil ---
@@ -397,7 +401,7 @@ def reasoning_effort(user: User) -> str | None:
     if is_section_owner(user):
         return None
     effort = getattr(user, "ai_reasoning_effort", "") or DEFAULT_REASONING_EFFORT
-    return effort if effort in REASONING_EFFORTS else DEFAULT_REASONING_EFFORT
+    return effort if effort in User.AIReasoningEffort.values else DEFAULT_REASONING_EFFORT
 
 
 @dataclass(frozen=True)

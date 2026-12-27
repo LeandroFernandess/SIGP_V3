@@ -1,17 +1,19 @@
 """O que a desativação da seção IA apaga (D-09)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from django.utils import timezone
 
 from ai import services
-from ai.models import AIUsage
+from ai.models import AIQuotaWindow, AIUsage
+from ai.section_data import AIData
 from ai.tests.support import AITestCase, consenting, make_person
 from sections import services as sections
 from sections.purge import get_section_data
 
 HEALTH = AIUsage.Feature.HEALTH_READ
+SAO_PAULO = timezone.get_default_timezone()
 
 
 def old_usage(user) -> None:
@@ -66,3 +68,19 @@ class AIPurgeTests(AITestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 sections.set_enabled_sections(self.person, [], confirm_delete=["ai"])
         self.assertTrue(AIUsage.objects.filter(pk=usage.pk).exists())
+
+    def test_usage_before_the_week_but_inside_an_open_five_hour_window_is_kept(self) -> None:
+        # Segunda-feira 00:15 em Brasília; a janela aberta domingo 19:30 ainda vale.
+        now = datetime(2027, 1, 4, 0, 15, tzinfo=SAO_PAULO)
+        started = now - timedelta(hours=4, minutes=45)
+        first = services.record_usage(self.person, HEALTH, "m")
+        second = services.record_usage(self.person, HEALTH, "m")
+        AIUsage.objects.filter(pk=first.pk).update(created_at=started + timedelta(minutes=30))
+        AIUsage.objects.filter(pk=second.pk).update(created_at=now - timedelta(minutes=5))
+        AIQuotaWindow.objects.create(user=self.person, feature=HEALTH, five_hour_started_at=started)
+        with (
+            patch("django.utils.timezone.now", return_value=now),
+            patch("ai.services.profiles.delete_profile"),
+        ):
+            AIData().purge(self.person)
+        self.assertEqual(AIUsage.objects.for_user(self.person).count(), 2)

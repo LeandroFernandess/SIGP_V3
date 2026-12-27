@@ -1287,11 +1287,12 @@ paths:
         '422':
           description: '`ai_report_unreadable`.'
         '429':
-          description: '`ai_daily_limit`.'
+          description: '`ai_daily_limit`, `ai_five_hour_limit` ou `ai_weekly_limit`.'
         '502':
           description: Falha do provedor.
         '503':
-          description: '`ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe`.'
+          description: '`ai_model_unavailable`, `ai_not_configured`, `ai_shared_go_disabled`
+            ou `ai_profile_unsafe`.'
         '504':
           description: '`ai_provider_timeout`.'
   /api/v1/health/exams/{id}/report/:

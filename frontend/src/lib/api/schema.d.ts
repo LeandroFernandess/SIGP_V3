@@ -4271,7 +4271,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `ai_daily_limit`. */
+            /** @description `ai_daily_limit`, `ai_five_hour_limit` ou `ai_weekly_limit`. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -4285,7 +4285,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe`. */
+            /** @description `ai_model_unavailable`, `ai_not_configured`, `ai_shared_go_disabled` ou `ai_profile_unsafe`. */
             503: {
                 headers: {
                     [name: string]: unknown;

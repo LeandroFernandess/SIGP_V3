@@ -73,6 +73,7 @@ function AiConsents({ status }: { status: AiStatus }) {
           <div>
             <Select
               label="Potência de raciocínio"
+              hint="Média é o padrão. Alta faz a IA raciocinar mais antes de responder, o que pode demorar e consumir mais da cota."
               value={status.reasoning_effort}
               options={status.reasoning_efforts}
               disabled={saveEffort.isPending}
@@ -82,10 +83,6 @@ function AiConsents({ status }: { status: AiStatus }) {
                 });
               }}
             />
-            <p className="text-sm text-fg-soft">
-              Média é o padrão. Alta faz a IA raciocinar mais antes de responder, o que pode demorar
-              e consumir mais da cota.
-            </p>
           </div>
         )}
         <FormError message={formError(save.error)} />
