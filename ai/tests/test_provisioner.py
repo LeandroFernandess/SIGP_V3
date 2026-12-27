@@ -29,8 +29,8 @@ from scripts import hermes_provisioner as provisioner
 PROVISION_KEY = "chave-do-provisionador"
 API_KEY = "chave-do-container"
 NAME = f"sigp-u-{uuid.UUID(int=1)}"
-ROUTES = {"sigp-zen-a": {"model": "zen-a", "provider": "opencode-zen"}}
-TWO_ROUTES = {**ROUTES, "sigp-zen-b": {"model": "zen-b", "provider": "opencode-zen"}}
+ROUTES = {"sigp-go-a": {"model": "go-a", "provider": "opencode-go"}}
+TWO_ROUTES = {**ROUTES, "sigp-go-b": {"model": "go-b", "provider": "opencode-go"}}
 ROUTES_KEY = "platforms.api_server.extra.model_routes"
 #: O que o agente default recebe uma vez.
 HARDENING = [
@@ -80,7 +80,7 @@ class ProvisionerTestCase(SimpleTestCase):
             provision_key=PROVISION_KEY,
             api_key=API_KEY,
             data_dir=self.data,
-            zen_key="chave-zen",
+            go_key="chave-go",
             default_model="",
         )
         self.start()
@@ -153,10 +153,13 @@ class PureFunctionTests(SimpleTestCase):
         self.assertEqual(destinations.profile_key(NAME), expected)
 
     def test_the_configuration_has_no_tools(self) -> None:
-        config = json.loads(provisioner.profile_config("zen-a"))
+        config = json.loads(provisioner.profile_config("go-a"))
         self.assertEqual(config["_config_version"], 61)
-        self.assertEqual(config["model"], {"default": "zen-a", "provider": "opencode-zen"})
-        self.assertEqual(config["agent"], {"max_turns": 6, "disabled_toolsets": ["mobile_device"]})
+        self.assertEqual(config["model"], {"default": "go-a", "provider": "opencode-go"})
+        self.assertEqual(
+            config["agent"],
+            {"max_turns": 6, "disabled_toolsets": ["mobile_device"], "reasoning_effort": "medium"},
+        )
         self.assertEqual(config["platform_toolsets"], {"api_server": []})
         self.assertEqual(config["plugins"], {"disabled": ["hermes-mobile-app-connector"]})
         # As rotas do perfil não valem em /p/<perfil>/: são do agente default.
@@ -164,7 +167,7 @@ class PureFunctionTests(SimpleTestCase):
 
     def test_without_a_model_the_provider_stays(self) -> None:
         config = json.loads(provisioner.profile_config(""))
-        self.assertEqual(config["model"], {"provider": "opencode-zen"})
+        self.assertEqual(config["model"], {"provider": "opencode-go"})
 
 
 class CompatibilityTests(SimpleTestCase):
@@ -215,7 +218,7 @@ class ServerTests(ProvisionerTestCase):
             self.assertEqual(self.request("POST", "/profiles", body, key="errada")[0], 401)
 
     def test_create_writes_the_profile_and_never_returns_the_key(self) -> None:
-        status, body = self.create(default_model="zen-a", model_routes=ROUTES)
+        status, body = self.create(default_model="go-a", model_routes=ROUTES)
         self.assertEqual((status, body), (201, {"name": NAME, "status": "created"}))
         self.assertEqual(
             self.cli.calls[0],
@@ -224,38 +227,38 @@ class ServerTests(ProvisionerTestCase):
         derived = provisioner.profile_key(API_KEY, NAME)
         self.assertEqual(
             self.env(),
-            {"OUTRA": "1", "API_SERVER_KEY": derived, "OPENCODE_ZEN_API_KEY": "chave-zen"},
+            {"OUTRA": "1", "API_SERVER_KEY": derived, "OPENCODE_GO_API_KEY": "chave-go"},
         )
-        self.assertEqual(self.config()["model"]["default"], "zen-a")
+        self.assertEqual(self.config()["model"]["default"], "go-a")
         # Sem shell, com tempo limite e sem os segredos do serviço no ambiente do CLI.
         self.assertTrue(self.cli.options["timeout"])
         self.assertNotIn("shell", self.cli.options)
         self.assertNotIn("HERMES_PROVISION_KEY", self.cli.options["env"])
-        self.assertNotIn("OPENCODE_ZEN_API_KEY", self.cli.options["env"])
+        self.assertNotIn("OPENCODE_GO_API_KEY", self.cli.options["env"])
         self.assertEqual(stat.S_IMODE((self.folder() / ".env").stat().st_mode), 0o600)
         log = self.log.getvalue()
         self.assertIn(f"profile.create name={NAME} status=created", log)
-        for secret in (derived, "chave-zen", PROVISION_KEY, API_KEY):
+        for secret in (derived, "chave-go", PROVISION_KEY, API_KEY):
             self.assertNotIn(secret, log)
             self.assertNotIn(secret, json.dumps(body))
 
     def test_creating_again_only_updates(self) -> None:
-        self.create(default_model="zen-a")
-        status, body = self.create(default_model="zen-b")
+        self.create(default_model="go-a")
+        status, body = self.create(default_model="go-b")
         self.assertEqual((status, body["status"]), (200, "updated"))
         self.assertEqual([call[2] for call in self.cli.calls if call[1] == "profile"], ["create"])
-        self.assertEqual(self.config()["model"]["default"], "zen-b")
+        self.assertEqual(self.config()["model"]["default"], "go-b")
         env = (self.folder() / ".env").read_text(encoding="utf-8")
         self.assertEqual(env.count("API_SERVER_KEY="), 1)
 
     def test_an_update_without_model_keeps_the_fallback_from_the_environment(self) -> None:
         self.environment = provisioner.Settings(
-            PROVISION_KEY, API_KEY, self.data, zen_key="", default_model="do-ambiente"
+            PROVISION_KEY, API_KEY, self.data, go_key="", default_model="do-ambiente"
         )
         self.start()
         self.create()
         self.assertEqual(self.config()["model"]["default"], "do-ambiente")
-        self.assertNotIn("OPENCODE_ZEN_API_KEY", self.env())
+        self.assertNotIn("OPENCODE_GO_API_KEY", self.env())
 
     def test_bad_requests_never_reach_the_cli(self) -> None:
         bodies: list[Any] = [
@@ -268,9 +271,9 @@ class ServerTests(ProvisionerTestCase):
             b"[" * 100_000,
             {"name": NAME, "default_model": "com espaco"},
             {"name": NAME, "model_routes": {"a": {"model": "m", "provider": "openrouter"}}},
-            {"name": NAME, "model_routes": {"a b": ROUTES["sigp-zen-a"]}},
+            {"name": NAME, "model_routes": {"a b": ROUTES["sigp-go-a"]}},
             {"name": NAME, "model_routes": [1]},
-            {"name": NAME, "model_routes": {"a": {**ROUTES["sigp-zen-a"], "base_url": "x"}}},
+            {"name": NAME, "model_routes": {"a": {**ROUTES["sigp-go-a"], "base_url": "x"}}},
         ]
         for body in bodies:
             with self.subTest(body=str(body)[:60]):
@@ -399,8 +402,8 @@ class StartupTests(SimpleTestCase):
             with self.subTest(name=name), self.assertRaises(SystemExit):
                 provisioner.Settings.from_env({**env, name: f"<{name}>"})
         # A do modelo é opcional: o placeholder só não vai para o perfil.
-        placeholder = {**env, "OPENCODE_ZEN_API_KEY": "<OPENCODE_ZEN_API_KEY>"}
-        self.assertEqual(provisioner.Settings.from_env(placeholder).zen_key, "")
+        placeholder = {**env, "OPENCODE_GO_API_KEY": "<OPENCODE_GO_API_KEY>"}
+        self.assertEqual(provisioner.Settings.from_env(placeholder).go_key, "")
 
     def test_the_default_model_from_either_variable(self) -> None:
         env = {"HERMES_PROVISION_KEY": "a", "HERMES_API_KEY": "b"}

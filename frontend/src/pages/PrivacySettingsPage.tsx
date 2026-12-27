@@ -52,7 +52,7 @@ function AiConsents({ status }: { status: AiStatus }) {
           />
           <p className="text-sm text-fg-soft">
             Aceite separado, porque laudos são dados de saúde: o texto ou as imagens do laudo saem
-            do Brasil para ser lidos (EUA e União Europeia).
+            do Brasil para ser lidos pelo OpenCode Go e pelo fornecedor do modelo (DeepSeek).
           </p>
           {ai && !health && (
             <p className="text-sm text-muted">A leitura de laudos está desligada neste SIGP.</p>

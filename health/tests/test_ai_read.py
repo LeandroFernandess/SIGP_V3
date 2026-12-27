@@ -36,7 +36,9 @@ class AiReadTestCase(HealthApiTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.consent()
-        self.model = make_model("zen-a", hermes_alias="sigp-zen-a", is_default=True)
+        self.model = make_model(
+            "go-a", hermes_alias="sigp-go-a", is_default=True, available_to_users=True
+        )
         self.report = self.exam(content=text_pdf(REPORT_TEXT))
         self.hermes = SimulatedHermes()
         patcher = patch("health.ai.client_for", lambda user: self.hermes)
@@ -69,7 +71,7 @@ class SuggestionTests(AiReadTestCase):
         self.assertEqual(len(body["results"]), 5)
         self.assertEqual(
             (body["model"], body["pages"], body["collected_on"], body["lab"]),
-            ("zen-a", 1, "2026-03-10", "Laboratório Simulado"),
+            ("go-a", 1, "2026-03-10", "Laboratório Simulado"),
         )
         self.assertEqual(body["results"][3]["value"], "250000")
         flagged = [item for item in body["results"] if item["needs_review"]]
@@ -80,12 +82,15 @@ class SuggestionTests(AiReadTestCase):
         self.assertEqual(self.stored(), before)
 
         call = self.hermes.calls[0]
-        self.assertEqual((call["model"], call["timeout"]), ("sigp-zen-a", 50))
+        self.assertEqual(
+            (call["model"], call["timeout"], call["reasoning_effort"]),
+            ("sigp-go-a", 50, "medium"),
+        )
         self.assertIn("Glicose em jejum: 92", call["messages"][1]["content"][0]["text"])
         usage = AIUsage.objects.get()
         self.assertEqual(
             (usage.owner, usage.feature, usage.model, usage.tokens_in, usage.tokens_out),
-            (self.user, "health_read", "zen-a", 1200, 300),
+            (self.user, "health_read", "go-a", 1200, 300),
         )
 
     def test_an_image_report_goes_as_image(self) -> None:
@@ -205,7 +210,7 @@ class RefusalTests(AiReadTestCase):
         self.assertEqual(body["detail"], FAILED)
         # Preparar o arquivo já gastou servidor: conta, mesmo sem chegar ao modelo.
         usage = AIUsage.objects.get()
-        self.assertEqual((usage.model, usage.tokens_in, usage.tokens_out), ("zen-a", 0, 0))
+        self.assertEqual((usage.model, usage.tokens_in, usage.tokens_out), ("go-a", 0, 0))
 
     @override_settings(HEALTH_AI_DAILY_LIMIT=2)
     def test_unreadable_reports_stop_at_the_daily_limit(self) -> None:
@@ -265,19 +270,23 @@ class ProviderFailureTests(AiReadTestCase):
     def test_the_profile_is_ensured_with_the_chosen_model(self) -> None:
         with patch("health.ai.ensure_profile") as ensure:
             self.assertEqual(self.read().status_code, 200)
-        ensure.assert_called_once_with(self.user, default_model="zen-a")
+        ensure.assert_called_once_with(self.user, default_model="go-a")
 
     @override_settings(HERMES_SIMULATED=False)
     def test_the_profile_follows_the_model_the_report_needs(self) -> None:
+        # Dois modelos no catálogo: é o caso do dono, que pode usar qualquer um.
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_superuser"])
         self.model.accepts_image = False
         self.model.save()
-        make_model("zen-b", hermes_alias="sigp-zen-b")
+        make_model("go-b", hermes_alias="sigp-go-b")
         exam = self.exam(content=text_pdf(""))
-        with patch("health.ai.ensure_profile") as ensure:
-            self.assertEqual(self.read(exam).status_code, 200)
-        self.assertEqual(ensure.call_args.kwargs, {"default_model": "zen-b"})
-        self.assertEqual(AIUsage.objects.get().model, "zen-b")
-        self.assertEqual(self.hermes.calls[0]["model"], "sigp-zen-b")
+        with override_settings(FINANCES_OWNER_CODE=self.user.code):
+            with patch("health.ai.ensure_profile") as ensure:
+                self.assertEqual(self.read(exam).status_code, 200)
+        self.assertEqual(ensure.call_args.kwargs, {"default_model": "go-b"})
+        self.assertEqual(AIUsage.objects.get().model, "go-b")
+        self.assertEqual(self.hermes.calls[0]["model"], "sigp-go-b")
 
     @override_settings(HERMES_SIMULATED=False, HERMES_PROVISION_KEY="")
     def test_a_provisioner_without_configuration(self) -> None:

@@ -384,7 +384,12 @@ def read_exam(user: User, exam: MedicalExam) -> dict[str, Any]:
             usage.save(update_fields=["model", "updated_at"])
             ensure_profile(user, default_model=option.key)
         _confirm_consent(user)
-        answer = client.chat(build_messages(content), option.alias, settings.AI_TIMEOUT_SECONDS)
+        answer = client.chat(
+            build_messages(content),
+            option.alias,
+            settings.AI_TIMEOUT_SECONDS,
+            reasoning_effort=ai_services.reasoning_effort(user),
+        )
     except UnreadableReport:
         _log(user, exam, pages, (0, 0), "erro")
         raise ReportUnreadable from None

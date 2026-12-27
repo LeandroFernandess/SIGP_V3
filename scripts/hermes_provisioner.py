@@ -49,7 +49,10 @@ DISCARD_TIMEOUT = 1
 MAX_ROUTES = 100
 #: Loop de agente curto: cada volta é uma chamada paga ao modelo (§15.10.7).
 MAX_TURNS = 6
-ZEN_PROVIDER = "opencode-zen"
+#: O plano Go do autor é o provedor de todos os perfis (D-43).
+GO_PROVIDER = "opencode-go"
+#: Potência de raciocínio dos perfis: a média (D-43); só low/medium/high são liberadas.
+REASONING_EFFORT = "medium"
 DISABLED_PLUGINS = ["hermes-mobile-app-connector"]
 #: O que foi aplicado no agente default, no volume de dados.
 STATE_FILE = ".sigp-provisioner-state.json"
@@ -63,7 +66,7 @@ DEFAULT_HARDENING = (
 NAME_PATTERN = re.compile(r"sigp-u-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 MODEL_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}")
 #: Segredos que o CLI do Hermes não precisa ver.
-_HIDDEN_FROM_CLI = ("HERMES_PROVISION_KEY", "HERMES_API_KEY", "OPENCODE_ZEN_API_KEY")
+_HIDDEN_FROM_CLI = ("HERMES_PROVISION_KEY", "HERMES_API_KEY", "OPENCODE_GO_API_KEY")
 
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -80,7 +83,7 @@ class Settings:
     provision_key: str
     api_key: str
     data_dir: Path
-    zen_key: str
+    go_key: str
     default_model: str
 
     @classmethod
@@ -100,7 +103,7 @@ class Settings:
             provision_key=provision_key,
             api_key=api_key,
             data_dir=Path(env.get("HERMES_HOME") or "/opt/data"),
-            zen_key=_configured(env.get("OPENCODE_ZEN_API_KEY", "").strip()),
+            go_key=_configured(env.get("OPENCODE_GO_API_KEY", "").strip()),
             default_model=env.get("SIGP_DEFAULT_MODEL") or env.get("HERMES_DEFAULT_MODEL", ""),
         )
 
@@ -116,7 +119,7 @@ def valid_model(value: object) -> bool:
 
 
 def valid_routes(routes: object) -> bool:
-    """``{apelido: {"model": <id>, "provider": "opencode-zen"}}``, e nada além."""
+    """``{apelido: {"model": <id>, "provider": "opencode-go"}}``, e nada além."""
     if not isinstance(routes, dict) or len(routes) > MAX_ROUTES:
         return False
     return all(
@@ -124,7 +127,7 @@ def valid_routes(routes: object) -> bool:
         and isinstance(route, dict)
         and set(route) == {"model", "provider"}
         and valid_model(route["model"])
-        and route["provider"] == ZEN_PROVIDER
+        and route["provider"] == GO_PROVIDER
         for alias, route in routes.items()
     )
 
@@ -135,19 +138,23 @@ def profile_key(api_key: str, name: str) -> str:
 
 
 def profile_config(model: str) -> str:
-    """O ``config.yaml`` do perfil: sem ferramentas e com o loop curto.
+    """O ``config.yaml`` do perfil: sem ferramentas, loop curto e potência média (D-43).
 
     Escrito como JSON, que é YAML válido: assim não há dependência de uma biblioteca de YAML.
     """
     config: dict[str, Any] = {
         "_config_version": 61,
-        "model": {"provider": ZEN_PROVIDER},
-        "agent": {"max_turns": MAX_TURNS, "disabled_toolsets": ["mobile_device"]},
+        "model": {"provider": GO_PROVIDER},
+        "agent": {
+            "max_turns": MAX_TURNS,
+            "disabled_toolsets": ["mobile_device"],
+            "reasoning_effort": REASONING_EFFORT,
+        },
         "platform_toolsets": {"api_server": []},
         "plugins": {"disabled": DISABLED_PLUGINS},
     }
     if model:
-        config["model"] = {"default": model, "provider": ZEN_PROVIDER}
+        config["model"] = {"default": model, "provider": GO_PROVIDER}
     return json.dumps(config, indent=2, sort_keys=True) + "\n"
 
 
@@ -251,9 +258,9 @@ class Profiles:
             if not existed and not self._cli("profile", "create", name, *flags):
                 return "failed"
             values = {"API_SERVER_KEY": profile_key(self.settings.api_key, name)}
-            if self.settings.zen_key:
+            if self.settings.go_key:
                 # Um perfil só lê a chave do modelo do próprio ``.env``.
-                values["OPENCODE_ZEN_API_KEY"] = self.settings.zen_key
+                values["OPENCODE_GO_API_KEY"] = self.settings.go_key
             try:
                 config = profile_config(model or self.settings.default_model)
                 _write(folder / "config.yaml", config)

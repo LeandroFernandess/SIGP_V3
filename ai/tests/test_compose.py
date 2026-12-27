@@ -77,7 +77,8 @@ class ComposeTests(SimpleTestCase):
             if line and not line.startswith("#")
         ]
         self.assertEqual(
-            hermes, ["OPENCODE_ZEN_API_KEY=<OPENCODE_ZEN_API_KEY>", "HERMES_DEFAULT_MODEL="]
+            hermes,
+            ["OPENCODE_GO_API_KEY=<OPENCODE_GO_API_KEY>", "HERMES_DEFAULT_MODEL="],
         )
         example = read(".env.example")
         for line in (

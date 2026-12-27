@@ -16,17 +16,19 @@ from ai.providers.destinations import configured, profile_name
 from ai.providers.hermes import CONNECT_TIMEOUT, Transport, default_transport
 from sections.registry import is_section_owner
 
-#: Provedor do OpenCode Zen no Hermes.
-ZEN_PROVIDER = "opencode-zen"
+#: Provedor do OpenCode Go no Hermes.
+GO_PROVIDER = "opencode-go"
 #: ``hermes profile create`` leva alguns segundos.
 PROVISION_TIMEOUT = 30
 
 
 def model_routes() -> dict[str, dict[str, str]]:
-    """``model_routes`` do catálogo: apelido → modelo do Zen (os do Go são só do dono)."""
-    options = AIModelOption.objects.filter(active=True, plan=AIModelOption.Plan.ZEN)
+    """``model_routes`` do catálogo: apelido → modelo do Go liberado para todos (D-43)."""
+    options = AIModelOption.objects.filter(
+        active=True, plan=AIModelOption.Plan.GO, available_to_users=True
+    )
     return {
-        option.alias: {"model": option.key, "provider": ZEN_PROVIDER}
+        option.alias: {"model": option.key, "provider": GO_PROVIDER}
         for option in options.order_by("key")
     }
 
@@ -48,7 +50,11 @@ def ensure_profile(
         return
     if not default_model:
         default = AIModelOption.objects.filter(
-            active=True, is_default=True, plan=AIModelOption.Plan.ZEN, zero_retention=True
+            active=True,
+            is_default=True,
+            plan=AIModelOption.Plan.GO,
+            available_to_users=True,
+            zero_retention=True,
         ).first()
         default_model = default.key if default else ""
     body: dict[str, Any] = {

@@ -150,7 +150,7 @@ describe("consentimento na primeira leitura", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Ler o laudo com IA?" });
     expect(dialog.textContent).toContain("Hermes");
-    expect(dialog.textContent).toContain("OpenCode Zen");
+    expect(dialog.textContent).toContain("OpenCode Go");
     expect(dialog.textContent).toContain("dados de saúde");
     await userEvent.click(within(dialog).getByRole("button", { name: "Agora não" }));
 
@@ -393,13 +393,13 @@ describe("/configuracoes/privacidade", () => {
 });
 
 describe("política de privacidade", () => {
-  it("nomeia o Hermes, o OpenCode Zen e a transferência internacional", async () => {
+  it("nomeia o Hermes, o OpenCode Go e a transferência internacional", async () => {
     fakeApi();
     renderAt("/privacidade");
     await heading("Política de privacidade");
 
     const section = screen.getByRole("region", { name: "Inteligência artificial" });
-    for (const text of ["Hermes", "OpenCode Zen", "dados de saúde", "fora do Brasil"]) {
+    for (const text of ["Hermes", "OpenCode Go", "dados de saúde", "fora do Brasil"]) {
       expect(section.textContent).toContain(text);
     }
   });

@@ -19,24 +19,47 @@ def run(*args: str) -> str:
 
 class ModelCommandTests(AITestCase):
     def test_add_list_set_default_and_remove(self) -> None:
-        run("ai_model", "add", "zen-a", "--label", "Modelo A", "--pdf", "--image",
-            "--zero-retention", "--default")  # fmt: skip
-        run("ai_model", "add", "zen-b", "--alias", "sigp-zen-b", "--retention-note", "30 dias")
+        run("ai_model", "add", "go-a", "--label", "Modelo A", "--pdf", "--image",
+            "--zero-retention", "--for-users", "--default")  # fmt: skip
+        run("ai_model", "add", "zen-b", "--plan", "zen", "--alias", "sigp-zen-b",
+            "--retention-note", "30 dias")  # fmt: skip
         a, b = AIModelOption.objects.order_by("key")
         self.assertEqual(
-            (a.label, a.plan, a.accepts_pdf, a.accepts_image, a.zero_retention, a.is_default),
-            ("Modelo A", "zen", True, True, True, True),
+            (
+                a.label,
+                a.plan,
+                a.accepts_pdf,
+                a.accepts_image,
+                a.zero_retention,
+                a.is_default,
+                a.available_to_users,
+            ),
+            ("Modelo A", "go", True, True, True, True, True),
         )
-        self.assertEqual((b.label, b.alias, b.zero_retention), ("zen-b", "sigp-zen-b", False))
+        self.assertEqual(
+            (b.label, b.plan, b.alias, b.zero_retention, b.available_to_users),
+            ("zen-b", "zen", "sigp-zen-b", False, False),
+        )
 
         listing = run("ai_model", "list")
-        for text in ("zen-a", "zen-b", "sigp-zen-b", "padrão"):
+        for text in ("go-a", "zen-b", "sigp-zen-b", "padrão", "para todos"):
             self.assertIn(text, listing)
 
         run("ai_model", "set-default", "zen-b")
         self.assertEqual([m.key for m in AIModelOption.objects.filter(is_default=True)], ["zen-b"])
         run("ai_model", "remove", "zen-b")
         self.assertEqual(AIModelOption.objects.count(), 1)
+
+    def test_only_one_model_is_released_to_all(self) -> None:
+        run("ai_model", "add", "go-a", "--for-users")
+        with self.assertRaises(CommandError):
+            run("ai_model", "add", "go-b", "--for-users")
+        with self.assertRaises(CommandError):
+            run("ai_model", "add", "zen-c", "--plan", "zen", "--for-users")
+
+    def test_the_default_plan_is_the_go(self) -> None:
+        run("ai_model", "add", "m")
+        self.assertEqual(AIModelOption.objects.get().plan, "go")
 
     def test_a_new_default_replaces_the_old_one(self) -> None:
         run("ai_model", "add", "a", "--default")

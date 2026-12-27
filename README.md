@@ -635,20 +635,29 @@ responde 503 `ai_profile_unsafe` e o laudo não sai (um PDF pode trazer instruç
 1. No `.env`: `AI_ENABLED=True`, `HEALTH_AI_ENABLED=True`, `HERMES_API_KEY` e
    `HERMES_PROVISION_KEY`.
 2. `cp .env.hermes.example .env.hermes && chmod 600 .env.hermes` e preencha
-   `OPENCODE_ZEN_API_KEY`. Essa chave fica **só** nesse arquivo, lido pelo `hermes` e pelo
-   provisionador; o container do SIGP nunca a vê. Não use chave do plano Go.
+   `OPENCODE_GO_API_KEY` com a chave do **plano Go do autor**. Essa chave fica **só** nesse
+   arquivo, lido pelo `hermes` e pelo provisionador; o container do SIGP nunca a vê. Desde a
+   D-43, todos os usuários usam essa assinatura Go, restritos ao **DeepSeek V4.1 Flash**, com a
+   potência média; eles não escolhem modelo nem potência.
 3. `docker compose up -d --build`.
-4. Cadastre um modelo (não há admin ainda):
+4. Cadastre o modelo liberado para todos (não há admin ainda):
 
    ```bash
-   docker compose exec app python manage.py ai_model add <id-no-zen> --pdf --image \
-     --zero-retention --default
+   docker compose exec app python manage.py ai_model add deepseek-v4.1-flash \
+     --label "DeepSeek V4.1 Flash" --plan go --for-users --pdf --image \
+     --zero-retention --default \
+     --retention-note "ZDR por acordo mensal; vigente até 31/12/2026"
    docker compose exec app python manage.py ai_model list
    ```
 
-   A leitura só usa modelo **ativo e de retenção zero**, do plano Zen (o `SIGP01` pode usar Go).
-   `--pdf` marca quem lê laudo em PDF com texto; `--image`, quem lê foto e PDF escaneado (que vai
-   como imagens e não precisa de `--pdf`). Confirme a retenção na página do provedor.
+   A leitura só usa modelo **ativo e de retenção zero**. Os usuários só recebem o modelo
+   marcado com `--for-users`, que precisa ser do plano Go (só um ativo de cada vez; a interface
+   e a API não oferecem escolha). O `SIGP01` continua podendo usar qualquer modelo do catálogo no
+   Hermes pessoal dele. `--pdf` marca quem lê laudo em PDF com texto; `--image`, quem lê foto e
+   PDF escaneado (que vai como imagens e não precisa de `--pdf`). Confirme a retenção na página do
+   provedor: o DeepSeek V4.1 Flash tem ZDR por acordo renovado mês a mês (em 2026-12-26, válido
+   até 31/12/2026) e exige a região **Global** nas configurações de privacidade do workspace do
+   OpenCode.
 5. Confira o destino de alguém: `docker compose exec app python manage.py ai_check SIGP02`. Mostra
    as ferramentas e skills do perfil e sai com erro se houver ferramenta habilitada ou skill além da
    `hermes-agent`.
@@ -682,8 +691,13 @@ decidido no servidor, nunca pelo navegador.
 - **Medido** (antes desta sprint, no Hermes pessoal do autor, com um modelo Go): laudo em PNG, 15,4 s,
   38.007 tokens de entrada e 620 de saída; só texto, 3,4 s e 18.483 de entrada. Esses números
   incluem a persona e as ferramentas daquele Hermes.
-- **Pendente:** custo, tempo e precisão nos perfis do SIGP com modelos Zen e 5 a 10 laudos reais.
-  Sem eles, não há modelo recomendado nem preço por laudo.
+- **Medido** (num perfil do SIGP sem ferramentas, com o DeepSeek V4.1 Flash do plano Go): só
+  texto, 3,17 s, 1.188 tokens de entrada e 211 de saída (5 resultados); imagem, 3,56 s, 1.273 e
+  351. Inclui a chamada ao modelo, sem as ferramentas do SIGP (Sprint 11B).
+- **Compartilhado:** todos os usuários gastam a mesma cota do plano Go do autor (limite mensal
+  de US$ 100 no DeepSeek V4.1 Flash, em 2026-12-26). O uso como API de produto não é o previsto
+  pelo OpenCode para o Go (risco R27); acompanhe `GET https://opencode.ai/zen/go/v1/usage`.
+- **Pendente:** custo, tempo e precisão com 5 a 10 laudos reais pelo DeepSeek V4.1 Flash.
 
 ### API
 

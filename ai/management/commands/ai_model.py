@@ -23,7 +23,7 @@ class Command(BaseCommand):
         add = actions.add_parser("add", help="cadastra um modelo do OpenCode")
         add.add_argument("key", help="id do modelo no OpenCode")
         add.add_argument("--label", default="", help="nome para a tela (padrão: o id)")
-        add.add_argument("--plan", choices=AIModelOption.Plan.values, default="zen")
+        add.add_argument("--plan", choices=AIModelOption.Plan.values, default="go")
         add.add_argument("--alias", default="", help="apelido no Hermes (padrão: o id)")
         add.add_argument("--pdf", action="store_true", help="serve para laudos em PDF")
         add.add_argument("--image", action="store_true", help="lê imagens")
@@ -31,6 +31,11 @@ class Command(BaseCommand):
             "--zero-retention",
             action="store_true",
             help="o provedor não retém os dados (obrigatório para ler laudos)",
+        )
+        add.add_argument(
+            "--for-users",
+            action="store_true",
+            help="libera para todos os usuários (um só ativo, do plano Go; D-43)",
         )
         add.add_argument("--retention-note", default="")
         add.add_argument("--default", action="store_true", help="passa a ser o padrão")
@@ -67,6 +72,7 @@ class Command(BaseCommand):
             accepts_image=options["image"],
             zero_retention=options["zero_retention"],
             retention_note=options["retention_note"],
+            available_to_users=options["for_users"],
         )
         try:
             option.full_clean()
@@ -98,6 +104,7 @@ class Command(BaseCommand):
                     ("pdf", option.accepts_pdf),
                     ("imagem", option.accepts_image),
                     ("retenção zero", option.zero_retention),
+                    ("para todos", option.available_to_users),
                 )
                 if on
             ]

@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from django.test import override_settings
 
 from ai import exceptions, services
-from ai.models import AILimit, AIUsage
+from ai.models import AILimit, AIModelOption, AIUsage
 from ai.providers.simulated import SimulatedHermes
 from ai.tests.support import AITestCase, make_model, make_person
 
@@ -68,33 +68,62 @@ class DailyLimitTests(AITestCase):
 
 class ModelSelectionTests(AITestCase):
     def test_only_active_zero_retention_models_that_read_the_report(self) -> None:
-        make_model("inativo", active=False)
-        make_model("retem", zero_retention=False)
-        make_model("so-pdf", accepts_image=False)
-        make_model("go", plan="go")
-        make_model("bom", label="Z")
-        self.assertEqual(services.select_model(self.user, needs_image=True).key, "bom")
+        make_model("bom", available_to_users=True)
+        self.assertEqual(
+            services.select_model(self.user, needs_pdf=True, needs_image=True).key, "bom"
+        )
+
+    def test_a_disqualified_shared_model_is_not_used(self) -> None:
+        cases: tuple[dict[str, bool], ...] = (
+            {"active": False},
+            {"zero_retention": False},
+            {"accepts_image": False},
+            {"accepts_pdf": False},
+        )
+        for index, fields in enumerate(cases):
+            with self.subTest(fields=fields):
+                AIModelOption.objects.all().delete()
+                make_model(f"m{index}", available_to_users=True, **fields)
+                with self.assertRaises(exceptions.ModelUnavailable):
+                    services.select_model(self.user, needs_pdf=True, needs_image=True)
+
+    def test_users_only_get_the_go_model_released_to_all(self) -> None:
+        make_model("zen", plan="zen")
+        make_model("go-privado", plan="go")
+        with self.assertRaises(exceptions.ModelUnavailable):
+            services.select_model(self.user)
+        make_model("go-de-todos", plan="go", available_to_users=True)
+        self.assertEqual(services.select_model(self.user).key, "go-de-todos")
 
     def test_the_default_wins(self) -> None:
         make_model("a", label="A")
         make_model("b", label="B", is_default=True)
-        self.assertEqual(services.select_model(self.user, needs_pdf=True).key, "b")
+        owner = make_person("dono@example.com", is_superuser=True)
+        with override_settings(FINANCES_OWNER_CODE=owner.code):
+            self.assertEqual(services.select_model(owner, needs_pdf=True).key, "b")
 
     def test_a_default_that_cannot_read_it_is_passed_over(self) -> None:
         make_model("padrao", accepts_image=False, is_default=True)
         make_model("outro")
-        self.assertEqual(services.select_model(self.user, needs_image=True).key, "outro")
+        owner = make_person("dono@example.com", is_superuser=True)
+        with override_settings(FINANCES_OWNER_CODE=owner.code):
+            self.assertEqual(services.select_model(owner, needs_image=True).key, "outro")
 
     def test_nothing_suitable(self) -> None:
-        make_model("so-pdf", accepts_image=False)
+        make_model("so-pdf", accepts_image=False, available_to_users=True)
         with self.assertRaises(exceptions.ModelUnavailable):
             services.select_model(self.user, needs_image=True)
 
-    def test_the_owner_may_use_go_models(self) -> None:
+    def test_the_owner_may_use_any_model(self) -> None:
         make_model("go", plan="go")
+        make_model("zen", plan="zen")
         owner = make_person("dono@example.com", is_superuser=True)
         with override_settings(FINANCES_OWNER_CODE=owner.code):
             self.assertEqual(services.select_model(owner, needs_pdf=True).key, "go")
+            self.assertIsNone(services.reasoning_effort(owner))
+
+    def test_the_reasoning_effort_does_not_change_for_users(self) -> None:
+        self.assertEqual(services.reasoning_effort(self.user), "medium")
 
 
 class ProfileCheckTests(AITestCase):

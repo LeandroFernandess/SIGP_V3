@@ -69,16 +69,17 @@ export function PrivacyPage() {
             </li>
             <li>
               <strong>Para quem:</strong> o Hermes, agente de IA operado pelo autor do SIGP no mesmo
-              servidor, que repassa o pedido ao OpenCode Zen e ao fornecedor do modelo usado.
+              servidor, que repassa o pedido ao OpenCode Go e ao fornecedor do modelo usado
+              (DeepSeek).
             </li>
             <li>
               <strong>Para quê:</strong> só para sugerir os valores, que você confere antes de
               salvar.
             </li>
             <li>
-              <strong>Transferência internacional:</strong> o OpenCode Zen informa hospedagem nos
-              Estados Unidos e na União Europeia, fora do Brasil (LGPD, art. 33). A leitura de
-              laudos usa só modelos cadastrados como de retenção zero.
+              <strong>Transferência internacional:</strong> o OpenCode Go repassa o pedido ao
+              fornecedor do modelo (DeepSeek), fora do Brasil (LGPD, art. 33). A leitura de laudos
+              usa só modelos cadastrados como de retenção zero.
             </li>
           </ul>
           <p>

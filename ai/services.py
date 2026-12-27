@@ -18,6 +18,7 @@ from ai.exceptions import DailyLimitReached, ModelUnavailable
 from ai.models import AILimit, AIModelOption, AIUsage
 from ai.providers import client_for, profiles
 from ai.providers.errors import AIError
+from ai.providers.hermes import DEFAULT_REASONING_EFFORT
 from sections.registry import is_section_owner
 
 logger = logging.getLogger("ai")
@@ -213,7 +214,8 @@ def select_model(
 ) -> AIModelOption:
     """Um modelo ativo, de retenção zero, que leia o que vai; o padrão tem preferência.
 
-    Modelos do Go são só do dono (RF16.10).
+    Os usuários só usam o modelo do plano Go liberado para todos (D-43); o dono usa qualquer
+    modelo do catálogo.
 
     Raises:
         ModelUnavailable: nenhum serve.
@@ -221,7 +223,7 @@ def select_model(
     """
     options: Any = AIModelOption.objects.filter(active=True, zero_retention=True)
     if not is_section_owner(user):
-        options = options.filter(plan=AIModelOption.Plan.ZEN)
+        options = options.filter(plan=AIModelOption.Plan.GO, available_to_users=True)
     if needs_pdf:
         options = options.filter(accepts_pdf=True)
     if needs_image:
@@ -230,6 +232,14 @@ def select_model(
     if chosen is None:
         raise ModelUnavailable
     return chosen
+
+
+def reasoning_effort(user: User) -> str | None:
+    """Devolve a potência de raciocínio da chamada ao Hermes.
+
+    Os usuários vão sempre com a média (D-43); o dono usa a potência do próprio Hermes.
+    """
+    return None if is_section_owner(user) else DEFAULT_REASONING_EFFORT
 
 
 @dataclass(frozen=True)

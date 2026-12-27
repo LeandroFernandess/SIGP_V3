@@ -17,12 +17,12 @@ from ai.tests.support import (
 @override_settings(**{**AI_SETTINGS, "HERMES_SIMULATED": False})
 class ProfileTests(AITestCase):
     def test_ensure_sends_the_name_and_the_routes_of_the_catalog(self) -> None:
-        make_model("zen-a", hermes_alias="sigp-zen-a", is_default=True)
-        make_model("zen-b")
-        make_model("go-c", plan="go")
-        make_model("zen-off", active=False)
+        make_model("go-a", hermes_alias="sigp-go-a", is_default=True, available_to_users=True)
+        make_model("go-b")
+        make_model("zen-c", plan="zen")
+        make_model("go-off", available_to_users=True, active=False)
         transport = FakeTransport(FakeResponse(201, {"status": "created"}))
-        profiles.ensure_profile(self.user, default_model="zen-b", transport=transport)
+        profiles.ensure_profile(self.user, default_model="go-a", transport=transport)
         sent = transport.requests[0]
         self.assertEqual(
             (sent["method"], sent["url"]), ("POST", "http://provisioner.invalid:8643/profiles")
@@ -32,19 +32,27 @@ class ProfileTests(AITestCase):
             sent["json"],
             {
                 "name": f"sigp-u-{self.user.user_uuid}",
-                "default_model": "zen-b",
+                "default_model": "go-a",
                 "model_routes": {
-                    "sigp-zen-a": {"model": "zen-a", "provider": "opencode-zen"},
-                    "zen-b": {"model": "zen-b", "provider": "opencode-zen"},
+                    "sigp-go-a": {"model": "go-a", "provider": "opencode-go"},
                 },
             },
         )
 
     def test_without_a_chosen_model_the_catalog_default_goes(self) -> None:
-        make_model("zen-a", is_default=True)
+        make_model("go-a", is_default=True, available_to_users=True)
+        make_model("go-b")
+        make_model("zen-a", plan="zen")
         transport = FakeTransport(FakeResponse(200, {"status": "updated"}))
         profiles.ensure_profile(self.user, transport=transport)
-        self.assertEqual(transport.requests[0]["json"]["default_model"], "zen-a")
+        self.assertEqual(transport.requests[0]["json"]["default_model"], "go-a")
+
+    def test_a_default_that_is_not_released_to_users_is_not_the_profile_default(self) -> None:
+        make_model("go-a", is_default=True)
+        make_model("go-b", available_to_users=True)
+        transport = FakeTransport(FakeResponse(200, {"status": "updated"}))
+        profiles.ensure_profile(self.user, transport=transport)
+        self.assertEqual(transport.requests[0]["json"]["default_model"], "")
 
     def test_delete_is_idempotent(self) -> None:
         for status in (204, 404):

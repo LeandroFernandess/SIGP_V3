@@ -75,8 +75,8 @@ services:
       retries: 5
 
   # Hermes dos usuários do SIGP (PRD §15.10): separado do Hermes pessoal do autor, sem porta
-  # no host e sem nenhuma credencial do ERP. A chave do modelo (OpenCode Zen) vem só do
-  # .env.hermes.
+  # no host e sem nenhuma credencial do ERP. A chave do modelo (OpenCode Go do autor) vem só
+  # do .env.hermes.
   hermes:
     restart: unless-stopped
     image: nousresearch/hermes-agent@sha256:ddd4943cdf27b97202d3d045490bc4413cddfffd7d91ba7b04f06964b977ec6f
@@ -93,7 +93,7 @@ services:
       - hermes_data:/opt/data
     networks:
       - sigp_internal
-      # Só para alcançar o OpenCode Zen. Fora da "default", o banco não é visto daqui.
+      # Só para alcançar o OpenCode (Go). Fora da "default", o banco não é visto daqui.
       - hermes_egress
 
   # Cria e apaga os perfis por usuário. Só ele e o "app" se falam, pela rede interna.

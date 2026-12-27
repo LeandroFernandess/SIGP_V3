@@ -48,8 +48,8 @@ export function AiConsentDialog({ open, onAccepted, onClose }: AiConsentDialogPr
     >
       <p>
         O SIGP envia o texto ou as imagens das páginas do laudo ao Hermes, o agente de IA operado
-        pelo autor no servidor do SIGP, que os repassa a um modelo do OpenCode Zen, hospedado nos
-        Estados Unidos e na União Europeia.
+        pelo autor no servidor do SIGP, que os repassa ao OpenCode Go e ao fornecedor do modelo
+        usado (DeepSeek), fora do Brasil.
       </p>
       <p className="text-fg-soft">
         Você confere cada valor antes de salvar. Dá para revogar em Configurações → Privacidade; os

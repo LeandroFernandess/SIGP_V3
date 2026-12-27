@@ -78,7 +78,7 @@ test("RF10.3: consentir, ler o laudo, corrigir a linha marcada e confirmar", asy
 
   // Recusar não envia nada e deixa digitar à mão.
   await button(page, "Ler valores com IA").click();
-  await expect(consent(page)).toContainText("OpenCode Zen");
+  await expect(consent(page)).toContainText("OpenCode Go");
   await checkState(page);
   await consent(page).getByRole("button", { name: "Agora não" }).click();
   await expect(consent(page)).toHaveCount(0);

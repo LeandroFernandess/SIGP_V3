@@ -55,9 +55,23 @@ class SimulatedHermes:
         self._skills = list(skills)
         self.calls: list[dict[str, Any]] = []
 
-    def chat(self, messages: Sequence[Mapping[str, Any]], model: str, timeout: float) -> ChatResult:
+    def chat(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        model: str,
+        timeout: float,
+        *,
+        reasoning_effort: str | None = None,
+    ) -> ChatResult:
         """Responde sem sair da máquina."""
-        self.calls.append({"messages": list(messages), "model": model, "timeout": timeout})
+        self.calls.append(
+            {
+                "messages": list(messages),
+                "model": model,
+                "timeout": timeout,
+                "reasoning_effort": reasoning_effort,
+            }
+        )
         if failure := _FAILURES.get(self.mode):
             raise failure
         return ChatResult(self.content, 1200, 300)

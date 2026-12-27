@@ -30,6 +30,18 @@ class ModelOptionTests(AITestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             make_model("b", hermes_alias="mesmo")
 
+    def test_only_one_active_model_is_released_to_all(self) -> None:
+        make_model("a", plan="go", available_to_users=True)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            make_model("b", plan="go", available_to_users=True)
+        # Um antigo liberado desativado não ocupa a vaga.
+        AIModelOption.objects.filter(key="a").update(active=False)
+        make_model("c", plan="go", available_to_users=True)
+
+    def test_only_a_go_model_can_be_released_to_all(self) -> None:
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            make_model("zen", plan="zen", available_to_users=True)
+
 
 class LimitTests(AITestCase):
     def test_one_general_limit_and_one_per_user(self) -> None:

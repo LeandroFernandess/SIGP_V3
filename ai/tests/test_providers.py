@@ -55,6 +55,21 @@ class ChatTests(AITestCase):
         # A chave não segue um redirecionamento.
         self.assertIs(sent["allow_redirects"], False)
 
+    def test_the_reasoning_effort_goes_in_model_options(self) -> None:
+        hermes, transport = client(completion("x"))
+        hermes.chat(MESSAGES, "apelido", timeout=50, reasoning_effort="medium")
+        self.assertEqual(
+            transport.requests[0]["json"]["model_options"],
+            {"reasoning": {"enabled": True, "effort": "medium"}},
+        )
+
+    def test_an_effort_outside_the_released_set_is_refused_before_the_network(self) -> None:
+        hermes, transport = client(completion("x"))
+        for effort in ("minimal", "xhigh", "max", "none", "MEDIUM", ""):
+            with self.subTest(effort=effort), self.assertRaises(ValueError):
+                hermes.chat(MESSAGES, "apelido", timeout=50, reasoning_effort=effort)
+        self.assertEqual(transport.requests, [])
+
     def test_each_failure_has_its_own_code_and_billing(self) -> None:
         cases: list[tuple[str, FakeResponse | Exception, type[errors.AIError], bool]] = [
             ("sem rede", requests.ConnectionError("x"), errors.ProviderUnavailable, False),

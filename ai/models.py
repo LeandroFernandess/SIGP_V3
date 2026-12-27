@@ -32,7 +32,7 @@ class AIModelOption(BaseModel):
         validators=[model_id_validator],
     )
     label = models.CharField("nome", max_length=100)
-    plan = models.CharField("plano", max_length=3, choices=Plan, default=Plan.ZEN)
+    plan = models.CharField("plano", max_length=3, choices=Plan, default=Plan.GO)
     hermes_alias = models.CharField(
         "apelido no Hermes",
         max_length=MODEL_ID_MAX_LENGTH,
@@ -44,6 +44,8 @@ class AIModelOption(BaseModel):
     #: A leitura de laudos só usa modelo com retenção zero (§15.10.3).
     zero_retention = models.BooleanField("retenção zero", default=False)
     retention_note = models.CharField("retenção informada", max_length=300, blank=True)
+    #: O modelo do Go liberado para todos os usuários (D-43): eles não escolhem modelo.
+    available_to_users = models.BooleanField("liberado para todos", default=False)
     is_default = models.BooleanField("padrão", default=False)
     active = models.BooleanField("ativo", default=True)
 
@@ -61,6 +63,16 @@ class AIModelOption(BaseModel):
                 fields=["hermes_alias"],
                 condition=~models.Q(hermes_alias=""),
                 name="ai_model_unique_alias",
+            ),
+            # Só um modelo liberado para todos de cada vez: os usuários não escolhem (D-43).
+            models.UniqueConstraint(
+                fields=["available_to_users"],
+                condition=models.Q(available_to_users=True, active=True),
+                name="ai_model_one_available_to_users",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(available_to_users=False) | models.Q(plan="go"),
+                name="ai_model_available_is_go",
             ),
         ]
 

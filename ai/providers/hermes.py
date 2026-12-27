@@ -17,6 +17,10 @@ from ai.providers import errors
 CONNECT_TIMEOUT = 5
 #: Para as consultas que não chamam o modelo.
 CAPABILITY_TIMEOUT = 10
+#: Potências de raciocínio liberadas aos usuários e a padrão (D-43): sem mínima, extra
+#: alta nem máxima.
+REASONING_EFFORTS = ("low", "medium", "high")
+DEFAULT_REASONING_EFFORT = "medium"
 _FAILED_REASONS = frozenset({"error", "cancelled"})
 
 Transport = Callable[..., Any]
@@ -53,15 +57,30 @@ class HermesClient:
         self._headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
         self._transport = transport or default_transport()
 
-    def chat(self, messages: Sequence[Mapping[str, Any]], model: str, timeout: float) -> ChatResult:
+    def chat(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        model: str,
+        timeout: float,
+        *,
+        reasoning_effort: str | None = None,
+    ) -> ChatResult:
         """Uma chamada a ``/v1/chat/completions``, sem streaming.
 
+        ``reasoning_effort`` vai em ``model_options.reasoning``; sem ele, vale a potência do
+        perfil no Hermes. Só as potências liberadas (``REASONING_EFFORTS``) são aceitas.
+
         Raises:
+            ValueError: potência fora das liberadas (erro de programação).
             AIError: sem conexão, tempo esgotado, recusa, falha do modelo ou resposta
                 fora do formato.
 
         """
-        payload = {"model": model, "messages": list(messages), "stream": False}
+        payload: dict[str, Any] = {"model": model, "messages": list(messages), "stream": False}
+        if reasoning_effort is not None:
+            if reasoning_effort not in REASONING_EFFORTS:
+                raise ValueError(f"Potência de raciocínio não liberada: {reasoning_effort}")
+            payload["model_options"] = {"reasoning": {"enabled": True, "effort": reasoning_effort}}
         body = self._request("POST", "/v1/chat/completions", timeout, json=payload)
         if not isinstance(body, Mapping):
             raise errors.ProviderBadResponse
