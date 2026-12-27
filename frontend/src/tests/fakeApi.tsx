@@ -733,6 +733,11 @@ export const AI_OFF = {
   health_ai_enabled: false,
   ai_consented: false,
   health_ai_consented: false,
+  reasoning_effort: "medium",
+  reasoning_efforts: [
+    { value: "medium", label: "Média" },
+    { value: "high", label: "Alta" },
+  ],
 };
 
 /** Uma linha sugerida pela leitura de um laudo. */

@@ -100,6 +100,12 @@ class AILimit(BaseModel):
     daily_messages = models.PositiveIntegerField(
         "chamadas por dia", validators=[MinValueValidator(1)]
     )
+    five_hour_messages = models.PositiveIntegerField(
+        "chamadas por 5 horas", default=10, validators=[MinValueValidator(1)]
+    )
+    weekly_messages = models.PositiveIntegerField(
+        "chamadas por semana", default=50, validators=[MinValueValidator(1)]
+    )
 
     class Meta(BaseModel.Meta):
         verbose_name = "limite de IA"
@@ -112,11 +118,48 @@ class AILimit(BaseModel):
             models.CheckConstraint(
                 condition=models.Q(daily_messages__gte=1), name="ai_limit_positive"
             ),
+            models.CheckConstraint(
+                condition=models.Q(five_hour_messages__gte=1),
+                name="ai_limit_five_hour_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(weekly_messages__gte=1), name="ai_limit_weekly_positive"
+            ),
         ]
 
     def __str__(self) -> str:
         """De quem é o limite, por id."""
         return f"{self.user_id or 'geral'}:{self.daily_messages}"
+
+
+class AIQuotaWindow(BaseModel):
+    """Início da janela de 5 horas de cada pessoa e grupo de funções (D-44).
+
+    A janela começa no primeiro uso e dura 5 horas, como a do plano Go; fica no banco
+    para que desativar e reativar a seção não zere o limite.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ai_quota_windows",
+        verbose_name="usuário",
+    )
+    feature = models.CharField("grupo de funções", max_length=20)
+    five_hour_started_at = models.DateTimeField(
+        "início da janela de 5 horas", null=True, blank=True
+    )
+
+    class Meta(BaseModel.Meta):
+        verbose_name = "janela de cota de IA"
+        verbose_name_plural = "janelas de cota de IA"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "feature"], name="ai_quota_one_window_per_user")
+        ]
+
+    def __str__(self) -> str:
+        """Só ids e o grupo."""
+        return f"{self.user_id}:{self.feature}"
 
 
 class AIUsage(OwnedModel):

@@ -165,6 +165,12 @@ class PureFunctionTests(SimpleTestCase):
         # As rotas do perfil não valem em /p/<perfil>/: são do agente default.
         self.assertNotIn("platforms", config)
 
+    def test_the_chosen_effort_is_written_or_falls_back_to_medium(self) -> None:
+        high = json.loads(provisioner.profile_config("go-a", "high"))
+        self.assertEqual(high["agent"]["reasoning_effort"], "high")
+        fallback = json.loads(provisioner.profile_config("go-a", "max"))
+        self.assertEqual(fallback["agent"]["reasoning_effort"], "medium")
+
     def test_without_a_model_the_provider_stays(self) -> None:
         config = json.loads(provisioner.profile_config(""))
         self.assertEqual(config["model"], {"provider": "opencode-go"})
@@ -274,6 +280,8 @@ class ServerTests(ProvisionerTestCase):
             {"name": NAME, "model_routes": {"a b": ROUTES["sigp-go-a"]}},
             {"name": NAME, "model_routes": [1]},
             {"name": NAME, "model_routes": {"a": {**ROUTES["sigp-go-a"], "base_url": "x"}}},
+            {"name": NAME, "reasoning_effort": "max"},
+            {"name": NAME, "reasoning_effort": 1},
         ]
         for body in bodies:
             with self.subTest(body=str(body)[:60]):

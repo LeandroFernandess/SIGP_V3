@@ -48,6 +48,8 @@ def ensure_profile(
     """
     if settings.HERMES_SIMULATED or is_section_owner(user):
         return
+    if not settings.HERMES_SHARED_GO_ENABLED:
+        raise errors.SharedGoDisabled
     if not default_model:
         default = AIModelOption.objects.filter(
             active=True,
@@ -61,6 +63,7 @@ def ensure_profile(
         "name": profile_name(user),
         "default_model": default_model,
         "model_routes": model_routes(),
+        "reasoning_effort": getattr(user, "ai_reasoning_effort", "") or "medium",
     }
     _call("POST", "/profiles", (200, 201), transport, json=body)
 

@@ -135,6 +135,11 @@ test("CA-10.15: com a leitura desligada no servidor, o botão não aparece", asy
         health_ai_enabled: false,
         ai_consented: false,
         health_ai_consented: false,
+        reasoning_effort: "medium",
+        reasoning_efforts: [
+          { value: "medium", label: "Média" },
+          { value: "high", label: "Alta" },
+        ],
       },
     }),
   );

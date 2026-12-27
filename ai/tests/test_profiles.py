@@ -36,8 +36,25 @@ class ProfileTests(AITestCase):
                 "model_routes": {
                     "sigp-go-a": {"model": "go-a", "provider": "opencode-go"},
                 },
+                "reasoning_effort": "medium",
             },
         )
+
+    def test_the_chosen_effort_goes_to_the_profile(self) -> None:
+        self.user.ai_reasoning_effort = "high"
+        self.user.save(update_fields=["ai_reasoning_effort"])
+        make_model("go-a", available_to_users=True)
+        transport = FakeTransport(FakeResponse(200, {"status": "updated"}))
+        profiles.ensure_profile(self.user, transport=transport)
+        self.assertEqual(transport.requests[0]["json"]["reasoning_effort"], "high")
+
+    @override_settings(HERMES_SHARED_GO_ENABLED=False, HERMES_SIMULATED=False)
+    def test_with_the_shared_plan_off_no_profile_is_created(self) -> None:
+        make_model("go-a", available_to_users=True)
+        transport = FakeTransport(FakeResponse(201, {"status": "created"}))
+        with self.assertRaises(errors.SharedGoDisabled):
+            profiles.ensure_profile(self.user, transport=transport)
+        self.assertEqual(transport.requests, [])
 
     def test_without_a_chosen_model_the_catalog_default_goes(self) -> None:
         make_model("go-a", is_default=True, available_to_users=True)

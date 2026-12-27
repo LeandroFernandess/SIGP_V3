@@ -244,8 +244,15 @@ if PLUGGY_SIMULATED and not DEBUG:
 AI_ENABLED = env_bool("AI_ENABLED", False)
 HEALTH_AI_ENABLED = env_bool("HEALTH_AI_ENABLED", False)
 HEALTH_AI_DAILY_LIMIT = env_int("HEALTH_AI_DAILY_LIMIT", 20)
+HEALTH_AI_5H_LIMIT = env_int("HEALTH_AI_5H_LIMIT", 5)
+HEALTH_AI_WEEKLY_LIMIT = env_int("HEALTH_AI_WEEKLY_LIMIT", 40)
 AI_DAILY_MESSAGE_LIMIT = env_int("AI_DAILY_MESSAGE_LIMIT", 100)
+AI_5H_MESSAGE_LIMIT = env_int("AI_5H_MESSAGE_LIMIT", 20)
+AI_WEEKLY_MESSAGE_LIMIT = env_int("AI_WEEKLY_MESSAGE_LIMIT", 300)
 AI_TIMEOUT_SECONDS = env_int("AI_TIMEOUT_SECONDS", 50)
+#: O plano Go do autor é pessoal: a ToS do OpenCode proíbe servir terceiros com ele.
+#: Desligado por padrão; os usuários só usam IA quando houver um provedor próprio (D-44).
+HERMES_SHARED_GO_ENABLED = env_bool("HERMES_SHARED_GO_ENABLED", False)
 HERMES_API_BASE_URL = env_value("HERMES_API_BASE_URL")
 HERMES_API_KEY = env_value("HERMES_API_KEY")
 HERMES_PROVISION_URL = env_value("HERMES_PROVISION_URL")

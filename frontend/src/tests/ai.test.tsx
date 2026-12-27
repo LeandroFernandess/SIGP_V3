@@ -28,6 +28,7 @@ const EXAM = "GET /api/v1/health/exams/1/";
 const PATCH = "PATCH /api/v1/health/exams/1/";
 const STATUS = "GET /api/v1/ai/status/";
 const CONSENTS = "PUT /api/v1/ai/consents/";
+const PREFERENCES = "PUT /api/v1/ai/preferences/";
 const READ = "POST /api/v1/health/exams/1/ai-read/";
 const READ_PATH = "/api/v1/health/exams/1/ai-read/";
 
@@ -389,6 +390,37 @@ describe("/configuracoes/privacidade", () => {
 
     expect((await screen.findByText("Algo deu errado.")).closest("[role=alert]")).not.toBeNull();
     expect((await aiSwitch()).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("mostra a potência média e deixa escolher alta (D-44)", async () => {
+    const { api } = privacy(CONSENTED, {
+      [PREFERENCES]: json(200, { ...CONSENTED, reasoning_effort: "high" }),
+    });
+    await heading("Privacidade");
+    const select = await screen.findByLabelText<HTMLSelectElement>("Potência de raciocínio");
+    expect(select.value).toBe("medium");
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual([
+      "Média",
+      "Alta",
+    ]);
+
+    await userEvent.selectOptions(select, "high");
+    await waitFor(() => {
+      expect(api.last("PUT", "/api/v1/ai/preferences/")?.body).toEqual({
+        reasoning_effort: "high",
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLSelectElement>("Potência de raciocínio").value).toBe("high");
+    });
+  });
+
+  it("não mostra a potência para o dono, que usa o Hermes pessoal", async () => {
+    privacy({ ...CONSENTED, reasoning_effort: null, reasoning_efforts: [] });
+    await heading("Privacidade");
+    await aiSwitch();
+
+    expect(screen.queryByLabelText("Potência de raciocínio")).toBeNull();
   });
 });
 

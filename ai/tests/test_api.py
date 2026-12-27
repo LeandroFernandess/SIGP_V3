@@ -11,6 +11,11 @@ from ai.tests.support import AI_SETTINGS, AITestCase, consenting, make_person
 
 STATUS = "/api/v1/ai/status/"
 CONSENTS = "/api/v1/ai/consents/"
+PREFERENCES = "/api/v1/ai/preferences/"
+EFFORTS = [
+    {"value": "medium", "label": "Média"},
+    {"value": "high", "label": "Alta"},
+]
 
 
 class StatusTests(AITestCase):
@@ -22,8 +27,18 @@ class StatusTests(AITestCase):
                 "health_ai_enabled": True,
                 "ai_consented": False,
                 "health_ai_consented": False,
+                "reasoning_effort": "medium",
+                "reasoning_efforts": EFFORTS,
             },
         )
+
+    def test_the_owner_uses_the_personal_hermes_and_has_no_choice(self) -> None:
+        owner = make_person("dono@example.com", is_superuser=True)
+        with override_settings(FINANCES_OWNER_CODE=owner.code):
+            self.api.force_authenticate(owner)
+            body = self.api.get(STATUS).json()
+        self.assertIsNone(body["reasoning_effort"])
+        self.assertEqual(body["reasoning_efforts"], [])
 
     def test_the_health_flag_needs_both_switches(self) -> None:
         for ai, health, expected in (
@@ -167,3 +182,35 @@ class ConsentTests(AITestCase):
     @override_settings(HEALTH_AI_ENABLED=False)
     def test_the_ai_consent_does_not_depend_on_the_health_feature(self) -> None:
         self.assertTrue(self.api.put(CONSENTS, {"ai": True}).json()["ai_consented"])
+
+
+class PreferenceTests(AITestCase):
+    def test_medium_is_the_default_and_high_can_be_chosen(self) -> None:
+        self.assertEqual(self.api.get(STATUS).json()["reasoning_effort"], "medium")
+        response = self.api.put(PREFERENCES, {"reasoning_effort": "high"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["reasoning_effort"], "high")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.ai_reasoning_effort, "high")
+        # Voltar para a média também é possível.
+        self.api.put(PREFERENCES, {"reasoning_effort": "medium"})
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.ai_reasoning_effort, "medium")
+
+    def test_other_efforts_and_missing_values_are_refused(self) -> None:
+        for body in ({"reasoning_effort": "low"}, {"reasoning_effort": "max"}, {}):
+            with self.subTest(body=body):
+                response = self.api.put(PREFERENCES, body)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("reasoning_effort", response.json()["fields"])
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.ai_reasoning_effort, "medium")
+
+    def test_access(self) -> None:
+        self.assertEqual(
+            APIClient().put(PREFERENCES, {"reasoning_effort": "high"}).status_code, 401
+        )
+        newcomer = APIClient()
+        newcomer.force_authenticate(make_person("novo@example.com", onboarding_completed_at=None))
+        self.assertEqual(newcomer.put(PREFERENCES, {"reasoning_effort": "high"}).status_code, 403)
+        self.assertEqual(self.api.get(PREFERENCES).status_code, 405)

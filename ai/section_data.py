@@ -1,9 +1,11 @@
 """O que a desativação da seção IA apaga (D-09 e §15.10.1).
 
-Os consentimentos, o perfil no Hermes (com a memória dele) e o registro de uso de dias
-anteriores. O uso de hoje fica até o dia virar: sem conteúdo, ele é o que sustenta o limite
-diário, que desativar e reativar não pode zerar.
+Os consentimentos, o perfil no Hermes (com a memória dele) e o registro de uso anterior
+às janelas de cota (dia, 5 horas e semana). O uso dentro das janelas fica: sem conteúdo,
+ele é o que sustenta os limites, e desativar e reativar não pode zerá-los.
 """
+
+from datetime import datetime
 
 from django.utils import timezone
 
@@ -13,9 +15,14 @@ from ai.models import AIUsage
 from sections.purge import Impact, PurgeResult
 
 
+def _keep_since() -> datetime:
+    """O começo do dia ou da semana de cota, o que for mais antigo (D-44)."""
+    day = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
+    return min(day, services.weekly_window_start())
+
+
 def _old_usage(user: User):  # noqa: ANN202 - queryset do dono
-    start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    return AIUsage.objects.for_user(user).filter(created_at__lt=start)
+    return AIUsage.objects.for_user(user).filter(created_at__lt=_keep_since())
 
 
 class AIData:

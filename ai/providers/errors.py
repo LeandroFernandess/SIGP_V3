@@ -28,6 +28,14 @@ class NotConfigured(AIError):
     message = "O destino da IA não está configurado no servidor."
 
 
+class SharedGoDisabled(AIError):
+    """O plano Go pessoal do autor não pode ser usado por outros usuários (D-44)."""
+
+    code = "ai_shared_go_disabled"
+    status = 503
+    message = "O compartilhamento do plano Go com outros usuários está desligado."
+
+
 class ProviderUnavailable(AIError):
     """Não houve conexão."""
 

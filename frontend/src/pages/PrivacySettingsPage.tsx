@@ -1,8 +1,14 @@
 import { Card } from "../components/Card";
 import { LoadError } from "../components/LoadError";
+import { Select } from "../components/Select";
 import { Spinner } from "../components/Spinner";
 import { Switch } from "../components/Switch";
-import { useAiStatus, useSaveConsents, type AiStatus } from "../features/ai/api";
+import {
+  useAiStatus,
+  useSaveConsents,
+  useSavePreferences,
+  type AiStatus,
+} from "../features/ai/api";
 import { formError } from "../features/auth/forms";
 import { FormError, LINK_CLASS } from "./auth/AuthLayout";
 import { SettingsHeader } from "./SettingsHeader";
@@ -13,8 +19,10 @@ import { SettingsHeader } from "./SettingsHeader";
  */
 function AiConsents({ status }: { status: AiStatus }) {
   const save = useSaveConsents();
+  const saveEffort = useSavePreferences();
   const { ai_enabled: ai, health_ai_enabled: health, ai_consented: consented } = status;
   const saving = (key: "ai" | "health_ai") => save.isPending && save.variables[key] !== undefined;
+  const canChooseEffort = status.reasoning_efforts.length > 0 && status.reasoning_effort !== null;
 
   return (
     <Card title="Inteligência artificial">
@@ -61,7 +69,27 @@ function AiConsents({ status }: { status: AiStatus }) {
             <p className="text-sm text-muted">Ative primeiro o uso de inteligência artificial.</p>
           )}
         </div>
+        {canChooseEffort && (
+          <div>
+            <Select
+              label="Potência de raciocínio"
+              value={status.reasoning_effort}
+              options={status.reasoning_efforts}
+              disabled={saveEffort.isPending}
+              onChange={(event) => {
+                saveEffort.mutate({
+                  reasoning_effort: event.target.value as "medium" | "high",
+                });
+              }}
+            />
+            <p className="text-sm text-fg-soft">
+              Média é o padrão. Alta faz a IA raciocinar mais antes de responder, o que pode demorar
+              e consumir mais da cota.
+            </p>
+          </div>
+        )}
         <FormError message={formError(save.error)} />
+        <FormError message={formError(saveEffort.error)} />
         <a href="/privacidade" target="_blank" rel="noreferrer" className={LINK_CLASS}>
           Ler a Política de privacidade (abre em outra guia)
         </a>

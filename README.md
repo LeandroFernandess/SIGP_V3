@@ -94,7 +94,12 @@ Variáveis da IA ([detalhes](#leitura-de-laudos-por-ia)):
 | `AI_ENABLED` | `False` | Liga os recursos de IA |
 | `HEALTH_AI_ENABLED` | `False` | Liga a leitura de laudos (exige `AI_ENABLED`) |
 | `HEALTH_AI_DAILY_LIMIT` | `20` | Leituras de laudo por pessoa por dia |
+| `HEALTH_AI_5H_LIMIT` | `5` | Leituras por pessoa na janela de 5 horas (D-44) |
+| `HEALTH_AI_WEEKLY_LIMIT` | `40` | Leituras por pessoa na semana (segunda 00:00 UTC) |
 | `AI_DAILY_MESSAGE_LIMIT` | `100` | Mensagens por pessoa por dia (chat, sprint futura) |
+| `AI_5H_MESSAGE_LIMIT` | `20` | Mensagens por pessoa na janela de 5 horas (D-44) |
+| `AI_WEEKLY_MESSAGE_LIMIT` | `300` | Mensagens por pessoa na semana (segunda 00:00 UTC) |
+| `HERMES_SHARED_GO_ENABLED` | `false` | Compartilha o plano Go do autor com os demais; **desligado** pela ToS do OpenCode (D-44) |
 | `AI_TIMEOUT_SECONDS` | `50` | Tempo limite de cada chamada; fique abaixo dos 60 s do gunicorn |
 | `HERMES_API_KEY` | vazio | `API_SERVER_KEY` do container `hermes`; dela saem as chaves dos perfis |
 | `HERMES_PROVISION_KEY` | vazio | Chave entre o SIGP e o provisionador de perfis |
@@ -636,9 +641,14 @@ responde 503 `ai_profile_unsafe` e o laudo não sai (um PDF pode trazer instruç
    `HERMES_PROVISION_KEY`.
 2. `cp .env.hermes.example .env.hermes && chmod 600 .env.hermes` e preencha
    `OPENCODE_GO_API_KEY` com a chave do **plano Go do autor**. Essa chave fica **só** nesse
-   arquivo, lido pelo `hermes` e pelo provisionador; o container do SIGP nunca a vê. Desde a
-   D-43, todos os usuários usam essa assinatura Go, restritos ao **DeepSeek V4.1 Flash**, com a
-   potência média; eles não escolhem modelo nem potência.
+   arquivo, lido pelo `hermes` e pelo provisionador; o container do SIGP nunca a vê. A D-43
+   previa todos os usuários nessa assinatura, restritos ao **DeepSeek V4.1 Flash**; depois da
+   D-44, o **compartilhamento do plano Go está desligado por padrão**
+   (`HERMES_SHARED_GO_ENABLED=false`): a ToS do OpenCode (2026-11-25) proíbe usar os Serviços
+   em benefício de terceiros e torná-los disponíveis a terceiros sem aprovação escrita. Quem
+   não é o `SIGP01` recebe 503 `ai_shared_go_disabled` e o perfil nem é criado. Não ligue a
+   variável sem um provedor próprio (conta Go de cada pessoa, Go Teams ou API paga) ou
+   aprovação escrita do OpenCode.
 3. `docker compose up -d --build`.
 4. Cadastre o modelo liberado para todos (não há admin ainda):
 
@@ -682,11 +692,21 @@ decidido no servidor, nunca pelo navegador.
 ### Limites e custo
 
 - `HEALTH_AI_DAILY_LIMIT` leituras por pessoa por dia (fuso de São Paulo). Um limite próprio por
-  pessoa é o `AILimit`, hoje criado pelo `manage.py shell`. A leitura é contada antes de o
-  arquivo ser preparado: um laudo ilegível também conta, assim como a chamada que falhou ou
-  estourou o tempo no modelo. Não conta o que o serviço não pôde atender (sem modelo ou
-  configuração, Hermes fora do ar, pedido recusado sem chegar ao modelo) nem a leitura
-  interrompida por revogação do consentimento.
+  pessoa é o `AILimit`, hoje criado pelo `manage.py shell`.
+- **Janela de 5 horas e semana (D-44):** `HEALTH_AI_5H_LIMIT` (padrão 5) e
+  `HEALTH_AI_WEEKLY_LIMIT` (padrão 40) para laudos; `AI_5H_MESSAGE_LIMIT` (padrão 20) e
+  `AI_WEEKLY_MESSAGE_LIMIT` (padrão 300) para mensagens. A janela de 5 horas começa no primeiro
+  uso e dura 5 horas; a semana começa segunda-feira às 00:00 UTC, como no plano Go. O
+  `SIGP01` não tem esses dois limites (o diário continua valendo). Exceder responde 429
+  `ai_five_hour_limit` ou `ai_weekly_limit`, com quando volta.
+- **Potência (D-44):** média por padrão, alta sob escolha em Configurações → Privacidade
+  (`PUT /api/v1/ai/preferences/`); o `SIGP01` usa a potência do Hermes pessoal. A escolha vai
+  no `model_options.reasoning` de cada chamada e no `config.yaml` do perfil.
+- A leitura é contada antes de o arquivo ser preparado: um laudo ilegível também conta, assim
+  como a chamada que falhou ou estourou o tempo no modelo. Não conta o que o serviço não pôde
+  atender (sem modelo ou configuração, Hermes fora do ar, pedido recusado sem chegar ao modelo)
+  nem a leitura interrompida por revogação do consentimento. Uma chamada que não chegou ao
+  modelo não inicia a janela de 5 horas.
 - Cada chamada grava os tokens em `AIUsage`, sem conteúdo.
 - **Medido** (antes desta sprint, no Hermes pessoal do autor, com um modelo Go): laudo em PNG, 15,4 s,
   38.007 tokens de entrada e 620 de saída; só texto, 3,4 s e 18.483 de entrada. Esses números
@@ -694,18 +714,25 @@ decidido no servidor, nunca pelo navegador.
 - **Medido** (num perfil do SIGP sem ferramentas, com o DeepSeek V4.1 Flash do plano Go): só
   texto, 3,17 s, 1.188 tokens de entrada e 211 de saída (5 resultados); imagem, 3,56 s, 1.273 e
   351. Inclui a chamada ao modelo, sem as ferramentas do SIGP (Sprint 11B).
-- **Compartilhado:** todos os usuários gastam a mesma cota do plano Go do autor (limite mensal
-  de US$ 100 no DeepSeek V4.1 Flash, em 2026-12-26). O uso como API de produto não é o previsto
-  pelo OpenCode para o Go (risco R27); acompanhe `GET https://opencode.ai/zen/go/v1/usage`.
+- **Compartilhado:** **desligado por padrão desde a D-44.** A ToS do OpenCode (2026-11-25)
+  diz que a pessoa "will only use the Services for your own internal use, and not on behalf of
+  or for the benefit of any third party" e proíbe "resells, sublicenses, or otherwise makes the
+  Services, or any account, API key, credentials, or Credits, available to any third party,
+  except as expressly approved by OpenCode in writing". Usar o Go pessoal do autor para os
+  demais usuários do SIGP é infração e expõe a conta a suspensão. Alternativas: Go Teams
+  (US$ 20/membro/mês, cada membro com cota e chave próprias), conta Go própria por pessoa
+  (BYOK) ou API paga de um provedor cujos termos permitam o uso. Enquanto
+  `HERMES_SHARED_GO_ENABLED=false`, só o `SIGP01` usa IA pelo Hermes pessoal.
 - **Pendente:** custo, tempo e precisão com 5 a 10 laudos reais pelo DeepSeek V4.1 Flash.
 
 ### API
 
 | Rota | O que faz |
 |---|---|
-| `GET /api/v1/ai/status/` | `{ai_enabled, health_ai_enabled, ai_consented, health_ai_consented}` |
+| `GET /api/v1/ai/status/` | `{ai_enabled, health_ai_enabled, ai_consented, health_ai_consented, reasoning_effort, reasoning_efforts}`; para o `SIGP01`, potência nula e lista vazia |
+| `PUT /api/v1/ai/preferences/` | `{reasoning_effort}`: `medium` (padrão) ou `high` |
 | `PUT /api/v1/ai/consents/` | `{ai?, health_ai?}`; revogar `ai` revoga `health_ai` e apaga o perfil |
-| `POST /api/v1/health/exams/<id>/ai-read/` | Sugestões `{collected_on, name, lab, results, model, pages}`. 404 desligado ou exame de outra pessoa; 403 `ai_consent_required`; 422 `ai_report_unreadable`; 429 `ai_daily_limit`; 502/504 falha do provedor; 503 `ai_model_unavailable`, `ai_not_configured` ou `ai_profile_unsafe` |
+| `POST /api/v1/health/exams/<id>/ai-read/` | Sugestões `{collected_on, name, lab, results, model, pages}`. 404 desligado ou exame de outra pessoa; 403 `ai_consent_required`; 422 `ai_report_unreadable`; 429 `ai_daily_limit`, `ai_five_hour_limit` ou `ai_weekly_limit`; 502/504 falha do provedor; 503 `ai_model_unavailable`, `ai_not_configured`, `ai_shared_go_disabled` ou `ai_profile_unsafe` |
 
 O log traz só `health.ai_read user=<id> exam=<id> pages=<n> tokens_in=<n> tokens_out=<n>
 status=<ok/erro>`.

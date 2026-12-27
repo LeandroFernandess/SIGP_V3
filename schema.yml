@@ -30,6 +30,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/AIStatus'
           description: ''
+  /api/v1/ai/preferences/:
+    put:
+      operationId: ai_preferences_update
+      description: Grava a potência e devolve o estado; média é o padrão, alta é opcional.
+      tags:
+      - ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIPreferences'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AIPreferences'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AIPreferences'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIStatus'
+          description: ''
   /api/v1/ai/status/:
     get:
       operationId: ai_status_retrieve
@@ -2539,6 +2566,14 @@ paths:
           description: ''
 components:
   schemas:
+    AIPreferences:
+      type: object
+      description: A potência escolhida pela pessoa (D-44).
+      properties:
+        reasoning_effort:
+          $ref: '#/components/schemas/ReasoningEffortEnum'
+      required:
+      - reasoning_effort
     AIStatus:
       type: object
       description: O que está ligado no servidor e o que a pessoa aceitou.
@@ -2556,11 +2591,24 @@ components:
         health_ai_consented:
           type: boolean
           readOnly: true
+        reasoning_effort:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Potência da chamada; nula para o dono, que usa o Hermes pessoal.
+        reasoning_efforts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          readOnly: true
+          description: Opções oferecidas (vazio para o dono).
       required:
       - ai_consented
       - ai_enabled
       - health_ai_consented
       - health_ai_enabled
+      - reasoning_effort
+      - reasoning_efforts
     Account:
       type: object
       description: Uma conta ou cartão, com o que a tela calcula.
@@ -5444,6 +5492,14 @@ components:
       - email
       - full_name
       - theme
+    ReasoningEffortEnum:
+      enum:
+      - medium
+      - high
+      type: string
+      description: |-
+        * `medium` - Média
+        * `high` - Alta
     Reauth:
       type: object
       description: Senha atual de quem já está logado.

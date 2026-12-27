@@ -93,6 +93,12 @@ class SuggestionTests(AiReadTestCase):
             (self.user, "health_read", "go-a", 1200, 300),
         )
 
+    def test_the_chosen_effort_goes_to_the_hermes(self) -> None:
+        self.user.ai_reasoning_effort = "high"
+        self.user.save(update_fields=["ai_reasoning_effort"])
+        self.assertEqual(self.read().status_code, 200)
+        self.assertEqual(self.hermes.calls[0]["reasoning_effort"], "high")
+
     def test_an_image_report_goes_as_image(self) -> None:
         exam = self.exam(filename="foto.png", content=samples.image_bytes("PNG"))
         self.assertEqual(self.read(exam).status_code, 200)
@@ -168,6 +174,17 @@ class RefusalTests(AiReadTestCase):
         self.hermes.calls.clear()
         body = self.assert_refused(429, "ai_daily_limit")
         self.assertIn("volta em", body["detail"])
+
+    @override_settings(HEALTH_AI_5H_LIMIT=1)
+    def test_the_five_hour_limit_says_when_it_returns(self) -> None:
+        self.assertEqual(self.read().status_code, 200)
+        self.hermes.calls.clear()
+        body = self.assert_refused(429, "ai_five_hour_limit")
+        self.assertIn("volta em", body["detail"])
+
+    @override_settings(HERMES_SHARED_GO_ENABLED=False, HERMES_SIMULATED=False)
+    def test_the_shared_go_plan_is_refused_when_it_is_off(self) -> None:
+        self.assert_refused(503, "ai_shared_go_disabled")
 
     def test_the_limit_of_the_person_wins(self) -> None:
         AILimit.objects.create(user=self.user, daily_messages=1)

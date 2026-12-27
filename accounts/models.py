@@ -25,6 +25,12 @@ class User(AbstractUser, BaseModel):
         LIGHT = "light", "Claro"
         DARK = "dark", "Escuro"
 
+    class AIReasoningEffort(models.TextChoices):
+        """Potência de raciocínio que a pessoa escolhe para a IA (D-44)."""
+
+        MEDIUM = "medium", "Média"
+        HIGH = "high", "Alta"
+
     username = None  # type: ignore[assignment]  # substituído por "code"
     first_name = None  # type: ignore[assignment]  # substituído por "full_name"
     last_name = None  # type: ignore[assignment]  # substituído por "full_name"
@@ -55,6 +61,12 @@ class User(AbstractUser, BaseModel):
     ai_consent_version = models.CharField("versão no aceite de IA", max_length=20, blank=True)
     health_ai_consent_version = models.CharField(
         "versão no aceite de laudos", max_length=20, blank=True
+    )
+    ai_reasoning_effort = models.CharField(
+        "potência de raciocínio da IA",
+        max_length=10,
+        choices=AIReasoningEffort,
+        default=AIReasoningEffort.MEDIUM,
     )
 
     USERNAME_FIELD = "code"

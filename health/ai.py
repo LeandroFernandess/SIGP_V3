@@ -32,11 +32,13 @@ from ai.exceptions import (
     ModelUnavailable,
     ReadFailed,
     ReportUnreadable,
+    SharedGoDisabled,
     UnsafeProfile,
 )
 from ai.models import AIUsage
 from ai.providers import client_for, destination_for, ensure_profile
 from ai.providers.errors import AIError, NotConfigured
+from ai.providers.errors import SharedGoDisabled as ProviderSharedGoDisabled
 from base.files import MAX_IMAGE_PIXELS, extension_of
 from health import services
 from health.models import MedicalExam
@@ -301,6 +303,8 @@ def _refusal(error: AIError) -> Exception:
     """Traduz a falha do provedor em resposta da API."""
     if isinstance(error, NotConfigured):
         return AINotConfigured()
+    if isinstance(error, ProviderSharedGoDisabled):
+        return SharedGoDisabled()
     return ReadFailed(error.code, error.status)
 
 

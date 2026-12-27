@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/preferences/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Grava a potência e devolve o estado; média é o padrão, alta é opcional. */
+        put: operations["ai_preferences_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/status/": {
         parameters: {
             query?: never;
@@ -1185,6 +1202,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A potência escolhida pela pessoa (D-44). */
+        AIPreferences: {
+            reasoning_effort: components["schemas"]["ReasoningEffortEnum"];
+        };
         /** @description O que está ligado no servidor e o que a pessoa aceitou. */
         AIStatus: {
             readonly ai_enabled: boolean;
@@ -1192,6 +1213,10 @@ export interface components {
             readonly health_ai_enabled: boolean;
             readonly ai_consented: boolean;
             readonly health_ai_consented: boolean;
+            /** @description Potência da chamada; nula para o dono, que usa o Hermes pessoal. */
+            readonly reasoning_effort: string | null;
+            /** @description Opções oferecidas (vazio para o dono). */
+            readonly reasoning_efforts: components["schemas"]["Choice"][];
         };
         /** @description Uma conta ou cartão, com o que a tela calcula. */
         Account: {
@@ -2565,6 +2590,12 @@ export interface components {
             /** @description Foto, se houver. */
             readonly avatar_url: string | null;
         };
+        /**
+         * @description * `medium` - Média
+         *     * `high` - Alta
+         * @enum {string}
+         */
+        ReasoningEffortEnum: "medium" | "high";
         /** @description Senha atual de quem já está logado. */
         Reauth: {
             password: string;
@@ -3023,6 +3054,31 @@ export interface operations {
                 "application/json": components["schemas"]["Consents"];
                 "application/x-www-form-urlencoded": components["schemas"]["Consents"];
                 "multipart/form-data": components["schemas"]["Consents"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIStatus"];
+                };
+            };
+        };
+    };
+    ai_preferences_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIPreferences"];
+                "application/x-www-form-urlencoded": components["schemas"]["AIPreferences"];
+                "multipart/form-data": components["schemas"]["AIPreferences"];
             };
         };
         responses: {

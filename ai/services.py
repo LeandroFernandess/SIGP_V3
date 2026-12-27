@@ -5,7 +5,7 @@ Os eventos vão para o log só com ids: nunca o que foi enviado ou respondido.
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from functools import partial
 from typing import Any
 
@@ -14,11 +14,17 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
-from ai.exceptions import DailyLimitReached, ModelUnavailable
-from ai.models import AILimit, AIModelOption, AIUsage
+from ai.exceptions import (
+    DailyLimitReached,
+    FiveHourLimitReached,
+    ModelUnavailable,
+    SharedGoDisabled,
+    WeeklyLimitReached,
+)
+from ai.models import AILimit, AIModelOption, AIQuotaWindow, AIUsage
 from ai.providers import client_for, profiles
 from ai.providers.errors import AIError
-from ai.providers.hermes import DEFAULT_REASONING_EFFORT
+from ai.providers.hermes import DEFAULT_REASONING_EFFORT, REASONING_EFFORTS
 from sections.registry import is_section_owner
 
 logger = logging.getLogger("ai")
@@ -27,6 +33,10 @@ logger = logging.getLogger("ai")
 BUILTIN_SKILLS = frozenset({"hermes-agent"})
 #: As funções que contam como "mensagens" no limite diário.
 _MESSAGE_FEATURES = (AIUsage.Feature.CHAT, AIUsage.Feature.HELP)
+#: Grupo de cota das mensagens; as demais funções têm a própria janela.
+QUOTA_MESSAGES = "messages"
+_FIVE_HOURS = timedelta(hours=5)
+_WEEK = timedelta(days=7)
 
 
 # --- Consentimentos ---
@@ -111,6 +121,8 @@ def _profile_task(user: User, action: str) -> None:
     """Cria ou apaga o perfil sem derrubar o pedido: o consentimento já está gravado."""
     try:
         if action == "create":
+            if not is_section_owner(user) and not settings.HERMES_SHARED_GO_ENABLED:
+                return
             profiles.ensure_profile(user)
         else:
             profiles.delete_profile(user)
@@ -129,45 +141,158 @@ def _today() -> tuple[datetime, datetime]:
     return start, datetime.combine(day + timedelta(days=1), time.min, zone)
 
 
-def daily_limit(user: User, feature: str) -> int:
-    """O da pessoa (``AILimit``); sem ele, o padrão da função.
+@dataclass(frozen=True)
+class Limits:
+    """Os três tetos de uma função para uma pessoa."""
 
-    A leitura de laudos usa ``HEALTH_AI_DAILY_LIMIT``; o limite geral do catálogo vale
-    para as mensagens (chat e assistente).
+    daily: int
+    five_hour: int
+    weekly: int
+
+
+def feature_group(feature: str) -> str:
+    """As funções que dividem a mesma cota (chat e assistente contam juntos)."""
+    return QUOTA_MESSAGES if feature in _MESSAGE_FEATURES else feature
+
+
+def _limits_of(row: AILimit) -> Limits:
+    return Limits(row.daily_messages, row.five_hour_messages, row.weekly_messages)
+
+
+def limits_for(user: User, feature: str) -> Limits:
+    """O limite da pessoa; sem ele, o geral (mensagens) ou o padrão da função.
+
+    A leitura de laudos usa os padrões de saúde; o limite geral do catálogo vale para as
+    mensagens (chat e assistente).
     """
-    own = AILimit.objects.filter(user=user).values_list("daily_messages", flat=True).first()
+    own = AILimit.objects.filter(user=user).first()
     if own is not None:
-        return own
+        return _limits_of(own)
     if feature == AIUsage.Feature.HEALTH_READ:
-        return int(settings.HEALTH_AI_DAILY_LIMIT)
-    general = AILimit.objects.filter(user=None).values_list("daily_messages", flat=True).first()
-    return general if general is not None else int(settings.AI_DAILY_MESSAGE_LIMIT)
+        return Limits(
+            int(settings.HEALTH_AI_DAILY_LIMIT),
+            int(settings.HEALTH_AI_5H_LIMIT),
+            int(settings.HEALTH_AI_WEEKLY_LIMIT),
+        )
+    general = AILimit.objects.filter(user=None).first()
+    if general is not None:
+        return _limits_of(general)
+    return Limits(
+        int(settings.AI_DAILY_MESSAGE_LIMIT),
+        int(settings.AI_5H_MESSAGE_LIMIT),
+        int(settings.AI_WEEKLY_MESSAGE_LIMIT),
+    )
 
 
-def usage_today(user: User, feature: str) -> int:
-    """Quantas chamadas a pessoa fez hoje nesta função."""
-    features = _MESSAGE_FEATURES if feature in _MESSAGE_FEATURES else (feature,)
-    start, end = _today()
+def daily_limit(user: User, feature: str) -> int:
+    """O teto diário da função."""
+    return limits_for(user, feature).daily
+
+
+def _feature_filter(feature: str) -> dict[str, Any]:
+    if feature_group(feature) == QUOTA_MESSAGES:
+        return {"feature__in": _MESSAGE_FEATURES}
+    return {"feature": feature}
+
+
+def _usage_between(user: User, feature: str, start: datetime, end: datetime) -> int:
     return (
         AIUsage.objects.for_user(user)
-        .filter(feature__in=features, created_at__gte=start, created_at__lt=end)
+        .filter(created_at__gte=start, created_at__lt=end, **_feature_filter(feature))
         .count()
     )
 
 
+def weekly_window(now: datetime | None = None) -> tuple[datetime, datetime]:
+    """Semana do plano Go: começa segunda-feira às 00:00 UTC (D-44)."""
+    now = now or timezone.now()
+    utc = now.astimezone(UTC)
+    monday = (utc - timedelta(days=utc.weekday())).date()
+    start = datetime.combine(monday, time.min, tzinfo=UTC)
+    return start, start + _WEEK
+
+
+def weekly_window_start(now: datetime | None = None) -> datetime:
+    """O começo da semana corrente, para a purga preservar a cota (D-44)."""
+    return weekly_window(now)[0]
+
+
+def five_hour_window(
+    user: User, feature: str, now: datetime | None = None
+) -> tuple[datetime, datetime] | None:
+    """Devolve a janela de 5 horas corrente, ou ``None`` se não começou ou já expirou.
+
+    Como no plano Go, a janela começa no primeiro uso e dura 5 horas (D-44).
+    """
+    now = now or timezone.now()
+    row = AIQuotaWindow.objects.filter(user=user, feature=feature_group(feature)).first()
+    if row is None or row.five_hour_started_at is None:
+        return None
+    start = row.five_hour_started_at
+    if now >= start + _FIVE_HOURS:
+        return None
+    return start, start + _FIVE_HOURS
+
+
+def usage_today(user: User, feature: str) -> int:
+    """Quantas chamadas a pessoa fez hoje nesta função."""
+    start, end = _today()
+    return _usage_between(user, feature, start, end)
+
+
+def usage_this_week(user: User, feature: str) -> int:
+    """Quantas chamadas a pessoa fez nesta semana (segunda 00:00 UTC)."""
+    start, end = weekly_window()
+    return _usage_between(user, feature, start, end)
+
+
+def _noun(feature: str) -> str:
+    return "leituras" if feature == AIUsage.Feature.HEALTH_READ else "mensagens"
+
+
+def _manual_hint(feature: str) -> str:
+    if feature == AIUsage.Feature.HEALTH_READ:
+        return " Se precisar agora, digite os valores manualmente."
+    return ""
+
+
+def _when(moment: datetime, *, day: bool = False) -> str:
+    local = timezone.localtime(moment)
+    return f"{local:%d/%m}, às {local:%H:%M}" if day else f"{local:%H:%M}"
+
+
 def check_limit(user: User, feature: str) -> None:
-    """Recusa quem já gastou o dia.
+    """Recusa quem já gastou o dia, a janela de 5 horas ou a semana.
+
+    O dono da seção não tem os dois últimos limites; o diário continua valendo.
 
     Raises:
-        DailyLimitReached: com a data em que o limite volta.
+        DailyLimitReached: sem lugar no dia.
+        FiveHourLimitReached: sem lugar na janela de 5 horas.
+        WeeklyLimitReached: sem lugar na semana.
 
     """
-    if usage_today(user, feature) >= daily_limit(user, feature):
-        back = _today()[1]
+    now = timezone.now()
+    limits = limits_for(user, feature)
+    start, end = _today()
+    if _usage_between(user, feature, start, end) >= limits.daily:
         raise DailyLimitReached(
-            "Você atingiu o limite de leituras por IA de hoje. Ele volta em "
-            f"{back:%d/%m}, à 00:00 (horário de Brasília). Se precisar agora, digite os "
-            "valores manualmente."
+            f"Você atingiu o limite de {_noun(feature)} por IA de hoje. Ele volta em "
+            f"{end:%d/%m}, à 00:00 (horário de Brasília).{_manual_hint(feature)}"
+        )
+    if is_section_owner(user):
+        return
+    window = five_hour_window(user, feature, now)
+    if window is not None and _usage_between(user, feature, *window) >= limits.five_hour:
+        raise FiveHourLimitReached(
+            f"Você atingiu o limite de {_noun(feature)} por IA do período de 5 horas. "
+            f"Ele volta em {_when(window[1])} (horário de Brasília).{_manual_hint(feature)}"
+        )
+    week = weekly_window(now)
+    if _usage_between(user, feature, *week) >= limits.weekly:
+        raise WeeklyLimitReached(
+            f"Você atingiu o limite semanal de {_noun(feature)} por IA. Ele volta em "
+            f"{_when(week[1], day=True)} (horário de Brasília).{_manual_hint(feature)}"
         )
 
 
@@ -181,17 +306,27 @@ def record_usage(
 
 
 def reserve_usage(user: User, feature: str, model: str) -> AIUsage:
-    """Confere o limite e já conta a chamada, numa transação com a pessoa travada.
+    """Confere os limites e já conta a chamada, numa transação com a pessoa travada.
 
-    Assim dois pedidos ao mesmo tempo não passam juntos pelo último lugar.
+    Assim dois pedidos ao mesmo tempo não passam juntos pelo último lugar. A janela de
+    5 horas começa aqui, quando a pessoa ainda não tem uma aberta (D-44).
 
     Raises:
         DailyLimitReached: sem lugar no dia.
+        FiveHourLimitReached: sem lugar na janela de 5 horas.
+        WeeklyLimitReached: sem lugar na semana.
 
     """
     with transaction.atomic():
         User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
         check_limit(user, feature)
+        if not is_section_owner(user):
+            now = timezone.now()
+            row, _ = AIQuotaWindow.objects.get_or_create(user=user, feature=feature_group(feature))
+            start = row.five_hour_started_at
+            if start is None or now >= start + _FIVE_HOURS:
+                row.five_hour_started_at = now
+                row.save(update_fields=["five_hour_started_at", "updated_at"])
         return record_usage(user, feature, model)
 
 
@@ -202,8 +337,23 @@ def finish_usage(usage: AIUsage, tokens_in: int, tokens_out: int) -> None:
 
 
 def release_usage(usage: AIUsage) -> None:
-    """Desfaz a reserva de uma chamada que não chegou ao modelo."""
+    """Desfaz a reserva de uma chamada que não chegou ao modelo.
+
+    Se ela era a única da janela de 5 horas, a janela também é desfeita: um pedido que
+    não chegou a ser cobrado não conta como primeiro uso.
+    """
+    owner, feature = usage.owner, usage.feature
     usage.delete()
+    if is_section_owner(owner):
+        return
+    now = timezone.now()
+    window = five_hour_window(owner, feature, now)
+    if window is None:
+        return
+    if _usage_between(owner, feature, *window) == 0:
+        AIQuotaWindow.objects.filter(
+            user=owner, feature=feature_group(feature), five_hour_started_at=window[0]
+        ).update(five_hour_started_at=None, updated_at=now)
 
 
 # --- Modelos e perfil ---
@@ -214,15 +364,19 @@ def select_model(
 ) -> AIModelOption:
     """Um modelo ativo, de retenção zero, que leia o que vai; o padrão tem preferência.
 
-    Os usuários só usam o modelo do plano Go liberado para todos (D-43); o dono usa qualquer
-    modelo do catálogo.
+    Os usuários só usam o modelo do plano Go liberado para todos (D-43), e somente com o
+    compartilhamento do plano Go do autor ligado (D-44); o dono usa qualquer modelo do
+    catálogo.
 
     Raises:
+        SharedGoDisabled: o plano Go pessoal do autor não está liberado para outros.
         ModelUnavailable: nenhum serve.
 
     """
     options: Any = AIModelOption.objects.filter(active=True, zero_retention=True)
     if not is_section_owner(user):
+        if not settings.HERMES_SIMULATED and not settings.HERMES_SHARED_GO_ENABLED:
+            raise SharedGoDisabled
         options = options.filter(plan=AIModelOption.Plan.GO, available_to_users=True)
     if needs_pdf:
         options = options.filter(accepts_pdf=True)
@@ -237,9 +391,13 @@ def select_model(
 def reasoning_effort(user: User) -> str | None:
     """Devolve a potência de raciocínio da chamada ao Hermes.
 
-    Os usuários vão sempre com a média (D-43); o dono usa a potência do próprio Hermes.
+    O dono usa a potência do próprio Hermes; os demais usam a escolha gravada na conta
+    (média por padrão, alta sob escolha; D-44).
     """
-    return None if is_section_owner(user) else DEFAULT_REASONING_EFFORT
+    if is_section_owner(user):
+        return None
+    effort = getattr(user, "ai_reasoning_effort", "") or DEFAULT_REASONING_EFFORT
+    return effort if effort in REASONING_EFFORTS else DEFAULT_REASONING_EFFORT
 
 
 @dataclass(frozen=True)

@@ -1,13 +1,13 @@
 """Limite diário, registro de uso, escolha do modelo e conferência do perfil."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.test import override_settings
 
 from ai import exceptions, services
-from ai.models import AILimit, AIModelOption, AIUsage
+from ai.models import AILimit, AIModelOption, AIQuotaWindow, AIUsage
 from ai.providers.simulated import SimulatedHermes
 from ai.tests.support import AITestCase, make_model, make_person
 
@@ -31,6 +31,13 @@ class DailyLimitTests(AITestCase):
         AILimit.objects.create(user=self.user, daily_messages=3)
         self.assertEqual(services.daily_limit(self.user, HEALTH), 3)
         self.assertEqual(services.daily_limit(self.user, CHAT), 3)
+
+    def test_the_user_limit_overrides_the_three_windows(self) -> None:
+        AILimit.objects.create(
+            user=self.user, daily_messages=3, five_hour_messages=2, weekly_messages=7
+        )
+        self.assertEqual(services.limits_for(self.user, HEALTH), services.Limits(3, 2, 7))
+        self.assertEqual(services.limits_for(self.user, CHAT), services.Limits(3, 2, 7))
 
     def test_the_general_limit_is_about_messages(self) -> None:
         AILimit.objects.create(daily_messages=7)
@@ -124,6 +131,90 @@ class ModelSelectionTests(AITestCase):
 
     def test_the_reasoning_effort_does_not_change_for_users(self) -> None:
         self.assertEqual(services.reasoning_effort(self.user), "medium")
+
+    def test_the_person_may_choose_high(self) -> None:
+        self.user.ai_reasoning_effort = "high"
+        self.user.save()
+        self.assertEqual(services.reasoning_effort(self.user), "high")
+
+    @override_settings(HERMES_SHARED_GO_ENABLED=False, HERMES_SIMULATED=False)
+    def test_the_shared_go_plan_is_off_by_default_for_other_people(self) -> None:
+        make_model("go", plan="go", available_to_users=True)
+        with self.assertRaises(exceptions.SharedGoDisabled):
+            services.select_model(self.user)
+        owner = make_person("dono@example.com", is_superuser=True)
+        with override_settings(FINANCES_OWNER_CODE=owner.code):
+            self.assertEqual(services.select_model(owner).key, "go")
+
+    def test_the_simulator_does_not_need_the_shared_plan_gate(self) -> None:
+        with override_settings(HERMES_SHARED_GO_ENABLED=False, HERMES_SIMULATED=True):
+            make_model("go", plan="go", available_to_users=True)
+            self.assertEqual(services.select_model(self.user).key, "go")
+
+
+class FiveHourWindowTests(AITestCase):
+    @override_settings(HEALTH_AI_5H_LIMIT=2, HEALTH_AI_DAILY_LIMIT=10, HEALTH_AI_WEEKLY_LIMIT=100)
+    def test_the_window_starts_on_first_use_and_lasts_five_hours(self) -> None:
+        now = datetime(2026, 12, 28, 10, 0, tzinfo=SAO_PAULO)
+        with patch("django.utils.timezone.now", return_value=now):
+            services.reserve_usage(self.user, HEALTH, "m")
+            services.reserve_usage(self.user, HEALTH, "m")
+            with self.assertRaises(exceptions.FiveHourLimitReached) as caught:
+                services.reserve_usage(self.user, HEALTH, "m")
+        self.assertIn("15:00", str(caught.exception.detail))
+        self.assertEqual(AIUsage.objects.count(), 2)
+        # Ainda dentro da janela, continua barrado.
+        with patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 12, 28, 14, 59, tzinfo=SAO_PAULO),
+        ):
+            with self.assertRaises(exceptions.FiveHourLimitReached):
+                services.reserve_usage(self.user, HEALTH, "m")
+        # Cinco horas depois do primeiro uso, a janela reabre.
+        with patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 12, 28, 15, 0, tzinfo=SAO_PAULO),
+        ):
+            services.reserve_usage(self.user, HEALTH, "m")
+        self.assertEqual(AIUsage.objects.count(), 3)
+        window = AIQuotaWindow.objects.get(user=self.user, feature=HEALTH)
+        self.assertEqual(
+            window.five_hour_started_at, datetime(2026, 12, 28, 15, 0, tzinfo=SAO_PAULO)
+        )
+
+    @override_settings(HEALTH_AI_5H_LIMIT=2, HEALTH_AI_DAILY_LIMIT=10, HEALTH_AI_WEEKLY_LIMIT=100)
+    def test_an_unbilled_call_does_not_start_the_window(self) -> None:
+        now = datetime(2026, 12, 28, 10, 0, tzinfo=SAO_PAULO)
+        with patch("django.utils.timezone.now", return_value=now):
+            usage = services.reserve_usage(self.user, HEALTH, "m")
+            services.release_usage(usage)
+        window = AIQuotaWindow.objects.get(user=self.user, feature=HEALTH)
+        self.assertIsNone(window.five_hour_started_at)
+
+    @override_settings(HEALTH_AI_5H_LIMIT=10, HEALTH_AI_DAILY_LIMIT=10, HEALTH_AI_WEEKLY_LIMIT=1)
+    def test_the_weekly_limit_resets_on_monday_at_midnight_utc(self) -> None:
+        # Segunda-feira, 2026-12-28.
+        now = datetime(2026, 12, 28, 3, 0, tzinfo=UTC)
+        used_at(self.user, datetime(2026, 12, 27, 23, 59, tzinfo=UTC))
+        with patch("django.utils.timezone.now", return_value=now):
+            self.assertEqual(services.usage_this_week(self.user, HEALTH), 0)
+            services.reserve_usage(self.user, HEALTH, "m")
+            usage = AIUsage.objects.order_by("-pk").first()
+            with self.assertRaises(exceptions.WeeklyLimitReached) as caught:
+                services.reserve_usage(self.user, HEALTH, "m")
+        self.assertIsNotNone(usage)
+        self.assertIn("03/01, às 21:00", str(caught.exception.detail))
+
+    @override_settings(HEALTH_AI_5H_LIMIT=1, HEALTH_AI_DAILY_LIMIT=10, HEALTH_AI_WEEKLY_LIMIT=100)
+    def test_the_owner_has_no_five_hour_limit(self) -> None:
+        owner = make_person("dono@example.com", is_superuser=True)
+        with override_settings(FINANCES_OWNER_CODE=owner.code):
+            now = datetime(2026, 12, 28, 10, 0, tzinfo=SAO_PAULO)
+            with patch("django.utils.timezone.now", return_value=now):
+                services.reserve_usage(owner, HEALTH, "m")
+                services.reserve_usage(owner, HEALTH, "m")
+                self.assertEqual(services.usage_this_week(owner, HEALTH), 2)
+            self.assertFalse(AIQuotaWindow.objects.filter(user=owner).exists())
 
 
 class ProfileCheckTests(AITestCase):

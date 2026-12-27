@@ -51,8 +51,9 @@ MAX_ROUTES = 100
 MAX_TURNS = 6
 #: O plano Go do autor é o provedor de todos os perfis (D-43).
 GO_PROVIDER = "opencode-go"
-#: Potência de raciocínio dos perfis: a média (D-43); só low/medium/high são liberadas.
+#: Potência de raciocínio dos perfis: a média por padrão; a pessoa pode escolher alta (D-44).
 REASONING_EFFORT = "medium"
+REASONING_EFFORTS = ("low", "medium", "high")
 DISABLED_PLUGINS = ["hermes-mobile-app-connector"]
 #: O que foi aplicado no agente default, no volume de dados.
 STATE_FILE = ".sigp-provisioner-state.json"
@@ -137,18 +138,20 @@ def profile_key(api_key: str, name: str) -> str:
     return hmac.new(api_key.encode(), f"sigp-profile:{name}".encode(), hashlib.sha256).hexdigest()
 
 
-def profile_config(model: str) -> str:
-    """O ``config.yaml`` do perfil: sem ferramentas, loop curto e potência média (D-43).
+def profile_config(model: str, reasoning_effort: str = REASONING_EFFORT) -> str:
+    """O ``config.yaml`` do perfil: sem ferramentas, loop curto e potência escolhida (D-44).
 
     Escrito como JSON, que é YAML válido: assim não há dependência de uma biblioteca de YAML.
     """
+    if reasoning_effort not in REASONING_EFFORTS:
+        reasoning_effort = REASONING_EFFORT
     config: dict[str, Any] = {
         "_config_version": 61,
         "model": {"provider": GO_PROVIDER},
         "agent": {
             "max_turns": MAX_TURNS,
             "disabled_toolsets": ["mobile_device"],
-            "reasoning_effort": REASONING_EFFORT,
+            "reasoning_effort": reasoning_effort,
         },
         "platform_toolsets": {"api_server": []},
         "plugins": {"disabled": DISABLED_PLUGINS},
@@ -246,7 +249,13 @@ class Profiles:
             self._save_state(state)
         return True
 
-    def ensure(self, name: str, model: str, routes: Mapping[str, Any] | None) -> str:
+    def ensure(
+        self,
+        name: str,
+        model: str,
+        routes: Mapping[str, Any] | None,
+        reasoning_effort: str = REASONING_EFFORT,
+    ) -> str:
         """Cria o perfil se faltar, grava configuração e chaves e acerta o agente default.
 
         Devolve o que fez com o perfil, ou ``failed``.
@@ -262,7 +271,7 @@ class Profiles:
                 # Um perfil só lê a chave do modelo do próprio ``.env``.
                 values["OPENCODE_GO_API_KEY"] = self.settings.go_key
             try:
-                config = profile_config(model or self.settings.default_model)
+                config = profile_config(model or self.settings.default_model, reasoning_effort)
                 _write(folder / "config.yaml", config)
                 _write(folder / ".env", _merged_env(_read(folder / ".env"), values))
                 if not self._configure_default(routes):
@@ -365,13 +374,17 @@ class Handler(BaseHTTPRequestHandler):
         name = data.get("name")
         model = data.get("default_model") or ""
         routes = data.get("model_routes")
+        effort = data.get("reasoning_effort") or REASONING_EFFORT
         if not (isinstance(name, str) and valid_name(name)):
             self._reply(400, {"error": "invalid_name"})
             return
         if (model and not valid_model(model)) or not (routes is None or valid_routes(routes)):
             self._reply(400, {"error": "invalid_model"})
             return
-        outcome = self.server.profiles.ensure(name, model, routes)
+        if effort not in REASONING_EFFORTS:
+            self._reply(400, {"error": "invalid_effort"})
+            return
+        outcome = self.server.profiles.ensure(name, model, routes, effort)
         print(f"profile.create name={name} status={outcome}", flush=True)
         if outcome == "failed":
             self._reply(500, {"error": "profile_failed"})

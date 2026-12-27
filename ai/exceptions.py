@@ -33,6 +33,37 @@ class DailyLimitReached(APIException):
     default_detail = "Você atingiu o limite de leituras por IA de hoje."
 
 
+class FiveHourLimitReached(APIException):
+    """O limite da janela de 5 horas acabou (D-44)."""
+
+    status_code = 429
+    default_code = "ai_five_hour_limit"
+    default_detail = "Você atingiu o limite de chamadas por IA do período de 5 horas."
+
+
+class WeeklyLimitReached(APIException):
+    """O limite semanal (de segunda a segunda, em UTC) acabou (D-44)."""
+
+    status_code = 429
+    default_code = "ai_weekly_limit"
+    default_detail = "Você atingiu o limite semanal de chamadas por IA."
+
+
+class SharedGoDisabled(APIException):
+    """O uso do plano Go pessoal do autor por outros usuários está desligado (D-44).
+
+    A ToS do OpenCode (2026-11-25) proíbe fazer os Serviços ou a chave disponíveis a
+    terceiros; sem um provedor próprio, os usuários não têm IA.
+    """
+
+    status_code = 503
+    default_code = "ai_shared_go_disabled"
+    default_detail = (
+        "O uso da IA por outros usuários está desligado até a configuração do provedor "
+        "ser revista; digite os valores manualmente."
+    )
+
+
 class ModelUnavailable(APIException):
     """Nenhum modelo do catálogo serve para este pedido."""
 

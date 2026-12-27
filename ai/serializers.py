@@ -5,7 +5,9 @@ from typing import Any
 from django.conf import settings
 from rest_framework import serializers
 
+from accounts.models import User
 from ai.exceptions import AIDisabled
+from base.serializers import ChoiceSerializer
 
 
 class AIStatusSerializer(serializers.Serializer[Any]):
@@ -17,6 +19,20 @@ class AIStatusSerializer(serializers.Serializer[Any]):
     )
     ai_consented = serializers.BooleanField(read_only=True)
     health_ai_consented = serializers.BooleanField(read_only=True)
+    reasoning_effort = serializers.CharField(
+        read_only=True,
+        allow_null=True,
+        help_text="Potência da chamada; nula para o dono, que usa o Hermes pessoal.",
+    )
+    reasoning_efforts = ChoiceSerializer(
+        many=True, read_only=True, help_text="Opções oferecidas (vazio para o dono)."
+    )
+
+
+class AIPreferencesSerializer(serializers.Serializer[Any]):
+    """A potência escolhida pela pessoa (D-44)."""
+
+    reasoning_effort = serializers.ChoiceField(choices=User.AIReasoningEffort.choices)
 
 
 class ConsentsSerializer(serializers.Serializer[Any]):
